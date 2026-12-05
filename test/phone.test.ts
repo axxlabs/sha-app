@@ -40,6 +40,63 @@ window.show({ t: "stats", cpu: { load: 23, temp: 54 }, mem: { used: 31.4, total:
 window.ready = true;
 </script></body></html>`;
 
+// Settings → Model's rows as settings.ts makes them: a download running, one to download, one that won't fit.
+const MODELS = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><script type="module">
+import "/src/style.css";
+import { modelsView } from "/src/models.ts";
+const v = modelsView(async () => true, true);
+const sheet = document.createElement("div");
+sheet.className = "sheet-in";
+const section = document.createElement("section");
+section.append(v.el);
+sheet.append(section);
+document.body.append(sheet);
+v.show({ current: "a", choices: [
+  { id: "a", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", note: "Mixture of experts, 3B active per token. Fits from 12 GB VRAM + 16 GB RAM up.", ready: true, size: 23259739840, fits: true },
+  { id: "b", name: "Qwen3.8-27B-UD-IQ3_S", note: "Dense, all 27B used per token. Most capable. Needs 16 GB VRAM.", ready: false, size: 12968490592, fits: true },
+  { id: "c", name: "Qwen3.6-35B-A3B-UD-IQ3_XXS", note: "Smaller quant of the same model.", ready: false, size: 14110439104, fits: true },
+  { id: "d", name: "Too-Big-Model-UD-Q8", note: "Needs 48 GB VRAM.", ready: false, size: 50e9, fits: false },
+], download: { model: "b", done: 3.1e9, total: 12968490592, state: "downloading" } });
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("Settings → Model on a phone, real CSS (SPEC §3.2)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  for (const width of [390, 360]) {
+    it(`keeps each row's control on screen and on one line at ${width}px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+      await page.route(`${base}/models.html`, (r) => r.fulfill({ contentType: "text/html", body: MODELS }));
+      await page.goto(`${base}/models.html`);
+      await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const el of await page.locator(".model-row .btn, .model-row progress, .model-row input").all()) {
+        const b = (await el.boundingBox())!;
+        expect(b.x + b.width).toBeLessThanOrEqual(width);
+      }
+      const download = page.locator(".model-row .btn", { hasText: "Download" });
+      expect(await download.innerText()).toBe("Download · 14 GB");
+      expect((await download.boundingBox())!.height).toBeLessThan(40); // one line
+      expect(await page.locator(".model-progress small").innerText()).toBe("3.1 of 13 GB");
+      await page.close();
+    });
+  }
+});
+
 describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagnostics)", () => {
   let server: ViteDevServer;
   let browser: Browser;

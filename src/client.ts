@@ -226,23 +226,60 @@ export interface BrowserSite {
   site: string;
 }
 
-/** A model the computer can run (SPEC §3.2, Settings → Model). */
+/** A model the computer can run (SPEC §3.2, Settings → Model). `size` and `fits` come from a computer that can
+ * download models from the app; an older one sends neither. */
 export interface ModelChoice {
   id: string;
   name: string;
   note: string;
   ready: boolean;
+  size?: number;
+  fits?: boolean;
 }
 
+/** The household's model download going on (SPEC §3.2): bytes done of total, and its state. */
+export interface ModelDownload {
+  model: string;
+  done: number;
+  total: number;
+  state: "downloading" | "checking" | "error";
+  code?: string;
+  need?: number;
+  free?: number;
+}
+
+export interface ModelListing {
+  current: string;
+  choices: ModelChoice[];
+  download?: ModelDownload;
+}
+
+const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+
 /** The computer's `model` message, keeping only well-formed entries. */
-export function modelChoices(raw: unknown): { current: string; choices: ModelChoice[] } {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown };
+export function modelChoices(raw: unknown): ModelListing {
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
-        .map((c) => ({ id: c.id, name: c.name, note: typeof c.note === "string" ? c.note : "", ready: c.ready === true }))
+        .map((c) => {
+          const out: ModelChoice = { id: c.id, name: c.name, note: typeof c.note === "string" ? c.note : "", ready: c.ready === true };
+          if (bytes(c.size) !== undefined) {
+            out.size = bytes(c.size);
+            out.fits = c.fits !== false;
+          }
+          return out;
+        })
     : [];
-  return { current: typeof m.current === "string" ? m.current : "", choices };
+  const out: ModelListing = { current: typeof m.current === "string" ? m.current : "", choices };
+  const d = (m.download ?? null) as Record<string, unknown> | null;
+  if (d && typeof d.model === "string" && ["downloading", "checking", "error"].includes(d.state as string)) {
+    out.download = { model: d.model, done: bytes(d.done) ?? 0, total: bytes(d.total) ?? 0, state: d.state as ModelDownload["state"] };
+    if (typeof d.code === "string") out.download.code = d.code;
+    if (bytes(d.need) !== undefined) out.download.need = bytes(d.need);
+    if (bytes(d.free) !== undefined) out.download.free = bytes(d.free);
+  }
+  return out;
 }
 
 /** One record of the task behind a message (SPEC §3.8, ⋯ → Show details): a model call, a tool, a check… */
@@ -319,7 +356,7 @@ export interface Events {
   browser(sites: BrowserSite[]): void;
   connections(emails: string[], services?: Record<string, string[]>): void; // every connected account, what each was given (SPEC §3.4)
   connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not (SPEC §3.4)
-  model(m: { current: string; choices: ModelChoice[] }): void;
+  model(m: ModelListing): void;
   trace(seq: number, events: TraceEvent[]): void;
   step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4 "Details")
   stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4 "Live diagnostics")

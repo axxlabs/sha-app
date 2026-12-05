@@ -13,6 +13,7 @@ import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, tell, tip } from "./do
 import { detailsLines } from "./details";
 import { statsPanel } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
+import { MODEL_ERRORS, downloadError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
 import { type SecurityUi, openSecurity } from "./security";
 import { type Snapshot, dayWords } from "./fold";
@@ -793,7 +794,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     error(code) {
       if (code === "unknown_type" && settingsUi?.connectUnknown()) return; // a computer from before Connect in the app
-      if (code === "bad_model") settingsUi?.modelNote("That model isn't on your computer. Run `sha models` there to download it.");
+      if (code === "unknown_type" && settingsUi?.modelUnknown()) return; // a computer from before downloads in the app
+      if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(downloadError(code));
       if (code === "bad_site") settingsUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Axxlabs Limited
+// Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
+// computer, its progress, and Cancel. One choice and one download for the whole household.
+import type { ModelChoice, ModelDownload, ModelListing } from "./client";
+import { h } from "./dom";
+
+const GB = 1e9;
+
+/** "14 GB"; under 10 GB with one decimal ("0.9 GB"). */
+export function gb(n: number): string {
+  const v = n / GB;
+  return `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10} GB`;
+}
+
+export const OUTDATED = "Update sha on the computer to download.";
+export const OFFLINE = "Computer offline.";
+/** The `error` codes about models that Settings → Model says something about. */
+export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file"];
+
+/** What the app says for a download that failed or couldn't start. */
+export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "free">): string {
+  if (code === "no_space") {
+    return d?.need !== undefined && d?.free !== undefined ? `Not enough disk space: ${gb(d.need)} needed, ${gb(d.free)} free.` : "Not enough disk space.";
+  }
+  if (code === "download_busy") return "Another download is running.";
+  if (code === "wont_fit") return "This computer can't run that model.";
+  if (code === "bad_model") return "That model isn't on the computer yet.";
+  return "Download failed. Try again.";
+}
+
+export interface ModelsView {
+  el: HTMLElement;
+  show(m: ModelListing): void;
+  note(text: string): void;
+  /** The computer didn't know a download message: true when one was just sent. */
+  unknown(): boolean;
+}
+
+export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean>, online: boolean): ModelsView {
+  const rows = h("div", { class: "model-rows", role: "radiogroup", "aria-label": "Model" });
+  rows.append(h("p", { class: "fine" }, online ? "Loading…" : "Your computer is offline."));
+  const status = h("p", { class: "fine", hidden: "" });
+  const el = h("div", {}, rows, status);
+  let asked = false; // a download message went out and no listing came back yet
+  let last: ModelListing | null = null;
+  const note = (text: string) => {
+    status.textContent = text;
+    status.hidden = !text;
+  };
+  const go = async (m: Record<string, unknown>) => {
+    note("");
+    asked = m.t !== "model_set";
+    if (!(await send(m))) {
+      if (last) show(last); // the buttons back
+      note(OFFLINE);
+    }
+  };
+
+  function control(c: ModelChoice, m: ModelListing): HTMLElement {
+    const d = m.download?.model === c.id ? m.download : undefined;
+    if (c.ready || c.id === m.current) {
+      const radio = h("input", { type: "radio", name: "sha-model", "aria-label": c.name }) as HTMLInputElement;
+      radio.checked = c.id === m.current;
+      radio.disabled = !c.ready;
+      radio.onchange = () => {
+        for (const r of rows.querySelectorAll("input")) r.disabled = true;
+        void go({ t: "model_set", model: c.id });
+      };
+      return radio;
+    }
+    if (d && d.state !== "error") {
+      if (d.state === "checking") return h("span", { class: "model-progress" }, h("small", {}, "Checking…"));
+      const bar = h("progress", { max: String(d.total || 1), value: String(d.done), "aria-label": `${c.name} download` });
+      const cancel = h("button", { class: "btn", type: "button" }, "Cancel");
+      cancel.onclick = () => {
+        cancel.disabled = true;
+        void go({ t: "model_download_cancel" });
+      };
+      return h("span", { class: "model-progress" }, h("span", {}, bar, h("small", {}, `${(d.done / GB).toFixed(1)} of ${gb(d.total)}`)), cancel);
+    }
+    if (c.size === undefined || !c.fits) return h("span");
+    const btn = h("button", { class: "btn", type: "button" }, `Download · ${gb(c.size)}`);
+    btn.onclick = () => {
+      btn.disabled = true;
+      void go({ t: "model_download", model: c.id });
+    };
+    return btn;
+  }
+
+  function show(m: ModelListing) {
+    last = m;
+    asked = false;
+    rows.replaceChildren(
+      ...m.choices.map((c) => {
+        const about = h("small", c.size !== undefined && !c.fits && !c.ready ? { class: "dim" } : {}, c.note);
+        return h("div", { class: "row model-row" }, h("span", {}, c.name, about), control(c, m));
+      }),
+    );
+    const d = m.download;
+    if (d?.state === "error") note(downloadError(d.code ?? "", d));
+    else if (m.choices.some((c) => !c.ready && c.id !== m.current && c.size === undefined)) note(OUTDATED);
+    else note("");
+  }
+
+  return {
+    el,
+    show,
+    note(text) {
+      if (last) show(last); // undo a choice the computer refused
+      note(text);
+    },
+    unknown() {
+      if (!asked) return false;
+      asked = false;
+      if (last) show({ ...last, choices: last.choices.map(({ size: _s, fits: _f, ...c }) => c), download: undefined });
+      note(OUTDATED);
+      return true;
+    },
+  };
+}

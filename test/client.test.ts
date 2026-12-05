@@ -64,6 +64,18 @@ describe("Settings → Model (SPEC §3.2)", () => {
     ).toEqual({ current: "qwen3.5-9b", choices: [{ id: "qwen3.5-9b", name: "Qwen3.5 9B", note: "Faster", ready: true }, { id: "y", name: "Y", note: "", ready: false }] });
     expect(modelChoices(undefined)).toEqual({ current: "", choices: [] });
   });
+
+  it("reads sizes, what fits and the download going on", () => {
+    const m = modelChoices({
+      current: "a",
+      choices: [{ id: "a", name: "A", note: "", ready: true, size: 23e9, fits: true }, { id: "b", name: "B", note: "", ready: false, size: 13e9, fits: false }, { id: "c", name: "C", ready: false, size: -1 }],
+      download: { model: "b", done: 3.1e9, total: 14e9, state: "downloading", extra: "x" },
+    });
+    expect(m.choices.map((c) => [c.size, c.fits])).toEqual([[23e9, true], [13e9, false], [undefined, undefined]]);
+    expect(m.download).toEqual({ model: "b", done: 3.1e9, total: 14e9, state: "downloading" });
+    expect(modelChoices({ current: "a", choices: [], download: { model: "b", state: "error", code: "no_space", need: 16e9, free: 9e9 } }).download).toEqual({ model: "b", done: 0, total: 0, state: "error", code: "no_space", need: 16e9, free: 9e9 });
+    expect(modelChoices({ current: "a", choices: [], download: { model: "b", state: "paused" } }).download).toBeUndefined();
+  });
 });
 
 describe("a message's details (SPEC §3.8)", () => {

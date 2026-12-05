@@ -2,10 +2,11 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Settings (SPEC §7.4), and the problem report view inside it (§7.7).
 import { APPEARANCES, THEMES, applyTheme } from "./themes";
-import { APP_VERSION, type BrowserSite, type Client, HISTORY_CHOICES, type ModelChoice, shortFingerprint } from "./client";
+import { APP_VERSION, type BrowserSite, type Client, HISTORY_CHOICES, type ModelListing, shortFingerprint } from "./client";
 import { BUILD, ICONS, ask, h, icon, openSheet, tell } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
+import { modelsView } from "./models";
 import type { Store } from "./store";
 export interface SettingsUi {
   showHistory(days: number | null): void;
@@ -14,8 +15,9 @@ export interface SettingsUi {
   showConnections(emails: string[], services?: Record<string, string[]>): void;
   onConnect(r: ConnectReply): void;
   connectUnknown(): boolean;
-  showModel(m: { current: string; choices: ModelChoice[] }): void;
+  showModel(m: ModelListing): void;
   modelNote(text: string): void;
+  modelUnknown(): boolean;
   browserNote(text: string): void;
   onReport(msg: { t: string; id: string; text?: string; ok?: boolean; code?: string }): void;
   toDevices(): void; // scroll to Your devices (the new-device pop-up's button)
@@ -107,18 +109,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   const clearBrowser = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear browser");
   const siteNote = h("p", { class: "fine", hidden: "" });
   // Model (SPEC §3.2): one choice for the whole household, since there is one graphics card.
-  const model = h("select", { "aria-label": "Model", disabled: "" }) as HTMLSelectElement;
-  const modelAbout = h("small", {}, client.computer ? "Loading…" : "Your computer is offline.");
-  const modelNote = h("p", { class: "fine", hidden: "" });
-  let models: ModelChoice[] = [];
-  let currentModel = "";
-  const setModelNote = (text: string) => {
-    modelNote.textContent = text;
-    modelNote.hidden = !text;
-  };
-  const describeModel = (id: string) => {
-    modelAbout.textContent = models.find((m) => m.id === id)?.note ?? "";
-  };
+  const models = modelsView((m) => client.send(m), client.computer);
   // Your history (SPEC §3.8.1): kept on the computer for as long as the person chooses; this device keeps 5 days.
   const keep = h("select", { "aria-label": "Keep my history", disabled: "" }) as HTMLSelectElement;
   for (const [days, label] of HISTORY_CHOICES) keep.append(h("option", { value: days === null ? "forever" : String(days) }, label));
@@ -228,9 +219,8 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         "section",
         {},
         h("h4", {}, "Model"),
-        h("div", { class: "row" }, h("span", {}, "sha's model", modelAbout), model),
         h("p", { class: "fine" }, "For everyone in your household. The first reply after a change takes a little longer while it loads."),
-        modelNote,
+        models.el,
       ),
       h(
         "section",
@@ -262,18 +252,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   void client.send({ t: "connections_request" });
   void client.send({ t: "model_request" });
 
-  model.onchange = async () => {
-    const id = model.value;
-    describeModel(id);
-    setModelNote("");
-    model.disabled = true;
-    if (!(await client.send({ t: "model_set", model: id }))) {
-      setModelNote("Your computer is offline: try again when it's back.");
-      model.value = currentModel;
-      describeModel(currentModel);
-      model.disabled = false;
-    }
-  };
   keep.onchange = async () => {
     const days = keep.value === "forever" ? null : Number(keep.value);
     const shorter = days !== null && (client.settings.historyDays == null || days < client.settings.historyDays);
@@ -345,20 +323,13 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     toDevices: () => devicesSection.scrollIntoView({ block: "start" }),
     close: shut,
     showModel(m) {
-      models = m.choices;
-      currentModel = m.current;
-      model.replaceChildren(
-        ...m.choices.map((c) => h("option", c.ready || c.id === m.current ? { value: c.id } : { value: c.id, disabled: "" }, c.ready || c.id === m.current ? c.name : `${c.name} (not downloaded)`)),
-      );
-      model.value = m.current;
-      model.disabled = m.choices.length < 2;
-      describeModel(m.current);
+      models.show(m);
     },
     modelNote(text) {
-      setModelNote(text);
-      model.value = currentModel;
-      describeModel(currentModel);
-      model.disabled = models.length < 2; // one model: nothing to choose (SPEC §3.2)
+      models.note(text);
+    },
+    modelUnknown() {
+      return models.unknown();
     },
     showHistory(days) {
       showKeep(days);
