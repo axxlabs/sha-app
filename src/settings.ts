@@ -5,12 +5,15 @@ import { APPEARANCES, THEMES, applyTheme } from "./themes";
 import { APP_VERSION, type BrowserSite, type Client, HISTORY_CHOICES, type ModelChoice, shortFingerprint } from "./client";
 import { BUILD, ICONS, ask, h, icon, openSheet, tell } from "./dom";
 import { b64urlDecode } from "./crypto";
+import { type ConnectReply, SERVICES, connectView } from "./connect";
 import type { Store } from "./store";
 export interface SettingsUi {
   showHistory(days: number | null): void;
   showDevices(list: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   showBrowser(list: BrowserSite[]): void;
   showConnections(emails: string[], services?: Record<string, string[]>): void;
+  onConnect(r: ConnectReply): void;
+  connectUnknown(): boolean;
   showModel(m: { current: string; choices: ModelChoice[] }): void;
   modelNote(text: string): void;
   browserNote(text: string): void;
@@ -156,6 +159,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   // Settings → Connections (SPEC §7.4): what sha is connected to for this person; the address only.
   // Settings → Connections (SPEC §7.4): one row per connected account, each with its own Disconnect.
   const connections = h("div", {}, h("p", { class: "fine" }, "Checking…"));
+  const connect = connectView((m) => client.send(m), client.identity.name);
   const reportBtn = h("button", { class: "btn", type: "button" }, "Report");
   const modes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Appearance" });
   for (const m of APPEARANCES) {
@@ -216,6 +220,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         {},
         h("h4", {}, "Connections"),
         connections,
+        connect.el,
       ),
       h(
         "section",
@@ -365,8 +370,13 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       siteNote.textContent = text;
       siteNote.hidden = !text;
     },
+    onConnect(r) {
+      connect.onReply(r);
+    },
+    connectUnknown() {
+      return connect.onUnknown();
+    },
     showConnections(emails, services) {
-      const how = `run \`sha mail connect ${client.identity.name}\` on your computer`;
       const rows = emails.map((email) => {
         const btn = h("button", { class: "btn danger", type: "button" }, "Disconnect");
         btn.onclick = async () => {
@@ -378,15 +388,12 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
           }
         };
         // What this account was given (SPEC §3.4 "Connections"): the person chose, or unticked some on Google's page.
-        const names: Record<string, string> = { gmail: "Gmail", calendar: "Calendar", drive: "Drive" };
+        const names = Object.fromEntries(SERVICES);
         const given = services?.[email];
         const what = given ? (given.length ? given.map((x) => names[x] ?? x).join(", ") : "nothing") : "Gmail, Calendar and Drive";
         return h("div", { class: "row" }, h("span", {}, email, h("small", {}, `Google: ${what}`)), btn);
       });
-      connections.replaceChildren(
-        ...rows,
-        h("p", { class: "fine" }, emails.length ? `To add another account, ${how} again.` : `Not connected. To connect, ${how}.`),
-      );
+      connections.replaceChildren(...rows, h("p", { class: "fine" }, emails.length ? "Connect another Google account:" : "Not connected. Choose what sha may use, then Connect:"));
     },
     showBrowser(list) {
       clearBrowser.disabled = !list.length;

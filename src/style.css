@@ -451,3 +451,9 @@ header.top .right .icon-btn { color: var(--accent); background: var(--accent-sof
 .security .filter { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 4px; padding: 7px 10px;
   font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
   color: var(--ink); }
+/* Settings → Connections → Connect (connect.ts) */
+.connect .services { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.connect .service { display: inline-flex; align-items: center; gap: 6px; }
+.connect .service input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent, currentColor); }
+.connect input[type="url"] { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; background: var(--card); color: inherit; }
+.connect a.btn { text-decoration: none; color: var(--on-accent); }

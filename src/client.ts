@@ -313,6 +313,7 @@ export interface Events {
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   browser(sites: BrowserSite[]): void;
   connections(emails: string[], services?: Record<string, string[]>): void; // every connected account, what each was given (SPEC §3.4)
+  connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not (SPEC §3.4)
   model(m: { current: string; choices: ModelChoice[] }): void;
   trace(seq: number, events: TraceEvent[]): void;
   step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4 "Details")
@@ -524,6 +525,11 @@ export class Client {
           this.on.connections(list.length ? list : typeof msg.email === "string" && msg.email ? [msg.email] : [], given);
         }
         break;
+      case "connect": {
+        const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+        this.on.connect?.({ url: str(msg.url), email: str(msg.email), error: str(msg.error) });
+        break;
+      }
       case "model":
         this.on.model(modelChoices(msg));
         break;

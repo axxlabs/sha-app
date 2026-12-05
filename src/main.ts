@@ -751,6 +751,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       relabel(emails);
       settingsUi?.showConnections(emails, services);
     },
+    connect(r) {
+      settingsUi?.onConnect(r);
+    },
     browser(list) {
       settingsUi?.showBrowser(list);
     },
@@ -776,6 +779,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       settingsUi?.onReport(msg);
     },
     error(code) {
+      if (code === "unknown_type" && settingsUi?.connectUnknown()) return; // a computer from before Connect in the app
       if (code === "bad_model") settingsUi?.modelNote("That model isn't on your computer. Run `sha models` there to download it.");
       if (code === "bad_site") settingsUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
