@@ -5,7 +5,7 @@
 // composer inside it; the rest one line each. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, topicsOf } from "./fold";
-import { longPress, tip } from "./dom";
+import { longPress, reveal, tip } from "./dom";
 import type { Item } from "./store";
 
 export interface ViewDeps {
@@ -308,14 +308,7 @@ export function chatView(d: ViewDeps) {
       const line = el;
       longPress(line, () => {
         const title = line.querySelector<HTMLElement>(".title");
-        if (!title || title.scrollWidth <= title.clientWidth) return false; // it all shows already: a click opens
-        const shift = title.scrollWidth - title.clientWidth;
-        title.style.setProperty("--shift", `-${shift}px`);
-        title.style.setProperty("--reveal-time", `${Math.max(1.2, shift / 60)}s`);
-        title.classList.remove("reveal");
-        void title.offsetWidth; // restart the animation
-        title.classList.add("reveal");
-        title.onanimationend = () => title.classList.remove("reveal");
+        return !!title && reveal(title); // it all shows already: a click opens
       });
       el.onclick = toggle; // not after a long press that showed the title (dom.ts longPress)
       el.onkeydown = (e) => {

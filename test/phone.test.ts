@@ -20,11 +20,13 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
 import "/src/style.css";
 import { statsPanel } from "/src/stats.ts";
 import { stats } from "/src/client.ts";
+import { homeName } from "/src/dom.ts";
 const p = statsPanel();
 const btn = () => Object.assign(document.createElement("button"), { className: "icon-btn", type: "button" });
 const status = document.createElement("div");
 status.className = "status";
-status.innerHTML = '<span><span class="dot on"></span><b>home · online</b></span><span class="lock">End-to-end encrypted</span>';
+status.innerHTML = '<span><span class="dot on"></span><b> · online</b></span><span class="lock">End-to-end encrypted</span>';
+status.querySelector("b").prepend(homeName("The Lighthouse Cottage"));
 const right = document.createElement("div");
 right.className = "right";
 right.append(status, p.el, btn(), btn(), btn());
@@ -76,6 +78,36 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagno
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const buttons = await page.locator(".icon-btn").last().boundingBox();
       expect(buttons!.x + buttons!.width).toBeLessThanOrEqual(width);
+      await page.close();
+    });
+  }
+
+  for (const width of [390, 360]) {
+    it(`cuts the computer's name at 12 characters at ${width}px; a long press slides it along`, async () => {
+      const page = await phone(width);
+      const home = page.locator(".status .home");
+      expect(await home.textContent()).toBe("The Lighthouse Cottage"); // all of it in the page
+      const { box, ch } = await home.evaluate((el) => {
+        const probe = Object.assign(document.createElement("span"), { textContent: "0".repeat(12) });
+        el.parentElement!.append(probe);
+        const ch = probe.getBoundingClientRect().width;
+        probe.remove();
+        return { box: el.getBoundingClientRect().width, ch };
+      });
+      expect(box).toBeLessThanOrEqual(ch + 0.5);
+      expect(await home.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      const buttons = await page.locator(".icon-btn").last().boundingBox();
+      expect(buttons!.x + buttons!.width).toBeLessThanOrEqual(width);
+      const b = (await home.boundingBox())!;
+      await page.touchscreen.tap(b.x + 5, b.y + 5); // a tap does nothing
+      expect(await home.evaluate((el) => el.classList.contains("reveal"))).toBe(false);
+      const cdp = await page.context().newCDPSession(page);
+      const point = [{ x: b.x + 5, y: b.y + 5 }];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point });
+      await page.waitForTimeout(600);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      expect(await home.evaluate((el) => el.classList.contains("reveal"))).toBe(true);
+      expect(await home.evaluate((el) => getComputedStyle(el.firstElementChild!).animationName)).toBe("reveal");
       await page.close();
     });
   }

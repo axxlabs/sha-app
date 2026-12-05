@@ -9,7 +9,7 @@ import { APP_RELEASE, APP_VERSION, Client, computerOutOfDate, pruneCache, shortF
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { chatView } from "./view";
-import { BUILD, ICONS, ask, h, icon, infoPopup, tell, tip } from "./dom";
+import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, tell, tip } from "./dom";
 import { detailsLines } from "./details";
 import { statsPanel } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
@@ -228,6 +228,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   }
 
   const statusText = h("b", {});
+  const home = homeName(identity.home);
   const dot = h("span", { class: "dot" });
   const statusBox = h("div", { class: "status" }, h("span", {}, dot, statusText), h("span", { class: "lock" }, icon(ICONS.lock), " End-to-end encrypted"));
   const live = statsPanel(); // between "home · online" and the buttons (SPEC §7.4 "Live diagnostics")
@@ -646,7 +647,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
 
   function setStatus(connected: boolean, computer: boolean): void {
     dot.className = `dot${computer ? " on" : ""}`;
-    statusText.textContent = !connected ? "Connecting…" : computer ? `${identity.home} · online` : `${identity.home} · offline`;
+    if (!connected) statusText.textContent = "Connecting…";
+    else statusText.replaceChildren(home, computer ? " · online" : " · offline");
     banner.toggleAttribute("hidden", !connected || computer);
     banner.textContent = "Your sha computer is offline. What you write waits here and is sent when it's back.";
   }

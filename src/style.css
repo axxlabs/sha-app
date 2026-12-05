@@ -25,6 +25,8 @@ a { color: inherit; text-underline-offset: 3px; }
   border-radius: 50%; background: var(--accent); }
 .status { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; font-size: 12px; }
 .status b { font-size: 13px; }
+/* The computer's name: at most 12 characters show; a long press slides the rest along (main.ts). */
+.status .home { display: inline-block; max-width: 12ch; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
 .dot.on { background: var(--ok); }
 .status .lock { color: var(--muted); }
@@ -62,10 +64,10 @@ a { color: inherit; text-underline-offset: 3px; }
 .fold .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold .title > span { display: inline; }
 /* A long press scrolls the whole title along, then back (view.ts). */
-.fold .title.reveal { text-overflow: clip; }
-.fold .title.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
+.fold .title.reveal, .status .home.reveal { text-overflow: clip; }
+.fold .title.reveal > span, .status .home.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
 @keyframes reveal { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift, 0)); } }
-@media (prefers-reduced-motion: reduce) { .fold .title.reveal { white-space: normal; } .fold .title.reveal > span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fold .title.reveal { white-space: normal; } .fold .title.reveal > span, .status .home.reveal > span { animation: none; } }
 .fold time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .me { align-self: flex-end; max-width: 82%; background: var(--accent-soft); border: 1px solid transparent;
   border-radius: 18px 18px 4px 18px; padding: 9px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -83,6 +83,28 @@ export function longPress(el: HTMLElement, action: () => boolean | void): void {
   pressActions.set(el, () => action() !== false);
 }
 
+/** Slides a cut-short one-line text along to its end, then back: `box` clips, its one `span` child moves (style.css
+ * `.reveal`). False when it all shows already. */
+export function reveal(box: HTMLElement): boolean {
+  if (box.scrollWidth <= box.clientWidth) return false;
+  const shift = box.scrollWidth - box.clientWidth;
+  box.style.setProperty("--shift", `-${shift}px`);
+  box.style.setProperty("--reveal-time", `${Math.max(1.2, shift / 60)}s`);
+  box.classList.remove("reveal");
+  void box.offsetWidth; // restart the animation
+  box.classList.add("reveal");
+  box.onanimationend = () => box.classList.remove("reveal");
+  return true;
+}
+
+/** The computer's name in the top bar: cut at 12 characters (style.css `.status .home`); a long press slides the rest
+ * into view, as on a topic's title. */
+export function homeName(name: string): HTMLElement {
+  const el = h("span", { class: "home" }, h("span", {}, name));
+  longPress(el, () => reveal(el));
+  return el;
+}
+
 function fill(): void {
   if (!popup || !anchor) return;
   popup.replaceChildren(tipNodes.get(anchor) ?? anchor.dataset.tip ?? "");

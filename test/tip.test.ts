@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { infoPopup, longPress, tip } from "../src/dom";
+import { homeName, infoPopup, longPress, tip } from "../src/dom";
 import { render } from "../src/markdown";
 
 const pointer = (el: Element, type: string, init: PointerEventInit = {}) =>
@@ -146,6 +146,24 @@ describe("tips (SPEC §7.4)", () => {
     expect(hold(line)).toBe(false);
     expect(reveal).toHaveBeenCalledTimes(2);
     expect(line.dataset.press).toBe("");
+  });
+
+  it("the computer's name keeps all its text; a long press slides it along only when cut short", () => {
+    const home = document.body.appendChild(homeName("The Lighthouse Cottage"));
+    expect(home.textContent).toBe("The Lighthouse Cottage");
+    expect(home.hasAttribute("title")).toBe(false);
+    let full = 60;
+    Object.defineProperty(home, "clientWidth", { get: () => 60 });
+    Object.defineProperty(home, "scrollWidth", { get: () => full });
+    hold(home);
+    expect(home.classList.contains("reveal")).toBe(false); // it all shows
+    full = 150;
+    hold(home);
+    expect(home.classList.contains("reveal")).toBe(true);
+    expect(home.style.getPropertyValue("--shift")).toBe("-90px");
+    expect(home.style.getPropertyValue("--reveal-time")).toBe("1.5s"); // the topic title's pace
+    home.onanimationend!.call(home, new Event("animationend") as AnimationEvent); // jsdom fires none
+    expect(home.classList.contains("reveal")).toBe(false);
   });
 
   it("hover with a mouse and focus from the keyboard open it, unpinned", () => {
