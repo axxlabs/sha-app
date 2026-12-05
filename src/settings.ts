@@ -3,7 +3,7 @@
 // Settings (SPEC §7.4), and the problem report view inside it (§7.7).
 import { APPEARANCES, THEMES, applyTheme } from "./themes";
 import { APP_VERSION, type BrowserSite, type Client, HISTORY_CHOICES, type ModelListing, shortFingerprint } from "./client";
-import { BUILD, ICONS, ask, h, icon, openSheet, tell } from "./dom";
+import { BUILD, ICONS, ask, h, icon, longPress, openSheet, reveal, tell } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
 import { modelsView } from "./models";
@@ -148,8 +148,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     enterSends.append(b);
   }
   const unpair = h("button", { class: "btn danger", type: "button" }, "Unpair");
-  // Settings → Connections (SPEC §7.4): what sha is connected to for this person; the address only.
-  // Settings → Connections (SPEC §7.4): one row per connected account, each with its own Disconnect.
+  // Settings → Connections (SPEC §7.4): one row per connected account, each with its own Disconnect, then Add.
   const connections = h("div", {}, h("p", { class: "fine" }, "Checking…"));
   const connect = connectView((m) => client.send(m), client.identity.name);
   const reportBtn = h("button", { class: "btn", type: "button" }, "Report");
@@ -244,7 +243,10 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       ),
       h("p", { class: "fine" }, `sha ${APP_VERSION} (${BUILD}) · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source (AGPL-3.0)")),
     );
-  const { dialog, shut } = openSheet("Settings", content, onClose);
+  const { dialog, shut } = openSheet("Settings", content, () => {
+    connect.close();
+    onClose();
+  });
   close.onclick = shut;
   void client.send({ t: "history_settings_request" });
   void client.send({ t: "devices_request" });
@@ -364,10 +366,14 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         // What this account was given (SPEC §3.4 "Connections"): the person chose, or unticked some on Google's page.
         const names = Object.fromEntries(SERVICES);
         const given = services?.[email];
-        const what = given ? (given.length ? given.map((x) => names[x] ?? x).join(", ") : "nothing") : "Gmail, Calendar and Drive";
-        return h("div", { class: "row" }, h("span", {}, email, h("small", {}, `Google: ${what}`)), btn);
+        const what = given ? (given.length ? given.map((x) => names[x] ?? x).join(" · ") : "Nothing") : "Gmail · Calendar · Drive";
+        // A long address is cut short; a long press slides the rest into view (dom.ts reveal).
+        const address = h("span", { class: "address" }, h("span", {}, email));
+        longPress(address, () => reveal(address));
+        return h("div", { class: "row account" }, h("span", {}, address, h("small", {}, what)), btn);
       });
-      connections.replaceChildren(...rows, h("p", { class: "fine" }, emails.length ? "Connect another Google account:" : "Not connected. Choose what sha may use, then Connect:"));
+      connections.replaceChildren(...rows);
+      connect.connected(emails.length > 0);
     },
     showBrowser(list) {
       clearBrowser.disabled = !list.length;

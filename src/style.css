@@ -465,9 +465,24 @@ header.top .right .icon-btn { color: var(--accent); background: var(--accent-sof
 .security .filter { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 4px; padding: 7px 10px;
   font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
   color: var(--ink); }
-/* Settings → Connections → Connect (connect.ts) */
-.connect .services { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.connect .service { display: inline-flex; align-items: center; gap: 6px; }
-.connect .service input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent, currentColor); }
-.connect input[type="url"] { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; background: var(--card); color: inherit; }
-.connect a.btn { text-decoration: none; color: var(--on-accent); }
+/* Settings → Connections: a row per account, its address cut short so Disconnect stays on screen; then Add */
+.row.account > span:first-child { flex: 1; min-width: 0; }
+.row.account .address { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.account .address.reveal { text-overflow: clip; }
+.row.account .address.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
+@media (prefers-reduced-motion: reduce) { .row.account .address.reveal > span { animation: none; } }
+.row.account .btn { flex: none; white-space: nowrap; }
+/* Add Google account (connect.ts): the services as chips, two numbered steps, Cancel and Finish on the right */
+.connect .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.connect .chips button { border: 1.5px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px;
+  padding: 6px 14px; font: inherit; font-size: 14px; font-weight: 600; }
+.connect .chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+.connect .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 14px; }
+.connect .steps li::marker { font-weight: 700; color: var(--muted); }
+.connect .steps li > * { margin: 0; }
+.connect .steps li > * + * { margin-top: 8px; }
+.connect input[type="url"] { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; border: 1.5px solid var(--line);
+  border-radius: 12px; padding: 10px; background: var(--card); color: inherit; }
+.connect a.btn { display: inline-block; text-decoration: none; color: var(--on-accent); }
+.connect a.btn:not([href]) { opacity: .45; cursor: progress; }
+.connect .actions { display: flex; justify-content: flex-end; gap: 8px; }

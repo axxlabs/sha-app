@@ -97,6 +97,88 @@ describe.skipIf(!installed)("Settings → Model on a phone, real CSS (SPEC §3.2
   }
 });
 
+// Settings as settings.ts makes it, with two accounts (one with a long address) and two devices.
+const SETTINGS = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><script type="module">
+import "/src/style.css";
+import { openSettings } from "/src/settings.ts";
+const store = { put: async () => {}, get: async () => undefined };
+const client = { computer: true, settings: { appearance: "light" }, identity: { name: "Ana", home: "Home", fp: "" }, send: async () => true };
+const ui = openSettings(store, client, () => {});
+ui.showDevices([{ id: "1", name: "Pixel 9", last_seen: 1796000000, this: true }, { id: "2", name: "Laptop Firefox", last_seen: 1795000000, this: false }]);
+ui.showConnections(["ana.souza@example.com", "household.shared.account.for.the.whole.family@example.com"], { "ana.souza@example.com": ["gmail", "calendar"] });
+window.ui = ui;
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC §7.4)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  const right = async (page: Page, selector: string, width: number) => {
+    for (const el of await page.locator(selector).all()) {
+      const b = (await el.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(width);
+    }
+  };
+
+  for (const width of [390, 360]) {
+    it(`keeps Disconnect on screen beside a long address, Add a pill like the others, and the sheet inside at ${width}px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+      await page.route(`${base}/settings.html`, (r) => r.fulfill({ contentType: "text/html", body: SETTINGS }));
+      await page.goto(`${base}/settings.html`);
+      await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+      const rows = page.locator(".row.account");
+      expect(await rows.count()).toBe(3);
+      expect(await rows.nth(0).innerText()).toBe("ana.souza@example.com\nGmail · Calendar\nDisconnect");
+      expect(await rows.nth(2).innerText()).toBe("Google account\nGmail, Calendar, Drive\nAdd");
+      const long = rows.nth(1).locator(".address");
+      expect(await long.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis")).toBe(true);
+      await right(page, ".row.account .btn", width);
+      const size = async (text: string, scope = page.locator(".sheet-in")) => (await scope.locator(".btn", { hasText: new RegExp(`^${text}$`) }).first().boundingBox())!;
+      const [add, disconnect, revoke] = [await size("Add"), await size("Disconnect"), await size("Revoke")];
+      for (const other of [disconnect, revoke]) expect(Math.abs(add.height - other.height)).toBeLessThanOrEqual(1);
+      expect(add.height).toBeLessThan(40); // one line
+      const filled = await page.locator(".row.account .btn", { hasText: "Add" }).evaluate((el) => getComputedStyle(el).backgroundColor === getComputedStyle(el).borderColor);
+      expect(filled).toBe(false); // an outline pill, not the accent fill
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+      await page.locator(".row.account .btn", { hasText: "Add" }).click();
+      const sheet = page.locator('dialog[aria-label="Add Google account"]');
+      await expect.poll(() => sheet.isVisible()).toBe(true);
+      expect(await sheet.locator(".chips button").allInnerTexts()).toEqual(["Gmail", "Calendar", "Drive"]);
+      expect(await sheet.locator(".steps li > p:first-child").allInnerTexts()).toEqual(["Sign in, tick what sha may use.", "Last page won't load. Paste its address:"]);
+      await page.evaluate(() => (window as unknown as { ui: { onConnect(r: object): void } }).ui.onConnect({ error: "state" }));
+      const wrong = sheet.locator(".steps li").nth(1).locator('[role="status"]');
+      expect(await wrong.isVisible()).toBe(true); // under the step it concerns
+      const [cancel, finish] = [await size("Cancel", sheet), await size("Finish", sheet)];
+      expect(Math.abs(cancel.y - finish.y)).toBeLessThanOrEqual(1); // together on one line
+      expect(cancel.x).toBeLessThan(finish.x);
+      const sheetBox = (await sheet.boundingBox())!;
+      expect(finish.x + finish.width).toBeGreaterThan(sheetBox.x + sheetBox.width - 40); // on the right
+      await right(page, 'dialog[aria-label="Add Google account"] :is(button, a, input, p, li)', width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.locator('dialog[aria-label="Add Google account"] .btn', { hasText: "Cancel" }).click();
+      expect(await sheet.count()).toBe(0);
+      expect(await page.locator('dialog[aria-label="Settings"]').isVisible()).toBe(true);
+      await page.close();
+    });
+  }
+});
+
 describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagnostics)", () => {
   let server: ViteDevServer;
   let browser: Browser;

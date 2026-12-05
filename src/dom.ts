@@ -289,7 +289,7 @@ export function tell(text: string): Promise<void> {
 }
 
 /** A panel (Settings, Memory): a pane beside the chat on a wide screen, which stays usable; on a narrow one, a
- * sheet over it. `shut` closes and removes it, then calls `onClose`. */
+ * sheet over it. One opened from another goes over it. `shut` closes and removes it, then calls `onClose`. */
 export function openSheet(label: string, content: Node, onClose: () => void): { dialog: HTMLDialogElement; shut: () => void } {
   const dialog = h("dialog", { class: "sheet", "aria-label": label }, content) as HTMLDialogElement;
   document.body.append(dialog);
@@ -302,11 +302,15 @@ export function openSheet(label: string, content: Node, onClose: () => void): { 
   };
   place();
   wide.addEventListener("change", place);
+  let shutting = false;
   const shut = () => {
+    if (shutting) return;
+    shutting = true;
     wide.removeEventListener("change", place);
-    document.body.classList.remove("with-pane");
     dialog.close();
     dialog.remove();
+    // One opened from another (Settings → Add Google account): the other stays a pane.
+    if (!document.querySelector("dialog.sheet[open]")) document.body.classList.remove("with-pane");
     onClose();
   };
   dialog.addEventListener("cancel", (e) => {
