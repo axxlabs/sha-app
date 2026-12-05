@@ -15,7 +15,7 @@ import { statsPanel } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
 import { type MemoryUi, openMemory } from "./memory";
 import { type SecurityUi, openSecurity } from "./security";
-import { dayWords } from "./fold";
+import { type Snapshot, dayWords } from "./fold";
 import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
@@ -639,7 +639,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       i.setAttribute("disabled", "");
       if (i.type === "password" || i.autocomplete === "one-time-code") i.value = "";
     }
-    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", expired: "Expired", stopped: "Stopped", replaced: "Replaced by an edited version" };
+    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped", replaced: "Replaced by an edited version" };
     const el = card.querySelector(".state");
     if (el) el.textContent = label[st] ?? st;
   }
@@ -752,8 +752,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     security(items, openAny) {
       securityUi?.show(items, openAny);
     },
-    topics(list) {
-      view.topics(list);
+    topics(list, at) {
+      view.topics(list, at);
     },
     devices(list) {
       settingsUi?.showDevices(list);
@@ -808,6 +808,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // The device keeps the last 5 days (SPEC §7.5); older messages come from the computer on scroll.
   await pruneCache(store, settings);
   await store.dropTopicless();
+  // The computer's list of topics as the last sync had it: what shows until the next one (SPEC §6.6).
+  const snap = await store.get<Snapshot>("topics");
+  if (snap && Array.isArray(snap.list)) view.topics(snap.list, typeof snap.at === "number" ? snap.at : 0);
   const cached = await store.items();
   view.add(cached);
   // a pending approval's card stays usable only if no state was recorded for it

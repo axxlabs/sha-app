@@ -149,3 +149,19 @@ describe("Security filter (SPEC §5.7)", () => {
     expect(matches(linked, "whatsapp")).toBe(true);
   });
 });
+
+describe("the sync's list of topics (SPEC §6.6)", () => {
+  it("is kept with the item it was made at, and handed on whole", async () => {
+    const put: Record<string, unknown> = {};
+    const got: unknown[] = [];
+    const store = { put: async (k: string, v: unknown) => void (put[k] = v), putItems: async () => undefined, dropBefore: async () => undefined };
+    const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
+    const on = { item: () => undefined, topics: (list: unknown, at: unknown) => got.push([list, at]), typing: () => undefined, historyStart: () => undefined };
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
+    const list = [{ topic: 1, title: "A", state: "", last: 5, open_card: "c1" }];
+    await (client as unknown as { receive(b: string): Promise<void> }).receive(box({ t: "sync", items: [], last: 42, start: 1, working: false, topics: [...list, { title: "no number" }] }));
+    expect(put.topics).toEqual({ at: 42, list });
+    expect(got).toEqual([[list, 42]]);
+  });
+});

@@ -5,7 +5,7 @@
 // the end-to-end ratchet with the computer, the outbox and sync. The gateway only ever sees ciphertext.
 
 import * as c from "./crypto";
-import type { TopicMeta } from "./fold";
+import { owned, type Snapshot, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
 import { type Place, places } from "./security";
 
@@ -78,10 +78,15 @@ export function cacheDays(settings: Settings): number {
   return settings.historyDays === 1 ? 1 : 5;
 }
 
-/** Drop cached items older than the device keeps (SPEC §7.5); approval cards are kept while they may be open. */
-export function pruneCache(store: Store, settings: Settings): Promise<void> {
-  // Cards may still be open, and a topic's latest `topic` item says what it is however old (SPEC §4.1).
-  return store.prune(Math.floor(Date.now() / 1000) - cacheDays(settings) * 86400, (it) => it.t === "approval" || it.t === "topic");
+/** Drop cached items older than the device keeps (SPEC §7.5), all alike: the computer's list of topics says what
+ * they are now (SPEC §6.6). Only a card still open stays, to be answered. From a computer before that list, cards and
+ * `topic` items are kept, since the topics are folded from them. */
+export async function pruneCache(store: Store, settings: Settings): Promise<void> {
+  const snap = await store.get<Snapshot>("topics");
+  const list = Array.isArray(snap?.list) ? snap.list : [];
+  const open = new Set(list.map((m) => m.open_card).filter((id): id is string => typeof id === "string" && !!id));
+  const keep = list.some(owned) ? (it: Item) => it.t === "approval" && open.has(String(it.id)) : (it: Item) => it.t === "approval" || it.t === "topic";
+  await store.prune(Math.floor(Date.now() / 1000) - cacheDays(settings) * 86400, keep);
 }
 
 export const HISTORY_CHOICES: [number | null, string][] = [
@@ -307,7 +312,7 @@ export interface Events {
   memories(items: { id: string; text: string }[], topics: { id: string; title: string; text: string; ts: number }[]): void;
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
-  topics(list: TopicMeta[]): void; // every topic's title and state, with each sync (SPEC §4.1)
+  topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
   computerRelease?(release: number | null): void; // the computer's release, with each sync (SPEC §10.2)
   waiting?(list: Behind[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
@@ -470,7 +475,12 @@ export class Client {
       case "sync":
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
         await this.accept((msg.items ?? []) as Item[], false);
-        if (Array.isArray(msg.topics)) this.on.topics(msg.topics.filter((m: { topic?: unknown }) => typeof m?.topic === "number"));
+        if (Array.isArray(msg.topics)) {
+          // The computer's record of what the screen shows now: kept, so it holds before the next sync too (SPEC §6.6).
+          const snap: Snapshot = { at: typeof msg.last === "number" ? msg.last : 0, list: msg.topics.filter((m: { topic?: unknown }) => typeof m?.topic === "number") };
+          await this.store.put("topics", snap);
+          this.on.topics(snap.list, snap.at);
+        }
         // Whether a reply is owed now: the `typing` messages sent while this device was offline never came.
         if (typeof msg.working === "boolean") this.on.typing(msg.working);
         if (Array.isArray(msg.waiting)) this.on.waiting?.(behinds(msg.waiting));
@@ -486,6 +496,8 @@ export class Client {
         break;
       case "history_start":
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
+        // Topics may have gone with it (Clear history): the next sync's list says which are left.
+        await this.send({ t: "sync_request", after: this.last });
         break;
       case "history_settings": {
         const days = typeof msg.days === "number" ? msg.days : null;

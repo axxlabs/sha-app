@@ -134,3 +134,79 @@ describe("a scheduled topic's next check, on its line", () => {
     expect(nextTime(later, now)).toMatch(new RegExp(`15.* ${time(later)}$`));
   });
 });
+
+describe("the computer's record beats the cache (SPEC §6.6)", () => {
+  const rec = (topic: number, extra: Record<string, unknown> = {}) => ({ topic, title: `T${topic}`, state: "", last: T, seen: 0, news: 0, open_card: null, ...extra });
+  const card = (topic: number, id: string, ts = T) => ({ seq: ++n, ts, t: "approval", id, title: `Card ${id}?`, topic }) as Item;
+
+  it("a cached card with no state isn't input needed when the record says no card is open", () => {
+    n = 0;
+    const items = [me(1, T), card(1, "old")];
+    const synced = new Map([[1, rec(1, { seen: 2 })]]);
+    const [t] = topicsOf(items, synced, new Set(), new Map(), 10);
+    expect(t.needsInput).toBe(false);
+    expect(t.question).toBe("");
+  });
+
+  it("input needed, and its question, come from the record's open card", () => {
+    n = 0;
+    const items = [me(1, T), card(1, "c1")];
+    const [t] = topicsOf(items, new Map([[1, rec(1, { open_card: "c1" })]]), new Set(["c1"]), new Map(), 10);
+    expect([t.needsInput, t.question]).toEqual([true, "Card c1?"]);
+  });
+
+  it("a topic in the list shows with its items pruned, with its title, order and news", () => {
+    n = 5;
+    const items = [me(2, T + 100)];
+    const synced = new Map([
+      [1, rec(1, { title: "Parcel", last: T + 500, news: 4, seen: 3 })],
+      [2, rec(2, { title: "Lisbon", last: T + 50 })],
+    ]);
+    const list = topicsOf(items, synced, new Set(), new Map(), 10);
+    expect(list.map((t) => [t.n, t.title, t.last])).toEqual([
+      [2, "Lisbon", T + 100],
+      [1, "Parcel", T + 500],
+    ]);
+    expect(list[1].items).toEqual([]);
+    expect(list[1].unseen).toEqual([4]); // its news, though the cache no longer has it
+  });
+
+  it("a topic not in the list is gone, unless its items came after the list", () => {
+    n = 0;
+    const items = [me(1, T), me(2, T), me(3, T + 9)];
+    const list = topicsOf(items, new Map([[1, rec(1)]]), new Set(), new Map(), 2);
+    expect(list.map((t) => t.n)).toEqual([1, 3]);
+  });
+
+  it("a cached topic item from before the list never beats it; one after does", () => {
+    n = 0;
+    const items = [me(1, T), meta(1, { title: "Old", open_card: "c1" }), card(1, "c1")];
+    const synced = new Map([[1, rec(1, { title: "New" })]]);
+    let [t] = topicsOf(items, synced, new Set(), new Map(), 3);
+    expect([t.title, t.needsInput]).toEqual(["New", false]);
+    const later = [...items, meta(1, { title: "Later", open_card: "c1" })];
+    [t] = topicsOf(later, synced, new Set(), new Map(), 3);
+    expect([t.title, t.needsInput]).toEqual(["Later", true]);
+  });
+
+  it("a deleted topic is hidden", () => {
+    n = 0;
+    const items = [me(1, T), meta(1, { state: "deleted" })];
+    expect(topicsOf(items, new Map([[1, rec(1)]]), new Set(), new Map(), 1)).toEqual([]);
+  });
+
+  it("from a computer before the record, folds the cache as before", () => {
+    n = 0;
+    const items = [me(1, T), card(1, "c1"), me(2, T), card(2, "c2")];
+    const synced = new Map([
+      [1, { topic: 1, title: "A", state: "" }],
+      [2, { topic: 2, title: "B", state: "" }],
+      [3, { topic: 3, title: "C", state: "" }], // no items: not shown, as before
+    ]);
+    const list = topicsOf(items, synced, new Set(["c2"]), new Map(), 4);
+    expect(list.map((t) => [t.n, t.needsInput])).toEqual([
+      [1, true],
+      [2, false],
+    ]);
+  });
+});

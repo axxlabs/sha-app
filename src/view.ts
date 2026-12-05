@@ -70,6 +70,7 @@ export function chatView(d: ViewDeps) {
   const answered = new Set<number>(); // cards already shown as answered
   const replyRows = new Map<number, HTMLElement>(); // quick replies, by the message's seq
   const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
+  let syncedAt = 0; // the last item it was made at: a cached `topic` item up to it never beats it (SPEC §6.6)
   const frame = d.frame ?? ((fn: () => void) => requestAnimationFrame(fn));
   let open: number | null = null;
   let queued = false;
@@ -159,6 +160,9 @@ export function chatView(d: ViewDeps) {
         const r = el.getBoundingClientRect();
         if (r.bottom > view.top && r.top < view.bottom) upTo = Math.max(upTo, Number(el.dataset.seq));
       }
+      // News this device no longer keeps (pruned) can't come on screen: opening its topic sees it.
+      const t = listed.find((x) => x.n === open);
+      for (const seq of t?.unseen ?? []) if (!items.has(seq)) upTo = Math.max(upTo, seq);
       if (upTo > (seenHere.get(open) ?? 0)) {
         seenHere.set(open, upTo);
         d.see?.(open, upTo);
@@ -504,7 +508,7 @@ export function chatView(d: ViewDeps) {
     const before = stick ? [] : onScreen();
     const all = [...items.values()];
     const states = new Map(all.filter((it) => it.t === "approval_state").map((it) => [String(it.id), String(it.state)]));
-    const every = topicsOf(all, synced, new Set(states.keys()), seenHere);
+    const every = topicsOf(all, synced, new Set(states.keys()), seenHere, syncedAt);
     listed = every;
     const list = matches ? every.filter((x) => matches!.has(x.n) || x.n === open) : every;
     if (open !== null && !every.some((x) => x.n === open) && ![...pending.values()].some((p) => p.topic === open)) {
@@ -575,9 +579,11 @@ export function chatView(d: ViewDeps) {
     open(n: number | null): void {
       setOpen(n);
     },
-    /** The sync's list of topics: their titles and states, whatever the device keeps (SPEC §4.1). */
-    topics(list: TopicMeta[]): void {
+    /** The sync's list of topics, made at item `at`: their titles and states, whatever the device keeps (SPEC §4.1,
+     * §6.6). */
+    topics(list: TopicMeta[], at = 0): void {
       synced.clear(); // the whole list, as the computer has it now
+      syncedAt = at;
       for (const m of list) if (typeof m.topic === "number") synced.set(m.topic, m);
       invalidate();
     },

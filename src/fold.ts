@@ -16,7 +16,19 @@ export interface TopicMeta {
   schedule?: Schedule;
   prompt?: PromptMix; // what its latest request held, by part (SPEC §7.4 "The prompt bar")
   seen?: number; // the person saw it up to this item, on any of their devices (SPEC §4.1 "Seen")
+  news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1 "Seen")
+  open_card?: string | null; // the card waiting on the person; the key is there only from a computer that owns it (SPEC §6.6)
 }
+
+/** The sync's list of topics and the last item number it was made at (SPEC §6.6): the computer's record. */
+export interface Snapshot {
+  at: number;
+  list: TopicMeta[];
+}
+
+/** The computer owns what the screen shows (SPEC §6.6): its topics carry `open_card`. A computer from before
+ * doesn't, and the app folds its cache as it did then. */
+export const owned = (m: TopicMeta | undefined): boolean => !!m && "open_card" in m;
 
 /** What a topic's latest request held: each part's tokens, and the model's window (SPEC §7.4 "The prompt bar"). */
 export interface PromptMix {
@@ -66,13 +78,14 @@ function firstWords(items: Item[]): string {
   return words.length > 7 ? `${words.slice(0, 7).join(" ").replace(/[,.;:!?]+$/, "")}…` : words.join(" ");
 }
 
-/** What's known of each topic, from its `topic` items (the latest wins) over the sync's list. Except `seen`: it
- * only moves on, and a `topic` item carries the mark as it was when it was sent (the computer sends none when a
- * mark moves), so the furthest of all wins; else every reload brought old news back as dots (2026-11-30). */
-export function metaOf(all: Item[], synced: Map<number, TopicMeta>): Map<number, TopicMeta> {
+/** What's known of each topic: the sync's list, made at item `at`, then the `topic` items that came after it (the
+ * latest wins). A cached `topic` item from before the list never beats it (SPEC §6.6). Except `seen`: it only moves
+ * on, and a `topic` item carries the mark as it was when it was sent (the computer sends none when a mark moves), so
+ * the furthest of all wins; else every reload brought old news back as dots (2026-11-30). */
+export function metaOf(all: Item[], synced: Map<number, TopicMeta>, at = 0): Map<number, TopicMeta> {
   const out = new Map(synced);
   for (const it of [...all].sort((a, b) => a.seq - b.seq)) {
-    if (it.t !== "topic" || typeof it.topic !== "number") continue;
+    if (it.t !== "topic" || typeof it.topic !== "number" || it.seq <= at) continue;
     const seen = Math.max(Number(out.get(it.topic)?.seen ?? 0), Number(it.seen ?? 0));
     out.set(it.topic, { ...(it as unknown as TopicMeta), seen });
   }
@@ -87,9 +100,14 @@ export function promptMix(raw: unknown): PromptMix | undefined {
   return { window: p.window, parts };
 }
 
-/** The topics, oldest to newest by their last message. `resolved`: the approval ids that have a state. */
-export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: Set<string>, seen = new Map<number, number>()): Topic[] {
-  const meta = metaOf(all, synced);
+/** The topics, oldest to newest by their last message. `resolved`: the approval ids that have a state; `at`: the
+ * item the sync's list was made at.
+ *
+ * From a computer that owns them (SPEC §6.6), whether a topic is there, its card waiting, its title, state, order and
+ * news come from its record; the cached items only draw its history, and may have been pruned. From one before, they
+ * are folded from the cache as they were then. */
+export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: Set<string>, seen = new Map<number, number>(), at = 0): Topic[] {
+  const meta = metaOf(all, synced, at);
   const by = new Map<number, Item[]>();
   for (const it of [...all].sort((a, b) => a.seq - b.seq)) {
     // A chat item without a topic number isn't drawn (SPEC §7.4): no "Untitled" topic of its own.
@@ -97,16 +115,30 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
     const n = it.topic;
     by.set(n, [...(by.get(n) ?? []), it]);
   }
+  const listed = [...synced.values()].some(owned);
+  // Every topic the computer has, its items cached or not (SPEC §6.6).
+  for (const [n, m] of meta) if (owned(m) && n > 0 && !by.has(n)) by.set(n, []);
   const out: Topic[] = [];
   for (const [n, items] of by) {
     const m = meta.get(n);
     if (m?.state === "deleted") continue; // the person deleted it (its items go too, SPEC §4.1)
+    // Not in the computer's list though its items came before the list was made: it's gone there.
+    if (listed && !m && items.every((it) => it.seq <= at)) continue;
+    const own = owned(m);
     const said = items.filter((it) => it.t === "msg");
-    const last = Math.max(...(said.length ? said : items).map((it) => it.ts));
+    const drawn = said.length ? said : items;
+    const lastSeen = drawn.length ? Math.max(...drawn.map((it) => it.ts)) : 0;
+    const last = own ? Math.max(Number(m?.last ?? 0), lastSeen) : lastSeen;
     // Only an open card is input needed: a question in an answer is just the answer's end (SPEC §7.4).
-    const open = items.find((it) => it.t === "approval" && !resolved.has(String(it.id)));
+    const open = own
+      ? items.find((it) => it.t === "approval" && !!m?.open_card && String(it.id) === m.open_card)
+      : items.find((it) => it.t === "approval" && !resolved.has(String(it.id)));
     // Seen: the furthest mark, from the computer's list, the topic's latest item or this device's own report.
     const upTo = Math.max(m?.seen ?? 0, seen.get(n) ?? 0);
+    const unseen = n ? items.filter((it) => isNews(it) && it.seq > upTo).map((it) => it.seq) : [];
+    // News the cache no longer holds still counts (its items were pruned).
+    const news = own ? Number(m?.news ?? 0) : 0;
+    if (news > upTo && !unseen.includes(news) && !items.some((it) => it.seq === news)) unseen.push(news);
     out.push({
       n,
       items,
@@ -116,8 +148,8 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
       schedule: m?.schedule,
       prompt: promptMix(m?.prompt),
       last,
-      needsInput: !!open,
-      unseen: n ? items.filter((it) => isNews(it) && it.seq > upTo).map((it) => it.seq) : [],
+      needsInput: own ? !!m?.open_card : !!open,
+      unseen,
     });
   }
   return out.sort((a, b) => a.last - b.last || a.n - b.n);
