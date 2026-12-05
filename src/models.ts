@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
-// computer, its progress, and Cancel. One choice and one download for the whole household.
+// computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is
+// tried first ("Trying…", Cancel); one that doesn't load leaves the one before.
 import type { ModelChoice, ModelDownload, ModelListing } from "./client";
 import { h } from "./dom";
 
@@ -15,6 +16,8 @@ export function gb(n: number): string {
 
 export const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
+/** How a model suits the computer: a label, never a block. */
+export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
 /** The `error` codes about models that Settings → Model says something about. */
 export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file"];
 
@@ -59,10 +62,19 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
 
   function control(c: ModelChoice, m: ModelListing): HTMLElement {
     const d = m.download?.model === c.id ? m.download : undefined;
+    const trying = m.load?.state === "loading" ? m.load.model : undefined;
+    if (trying === c.id) {
+      const cancel = h("button", { class: "btn", type: "button" }, "Cancel");
+      cancel.onclick = () => {
+        cancel.disabled = true;
+        void go({ t: "model_set_cancel" });
+      };
+      return h("span", { class: "model-progress" }, h("small", {}, "Trying…"), cancel);
+    }
     if (c.ready || c.id === m.current) {
       const radio = h("input", { type: "radio", name: "sha-model", "aria-label": c.name }) as HTMLInputElement;
       radio.checked = c.id === m.current;
-      radio.disabled = !c.ready;
+      radio.disabled = !c.ready || trying !== undefined;
       radio.onchange = () => {
         for (const r of rows.querySelectorAll("input")) r.disabled = true;
         void go({ t: "model_set", model: c.id });
@@ -79,7 +91,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
       };
       return h("span", { class: "model-progress" }, h("span", {}, bar, h("small", {}, `${(d.done / GB).toFixed(1)} of ${gb(d.total)}`)), cancel);
     }
-    if (c.size === undefined || !c.fits) return h("span");
+    if (c.size === undefined) return h("span");
     const btn = h("button", { class: "btn", type: "button" }, `Download · ${gb(c.size)}`);
     btn.onclick = () => {
       btn.disabled = true;
@@ -93,12 +105,16 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     asked = false;
     rows.replaceChildren(
       ...m.choices.map((c) => {
-        const about = h("small", c.size !== undefined && !c.fits && !c.ready ? { class: "dim" } : {}, c.note);
-        return h("div", { class: "row model-row" }, h("span", {}, c.name, about), control(c, m));
+        const label = c.fit ? FIT_LABELS[c.fit] : undefined;
+        const about = [h("small", {}, c.note), ...(label ? [h("small", { class: "model-fit" }, label)] : [])];
+        return h("div", { class: "row model-row" }, h("span", {}, c.name, ...about), control(c, m));
       }),
     );
     const d = m.download;
-    if (d?.state === "error") note(downloadError(d.code ?? "", d));
+    const name = (id?: string) => m.choices.find((c) => c.id === id)?.name ?? id ?? "";
+    if (m.load?.state === "loading") note(`Trying ${name(m.load.model)}…`);
+    else if (m.load?.state === "failed") note(`${name(m.load.model)} couldn't load on this computer. Back on ${name(m.load.back)}.`);
+    else if (d?.state === "error") note(downloadError(d.code ?? "", d));
     else if (m.choices.some((c) => !c.ready && c.id !== m.current && c.size === undefined)) note(OUTDATED);
     else note("");
   }
@@ -113,7 +129,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     unknown() {
       if (!asked) return false;
       asked = false;
-      if (last) show({ ...last, choices: last.choices.map(({ size: _s, fits: _f, ...c }) => c), download: undefined });
+      if (last) show({ ...last, choices: last.choices.map(({ size: _s, fits: _f, fit: _l, ...c }) => c), download: undefined });
       note(OUTDATED);
       return true;
     },

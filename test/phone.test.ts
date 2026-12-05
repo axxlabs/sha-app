@@ -56,7 +56,7 @@ v.show({ current: "a", choices: [
   { id: "a", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", note: "Mixture of experts, 3B active per token. Fits from 12 GB VRAM + 16 GB RAM up.", ready: true, size: 23259739840, fits: true },
   { id: "b", name: "Qwen3.8-27B-UD-IQ3_S", note: "Dense, all 27B used per token. Most capable. Needs 16 GB VRAM.", ready: false, size: 12968490592, fits: true },
   { id: "c", name: "Qwen3.6-35B-A3B-UD-IQ3_XXS", note: "Smaller quant of the same model.", ready: false, size: 14110439104, fits: true },
-  { id: "d", name: "Too-Big-Model-UD-Q8", note: "Needs 48 GB VRAM.", ready: false, size: 50e9, fits: false },
+  { id: "d", name: "Too-Big-Model-UD-Q8", note: "Needs 48 GB VRAM.", ready: false, size: 50e9, fits: true, fit: "wont_fit" },
 ], download: { model: "b", done: 3.1e9, total: 12968490592, state: "downloading" } });
 window.ready = true;
 </script></body></html>`;
@@ -88,10 +88,11 @@ describe.skipIf(!installed)("Settings → Model on a phone, real CSS (SPEC §3.2
         const b = (await el.boundingBox())!;
         expect(b.x + b.width).toBeLessThanOrEqual(width);
       }
-      const download = page.locator(".model-row .btn", { hasText: "Download" });
+      const download = page.locator(".model-row", { hasText: "IQ3_XXS" }).locator(".btn");
       expect(await download.innerText()).toBe("Download · 14 GB");
       expect((await download.boundingBox())!.height).toBeLessThan(40); // one line
       expect(await page.locator(".model-progress small").innerText()).toBe("3.1 of 13 GB");
+      expect(await page.locator(".model-row", { hasText: "Too-Big" }).locator(".btn").innerText()).toBe("Download · 50 GB");
       await page.close();
     });
   }

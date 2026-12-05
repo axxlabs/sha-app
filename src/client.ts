@@ -227,7 +227,8 @@ export interface BrowserSite {
 }
 
 /** A model the computer can run (SPEC §3.2, Settings → Model). `size` and `fits` come from a computer that can
- * download models from the app; an older one sends neither. */
+ * download models from the app; an older one sends neither. `fit` (how it suits the machine, a label only) from a
+ * computer that tries a model before using it. */
 export interface ModelChoice {
   id: string;
   name: string;
@@ -235,6 +236,16 @@ export interface ModelChoice {
   ready: boolean;
   size?: number;
   fits?: boolean;
+  fit?: ModelFit;
+}
+
+export type ModelFit = "fits" | "slow" | "wont_fit";
+
+/** A model being tried (SPEC §3.2 "Trying a model"), or the last one that couldn't load and the one it went back to. */
+export interface ModelLoad {
+  model: string;
+  state: "loading" | "failed";
+  back?: string;
 }
 
 /** The household's model download going on (SPEC §3.2): bytes done of total, and its state. */
@@ -252,13 +263,14 @@ export interface ModelListing {
   current: string;
   choices: ModelChoice[];
   download?: ModelDownload;
+  load?: ModelLoad;
 }
 
 const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -268,10 +280,16 @@ export function modelChoices(raw: unknown): ModelListing {
             out.size = bytes(c.size);
             out.fits = c.fits !== false;
           }
+          if (c.fit === "fits" || c.fit === "slow" || c.fit === "wont_fit") out.fit = c.fit;
           return out;
         })
     : [];
   const out: ModelListing = { current: typeof m.current === "string" ? m.current : "", choices };
+  const l = (m.load ?? null) as Record<string, unknown> | null;
+  if (l && typeof l.model === "string" && (l.state === "loading" || l.state === "failed")) {
+    out.load = { model: l.model, state: l.state };
+    if (typeof l.back === "string") out.load.back = l.back;
+  }
   const d = (m.download ?? null) as Record<string, unknown> | null;
   if (d && typeof d.model === "string" && ["downloading", "checking", "error"].includes(d.state as string)) {
     out.download = { model: d.model, done: bytes(d.done) ?? 0, total: bytes(d.total) ?? 0, state: d.state as ModelDownload["state"] };
