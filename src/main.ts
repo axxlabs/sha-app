@@ -368,9 +368,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   );
 
   let busy = false;
-  let busyTopic = 0; // the topic sha works in (SPEC §4.1)
+  const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (SPEC §6.6: sent again at each sync)
+  let busyTopic: number | null = null; // the topic sha works in (SPEC §4.1); null: not known
   let behind = new Map<number, number>(); // topic → the topic its message waits for (SPEC §4.1)
-  let wakingTopic = 0; // a topic that woke up on its own and works now: only its line shows it
+  let wakingTopic: number | null = null; // a topic that woke up on its own and works now: only its line shows it
   let historyStart = 1; // the first message the computer still holds (SPEC §3.8.1)
   // The chat view (src/view.ts): the items are its only state, and it draws everything from them.
   const view = chatView({
@@ -655,7 +656,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // or a second tap on Send never cancels the message just sent (SPEC §7.4).
   const STOP_GRACE = 1500;
   let lastSend = 0;
-  const stopMode = () => busy && view.opened() === busyTopic && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE;
+  const stopMode = () => busy && busyTopic !== null && view.opened() === busyTopic && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE;
   /** sha started or stopped working: "sha is working…" shows in its topic, drawn by the view (which follows only
    * when the chat is at its end), and the send button may turn into Stop. */
   function setBusy(on: boolean): void {
@@ -693,15 +694,25 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     typing(on, queued, topic, wake) {
       if (wake) {
         // A wakeup (SPEC §4.1): moving dots on its topic's line; no "working…", no Stop.
-        wakingTopic = on ? topic || wakingTopic : 0;
+        wakingTopic = on ? (topic && topic > 0 ? topic : wakingTopic) : null;
         view.invalidate();
         return;
       }
       // The model answers one request at a time for the household (SPEC §3.3): say when it's someone else's turn.
       workingText.textContent = queued ? " sha is finishing someone else's request first…" : " sha is working…";
-      busyTopic = on ? topic || busyTopic : 0;
+      busyTopic = on ? (topic && topic > 0 ? topic : busyTopic) : null;
       setBusy(on);
       if (!on) details?.idle();
+    },
+    alert(a) {
+      // A pop-up, never a chat item (SPEC §7.4): shown once while open, gone for this device when closed.
+      if (a.kind !== "device_paired" || alertsOpen.has(a.id)) return;
+      alertsOpen.add(a.id);
+      void ask("A new device was paired. Not you? Revoke it in Your devices.", "Your devices", false, "OK").then((go) => {
+        alertsOpen.delete(a.id);
+        void client.send({ t: "alert_seen", id: a.id });
+        if (go) showDevices();
+      });
     },
     computerRelease(release) {
       outdated.toggleAttribute("hidden", !computerOutOfDate(APP_RELEASE, release));
@@ -796,6 +807,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // cached messages first
   // The device keeps the last 5 days (SPEC §7.5); older messages come from the computer on scroll.
   await pruneCache(store, settings);
+  await store.dropTopicless();
   const cached = await store.items();
   view.add(cached);
   // a pending approval's card stays usable only if no state was recorded for it
@@ -952,7 +964,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     e.preventDefault();
     const text = input.value.trim();
     if (!text && !photo) {
-      if (stopMode()) await client.send({ t: "stop", topic: busyTopic });
+      if (stopMode()) await client.send({ t: "stop", topic: busyTopic ?? 0 });
       return;
     }
     const image = photo ?? undefined;
@@ -981,6 +993,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     closePanes();
     settingsUi = openSettings(store, client, () => (settingsUi = null));
   };
+  function showDevices(): void {
+    if (!settingsUi) {
+      closePanes();
+      settingsUi = openSettings(store, client, () => (settingsUi = null));
+    }
+    settingsUi.toDevices();
+  }
   memoryBtn.onclick = () => {
     if (memoryUi) return memoryUi.close();
     closePanes();

@@ -322,6 +322,7 @@ export interface Events {
   idle?(seconds: number): void; // how long checks wait for no one using sha (SPEC §3.4), as the computer says
   error(code: string): void;
   revoked(): void;
+  alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen` (SPEC §6.6)
   report(msg: { t: "report_draft" | "report_sent"; id: string; text?: string; ok?: boolean; code?: string }): void;
 }
 
@@ -559,6 +560,9 @@ export class Client {
       case "report_draft":
       case "report_sent":
         this.on.report(msg as never);
+        break;
+      case "alert":
+        if (typeof msg.id === "string" && msg.id && typeof msg.kind === "string") this.on.alert?.({ id: msg.id, kind: msg.kind, ts: typeof msg.ts === "number" ? msg.ts : 0 });
         break;
       case "error":
         this.on.error(String(msg.code));

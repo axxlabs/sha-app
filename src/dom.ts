@@ -220,9 +220,9 @@ export function infoPopup(content: string | Node, label: string): HTMLButtonElem
 
 /** A question in the app's own colours, instead of the browser's confirm(): `ok` names what happens ("Delete"),
  * `danger` when it can't be undone (then Cancel has the focus). Escape, Cancel or a click outside: false. */
-export function ask(text: string, ok: string, danger = true): Promise<boolean> {
+export function ask(text: string, ok: string, danger = true, no = "Cancel"): Promise<boolean> {
   return new Promise((resolve) => {
-    const cancel = h("button", { class: "btn", type: "button" }, "Cancel");
+    const cancel = h("button", { class: "btn", type: "button" }, no);
     const yes = h("button", { class: danger ? "btn danger-fill" : "btn primary", type: "button" }, ok);
     const dialog = h("dialog", { class: "ask", "aria-label": ok }, h("p", {}, text), h("div", { class: "ask-actions" }, cancel, yes)) as HTMLDialogElement;
     const done = (answer: boolean) => {

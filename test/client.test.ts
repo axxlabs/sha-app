@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, HISTORY_CHOICES, browserSites, computerOutOfDate, isItem, cacheDays, gatewayProved, modelChoices, traceEvents, traceTime, parsePairLink, shortFingerprint } from "../src/client";
+import { Client, DEFAULT_SETTINGS, HISTORY_CHOICES, browserSites, computerOutOfDate, isItem, cacheDays, gatewayProved, modelChoices, traceEvents, traceTime, parsePairLink, shortFingerprint } from "../src/client";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import * as c from "../src/crypto";
 import { places, sorted } from "../src/security";
@@ -108,6 +108,23 @@ describe("chat items (SPEC §6.5)", () => {
     expect(isItem({ t: "trace", seq: 9, events: [] })).toBe(false); // has a seq, but isn't an item
     expect(isItem({ t: "typing" })).toBe(false);
     expect(isItem({ t: "msg", item: true })).toBe(false); // an item has a number
+  });
+});
+
+describe("pop-ups (SPEC §6.6)", () => {
+  it("an alert goes to on.alert and isn't kept as an item", async () => {
+    const kept: unknown[] = [];
+    const alerts: unknown[] = [];
+    const items: unknown[] = [];
+    const store = { put: async () => undefined, putItems: async (x: unknown[]) => void kept.push(...x) };
+    const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
+    const on = { alert: (a: unknown) => alerts.push(a), item: (it: unknown) => items.push(it) };
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
+    await (client as unknown as { receive(b: string): Promise<void> }).receive(box({ t: "alert", id: "a1", kind: "device_paired", ts: 5 }));
+    expect(alerts).toEqual([{ id: "a1", kind: "device_paired", ts: 5 }]);
+    expect(kept).toEqual([]);
+    expect(items).toEqual([]);
   });
 });
 

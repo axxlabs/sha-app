@@ -18,6 +18,7 @@ export interface SettingsUi {
   modelNote(text: string): void;
   browserNote(text: string): void;
   onReport(msg: { t: string; id: string; text?: string; ok?: boolean; code?: string }): void;
+  toDevices(): void; // scroll to Your devices (the new-device pop-up's button)
   close(): void;
 }
 
@@ -186,6 +187,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     swatches.append(b);
   }
   let report: ReturnType<typeof reportView> | null = null;
+  const devicesSection = h("section", {}, h("h4", {}, "Your devices"), devices, h("div", { class: "row" }, h("span", {}, "Unpair this device", h("small", {}, "Deletes its keys and cached messages.")), unpair));
   const content = h(
       "div",
       { class: "sheet-in" },
@@ -237,7 +239,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         h("div", { class: "row" }, h("span", {}, "Chat history", h("small", {}, "Deletes every topic and its messages from your computer and all your devices, and stops everything sha was checking on for you. Memories and sign-ins stay.")), clearHistory),
         h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Everything sha's browser remembers: every site is forgotten, with its sign-in.")), clearBrowser),
       ),
-      h("section", {}, h("h4", {}, "Your devices"), devices, h("div", { class: "row" }, h("span", {}, "Unpair this device", h("small", {}, "Deletes its keys and cached messages.")), unpair)),
+      devicesSection,
       h("section", {}, h("h4", {}, "Help"), h("div", { class: "row" }, h("span", {}, "Report a problem", h("small", {}, "You choose what's shared, and see it before it's sent.")), reportBtn)),
       h(
         "section",
@@ -340,6 +342,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   };
 
   return {
+    toDevices: () => devicesSection.scrollIntoView({ block: "start" }),
     close: shut,
     showModel(m) {
       models = m.choices;

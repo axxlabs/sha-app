@@ -6,6 +6,8 @@
 // never leaves the browser's key store. The device is a cache, never the record: the computer keeps the
 // transcript.
 
+import { shown } from "./fold";
+
 const DB_NAME = "sha";
 const DB_VERSION = 1;
 const enc = new TextEncoder();
@@ -129,6 +131,17 @@ export class Store {
     const tx = this.db.transaction("items", "readwrite");
     for (const it of items) if (it.topic === topic && it.t !== "topic") tx.objectStore("items").delete(it.seq);
     await done(tx);
+  }
+
+  /** Delete cached chat items without a topic number, once (SPEC §7.4: not drawn; an old "new device" note was
+   * one, kept as an "Untitled" topic). dropTopic(0) can't: their topic is missing, not 0. */
+  async dropTopicless(): Promise<void> {
+    if (await this.get<boolean>("topicless_dropped")) return;
+    const items = await this.items();
+    const tx = this.db.transaction("items", "readwrite");
+    for (const it of items) if (shown(it) && !(typeof it.topic === "number" && it.topic > 0)) tx.objectStore("items").delete(it.seq);
+    await done(tx);
+    await this.put("topicless_dropped", true);
   }
 
   /** Delete cached items numbered before `start`, whatever they are (SPEC §3.8.1). */

@@ -92,8 +92,9 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
   const meta = metaOf(all, synced);
   const by = new Map<number, Item[]>();
   for (const it of [...all].sort((a, b) => a.seq - b.seq)) {
-    if (!shown(it)) continue;
-    const n = typeof it.topic === "number" ? it.topic : 0;
+    // A chat item without a topic number isn't drawn (SPEC §7.4): no "Untitled" topic of its own.
+    if (!shown(it) || typeof it.topic !== "number" || it.topic <= 0) continue;
+    const n = it.topic;
     by.set(n, [...(by.get(n) ?? []), it]);
   }
   const out: Topic[] = [];

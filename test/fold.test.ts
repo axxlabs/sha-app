@@ -22,6 +22,14 @@ describe("topics (SPEC §4.1)", () => {
     expect(topic.items.map((it) => it.t)).toEqual(["msg", "msg", "note"]);
     expect(topic.unseen).toEqual([]);
   });
+  it("draws no topic for a chat item without a topic number: no \"Untitled\" (SPEC §7.4)", () => {
+    n = 0;
+    const loose = { seq: ++n, ts: T, t: "note", text: "A new device was paired." } as Item;
+    const zero = { seq: ++n, ts: T, t: "msg", role: "sha", text: "hi", topic: 0 } as Item;
+    const list = topicsOf([loose, zero, me(1, T + 1)], new Map(), new Set());
+    expect(list.map((t) => t.n)).toEqual([1]);
+  });
+
   it("is new for what sha said or asked after the person's mark, never for ✓ lines (SPEC §4.1 \"Seen\")", () => {
     n = 0;
     const act = (topic: number) => ({ seq: ++n, ts: T, t: "act", text: "Opened fedex.com", topic }) as Item;
