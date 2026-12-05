@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Live diagnostics in the header (SPEC §7.4 "Live diagnostics"): the computer's CPU, memory and GPU, every few
 // seconds while the app is open. Small: one chip each, a load bar and the temperature, coloured by how high they
-// are; the numbers in full in a tip (hover, focus or a tap). Each part only when the computer could read it.
+// are; the numbers in full in one tip for the panel (hover, focus or a tap). On a phone, the bars only. Each part
+// only when the computer could read it.
 import type { Stats } from "./client";
 import { h, tip } from "./dom";
 
@@ -31,23 +32,46 @@ export function statsChips(s: Stats): Chip[] {
   return out;
 }
 
-function chip(c: Chip): HTMLElement {
-  // Stacked in a grid (the chip itself is `display: contents`, with no box to tap), so each row has its three cells,
-  // empty or not, and each cell has the tip; the label alone takes the focus.
-  const cell = (el: HTMLElement) => tip(el, c.full);
-  const bar = c.load !== undefined ? h("span", { class: `bar ${loadLevel(c.load)}`, "aria-hidden": "true", tabindex: "-1" }, h("i", { style: `width:${Math.max(0, Math.min(100, c.load))}%` })) : h("span", { tabindex: "-1" });
-  const temp = c.temp !== undefined ? h("span", { class: `temp ${tempLevel(c.temp)}`, tabindex: "-1" }, `${c.temp}°`) : h("span", { class: "temp", tabindex: "-1" });
-  return h("span", { class: "chip", "aria-label": c.full }, cell(h("b", {}, c.label)), cell(bar), cell(temp));
+interface Row {
+  chip: HTMLElement;
+  bar: HTMLElement;
+  fill: HTMLElement;
+  temp: HTMLElement;
 }
 
-/** The panel: hidden until the first reading, and again when the computer goes offline. */
+// Stacked in a grid (the chip itself is `display: contents`), each row with its three cells, empty or not.
+function row(label: string): Row {
+  const fill = h("i", {});
+  const bar = h("span", { "aria-hidden": "true" }, fill);
+  const temp = h("span", { class: "temp" });
+  return { chip: h("span", { class: "chip" }, h("b", {}, label), bar, temp), bar, fill, temp };
+}
+
+function update(r: Row, c: Chip): void {
+  r.chip.setAttribute("aria-label", c.full);
+  r.bar.className = c.load !== undefined ? `bar ${loadLevel(c.load)}` : "";
+  r.fill.style.width = `${c.load !== undefined ? Math.max(0, Math.min(100, c.load)) : 0}%`;
+  r.temp.className = c.temp !== undefined ? `temp ${tempLevel(c.temp)}` : "temp";
+  r.temp.textContent = c.temp !== undefined ? `${c.temp}°` : "";
+}
+
+/** The panel: hidden until the first reading, and again when the computer goes offline. One tip for the whole
+ * panel, every line in it; the rows are updated in place, so an open tip shows the new numbers. */
 export function statsPanel() {
   const el = h("div", { class: "stats", hidden: "", role: "status", "aria-label": "Your computer's load and temperatures" });
+  const rows = new Map<string, Row>();
   return {
     el,
     show(s: Stats): void {
       const chips = statsChips(s);
-      el.replaceChildren(...chips.map(chip));
+      const now = chips.map((c) => {
+        let r = rows.get(c.label);
+        if (!r) rows.set(c.label, (r = row(c.label)));
+        update(r, c);
+        return r.chip;
+      });
+      if (now.length !== el.children.length || now.some((c, i) => el.children[i] !== c)) el.replaceChildren(...now);
+      tip(el, chips.map((c) => c.full).join("\n"));
       el.hidden = !chips.length;
     },
     hide(): void {

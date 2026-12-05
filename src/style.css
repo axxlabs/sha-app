@@ -349,7 +349,11 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .stats .ok { --lv: var(--ok); } .stats .warn { --lv: var(--accent); } .stats .hot { --lv: #D92D20; }
 .stats .bar i { background: var(--lv); }
 .stats .temp { color: var(--lv); }
-@media (max-width: 640px) { .stats { display: none; } }
+/* One tip target: padded to about 40px tall, the padding taken back so the header doesn't move */
+.stats { padding: 5px 4px; margin: -5px -4px; cursor: default; border-radius: 8px; }
+.stats:focus-visible, .stats.tip-on { background: var(--soft); outline: none; }
+/* On a phone: the bars only */
+@media (max-width: 640px) { .stats { grid-template-columns: auto auto; } .stats .temp { display: none; } }
 
 /* Topics (SPEC §4.1): one open at a time, in a box with its strip, its messages and the composer; the rest one
    line each, with one state icon; the topics waiting on you last, under Needs input. */

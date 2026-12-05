@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Axxlabs Limited
+// The header at phone width in a real browser (Chromium, through Playwright), with the app's own CSS and code from
+// Vite: what jsdom can't tell, as it applies no stylesheet. Skipped where no Chromium is installed (`npx
+// playwright-core install chromium-headless-shell`).
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { chromium, type Browser, type Page } from "playwright-core";
+import { createServer, type ViteDevServer } from "vite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const root = join(import.meta.dirname, "..");
+const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), ".cache", "ms-playwright");
+const installed = existsSync(cache) && readdirSync(cache).some((d) => d.startsWith("chromium"));
+
+// The header as main.ts makes it: the mark, then the status, the stats panel and three buttons.
+const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><script type="module">
+import "/src/style.css";
+import { statsPanel } from "/src/stats.ts";
+import { stats } from "/src/client.ts";
+const p = statsPanel();
+const btn = () => Object.assign(document.createElement("button"), { className: "icon-btn", type: "button" });
+const status = document.createElement("div");
+status.className = "status";
+status.innerHTML = '<span><span class="dot on"></span><b>home · online</b></span><span class="lock">End-to-end encrypted</span>';
+const right = document.createElement("div");
+right.className = "right";
+right.append(status, p.el, btn(), btn(), btn());
+const header = document.createElement("header");
+header.className = "top";
+header.innerHTML = '<div class="mark">sha</div>';
+header.append(right);
+document.body.append(header);
+window.show = (m) => p.show(stats(m));
+window.show({ t: "stats", cpu: { load: 23, temp: 54 }, mem: { used: 31.4, total: 125.7 }, gpu: { load: 91, temp: 78, mem: 14.1, mem_total: 15.9 } });
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagnostics)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  async function phone(width: number): Promise<Page> {
+    const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+    await page.route(`${base}/phone.html`, (r) => r.fulfill({ contentType: "text/html", body: PAGE }));
+    await page.goto(`${base}/phone.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    return page;
+  }
+
+  for (const width of [390, 360]) {
+    it(`shows the bars, without temperatures, inside the header at ${width}px`, async () => {
+      const page = await phone(width);
+      const panel = page.locator(".stats");
+      await expect.poll(() => panel.isVisible()).toBe(true);
+      expect(await page.locator(".stats .bar").count()).toBe(3);
+      for (const bar of await page.locator(".stats .bar").all()) expect(await bar.isVisible()).toBe(true);
+      for (const temp of await page.locator(".stats .temp").all()) expect(await temp.isVisible()).toBe(false);
+      const box = (await panel.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(38); // the tap target
+      // nothing runs off the screen
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const buttons = await page.locator(".icon-btn").last().boundingBox();
+      expect(buttons!.x + buttons!.width).toBeLessThanOrEqual(width);
+      await page.close();
+    });
+  }
+
+  it("a tap opens one tip with every line, and it follows new numbers", async () => {
+    const page = await phone(390);
+    await page.locator(".stats").tap();
+    const popup = page.locator('[role="tooltip"]');
+    await expect.poll(() => popup.isVisible()).toBe(true);
+    expect(await popup.innerText()).toBe("CPU 23% · 54°C\nRAM 31.4 of 126 GB\nGPU 91% · 78°C · VRAM 14.1 of 15.9 GB");
+    await page.evaluate(() => (window as unknown as { show: (m: unknown) => void }).show({ t: "stats", cpu: { load: 80, temp: 71 } }));
+    expect(await popup.innerText()).toBe("CPU 80% · 71°C");
+    expect(await popup.isVisible()).toBe(true);
+    await page.close();
+  });
+});
