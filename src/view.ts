@@ -5,6 +5,7 @@
 // composer inside it; the rest one line each. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, topicsOf } from "./fold";
+import { longPress, tip } from "./dom";
 import type { Item } from "./store";
 
 export interface ViewDeps {
@@ -99,7 +100,7 @@ export function chatView(d: ViewDeps) {
     newBelow.hidden = !fresh && toEnd() < 80;
     if (newBelow.hidden) return;
     newBelow.textContent = fresh ? "↓ new" : "↓";
-    newBelow.title = open === null ? "Go to the end" : "Go to the end of this topic";
+    newBelow.setAttribute("aria-label", open === null ? "Go to the end" : "Go to the end of this topic");
     // Just above the chat's bottom edge: over the message box at the bottom, never on it.
     newBelow.style.bottom = `${Math.max(0, window.innerHeight - d.scroller.getBoundingClientRect().bottom) + 14}px`;
   }
@@ -247,9 +248,8 @@ export function chatView(d: ViewDeps) {
       const el = document.createElement("span");
       el.className = `state-icon ${cls}`;
       el.textContent = text;
-      el.title = label;
       el.setAttribute("aria-label", label);
-      return el;
+      return tip(el, label);
     };
     // A card waiting on the person comes first: a wakeup's card leaves its dots on (SPEC §4.1).
     if (t.needsInput) return span("waiting", "●", "Waiting on you");
@@ -296,35 +296,19 @@ export function chatView(d: ViewDeps) {
         setOpen(open === n ? null : n);
       };
       // A long press shows the whole title, scrolling it along (2026-12-01): the line stays one line, cut short.
-      let held = 0;
-      let revealed = false;
       const line = el;
-      line.onpointerdown = () => {
-        revealed = false;
-        held = window.setTimeout(() => {
-          const title = line.querySelector<HTMLElement>(".title");
-          if (!title || title.scrollWidth <= title.clientWidth) return; // it all shows already
-          revealed = true;
-          const shift = title.scrollWidth - title.clientWidth;
-          title.style.setProperty("--shift", `-${shift}px`);
-          title.style.setProperty("--reveal-time", `${Math.max(1.2, shift / 60)}s`);
-          title.classList.remove("reveal");
-          void title.offsetWidth; // restart the animation
-          title.classList.add("reveal");
-          title.onanimationend = () => title.classList.remove("reveal");
-        }, 450);
-      };
-      line.onpointerup = line.onpointerleave = line.onpointercancel = () => clearTimeout(held);
-      line.oncontextmenu = (e) => {
-        if (revealed) e.preventDefault(); // a long touch isn't a menu
-      };
-      el.onclick = () => {
-        if (revealed) {
-          revealed = false; // the press that showed the title doesn't also open the topic
-          return;
-        }
-        toggle();
-      };
+      longPress(line, () => {
+        const title = line.querySelector<HTMLElement>(".title");
+        if (!title || title.scrollWidth <= title.clientWidth) return false; // it all shows already: a click opens
+        const shift = title.scrollWidth - title.clientWidth;
+        title.style.setProperty("--shift", `-${shift}px`);
+        title.style.setProperty("--reveal-time", `${Math.max(1.2, shift / 60)}s`);
+        title.classList.remove("reveal");
+        void title.offsetWidth; // restart the animation
+        title.classList.add("reveal");
+        title.onanimationend = () => title.classList.remove("reveal");
+      });
+      el.onclick = toggle; // not after a long press that showed the title (dom.ts longPress)
       el.onkeydown = (e) => {
         if (e.target === el && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
@@ -353,9 +337,9 @@ export function chatView(d: ViewDeps) {
     // is the bar under its message box now (2026-12-03), not a number here.
     const corner = isOpen ? [] : [time];
     // Something new in it the person hasn't seen (SPEC §4.1 "Seen"): a dot, no count.
-    const fresh = !isOpen && t.unseen.length ? [Object.assign(document.createElement("span"), { className: "new-dot", title: "New" })] : [];
+    const fresh = !isOpen && t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;
-    const count = hits ? [Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits), title: `${hits} ${hits === 1 ? "match" : "matches"}` })] : [];
+    const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
     el.replaceChildren(chevron, ...(t.n ? [num] : []), title, ...count, ...(icon ? [icon] : []), ...fresh, ...corner);
     if (t.needsInput && t.question && !isOpen) {
       const q = document.createElement("span");
@@ -420,7 +404,7 @@ export function chatView(d: ViewDeps) {
   }
 
   /** The prompt bar (SPEC §7.4): under the open topic's message box, its full width the model's window, filled by
-   * what the topic's latest request held, one colour per part; each part's name and tokens on hover. */
+   * what the topic's latest request held, one colour per part; each part's name and tokens in its tip. */
   const bars = new Map<number, HTMLElement>();
   function promptBar(t: Topic): HTMLElement | null {
     if (!t.prompt || !t.prompt.parts.length) return null;
@@ -432,19 +416,19 @@ export function chatView(d: ViewDeps) {
     }
     const { window: size, parts } = t.prompt;
     const total = parts.reduce((s, [, n]) => s + n, 0);
-    // Hovered, every part with its tokens and share of the window (2026-12-03).
+    // In its tip, every part with its tokens and share of the window (2026-12-03).
     const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
-    el.title = [
+    const full = [
       `Prompt: ${total.toLocaleString()} of ${size.toLocaleString()} tokens (${pct(total)})`,
       ...parts.map(([kind, n]) => `${PART_NAMES[kind] ?? kind}: ${n.toLocaleString()} (${pct(n)})`),
     ].join("\n");
-    el.setAttribute("aria-label", el.title.replaceAll("\n", "; "));
+    tip(el, full); // the whole list, wherever on the bar it's hovered or tapped
+    el.setAttribute("aria-label", full.replaceAll("\n", "; "));
     el.replaceChildren(
       ...parts.map(([kind, n]) => {
         const seg = document.createElement("span");
         seg.className = `part ${kind}`;
         seg.style.width = `${(100 * n) / size}%`;
-        seg.title = el!.title; // the whole list, wherever on the bar the pointer is
         return seg;
       }),
     );
@@ -482,7 +466,7 @@ export function chatView(d: ViewDeps) {
       el.className = "cut remove";
       (el as HTMLButtonElement).type = "button";
       el.textContent = "Delete topic";
-      el.title = "Delete this topic, its messages and anything it checks on";
+      tip(el, "Delete this topic, its messages and anything it checks on", { press: true });
       el.onclick = () => d.remove?.(n);
       removers.set(n, el);
     }

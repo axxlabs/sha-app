@@ -287,8 +287,8 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
       ["part topic", "20%"],
       ["part request", "10%"],
     ]);
-    // hovered anywhere: every part, its tokens and its share of the window
-    expect(bar.title).toBe(
+    // its tip, wherever on the bar: every part, its tokens and its share of the window
+    expect(bar.dataset.tip).toBe(
       [
         "Prompt: 500 of 1,000 tokens (50%)",
         "System prompt: 100 (10%)",
@@ -298,7 +298,8 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
         "This request: 100 (10%)",
       ].join("\n"),
     );
-    expect(parts[3].title).toBe(bar.title);
+    expect(bar.tabIndex).toBe(0);
+    expect(parts.every((p) => !p.hasAttribute("data-tip"))).toBe(true);
   });
 
   it("drops what's before the history's start", () => {

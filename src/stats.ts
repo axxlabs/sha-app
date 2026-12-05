@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Live diagnostics in the header (SPEC §7.4 "Live diagnostics"): the computer's CPU, memory and GPU, every few
 // seconds while the app is open. Small: one chip each, a load bar and the temperature, coloured by how high they
-// are; the numbers in full on hover. Each part only when the computer could read it.
+// are; the numbers in full in a tip (hover, focus or a tap). Each part only when the computer could read it.
 import type { Stats } from "./client";
-import { h } from "./dom";
+import { h, tip } from "./dom";
 
 export type Level = "ok" | "warn" | "hot";
 export const loadLevel = (pct: number): Level => (pct >= 85 ? "hot" : pct >= 60 ? "warn" : "ok");
@@ -16,28 +16,28 @@ export interface Chip {
   label: string; // CPU | RAM | GPU
   load?: number; // percent, the bar
   temp?: number; // °C
-  title: string; // the numbers in full, on hover
+  full: string; // the numbers in full, in its tip
 }
 
 /** One chip per part the computer could read. */
 export function statsChips(s: Stats): Chip[] {
   const out: Chip[] = [];
   if (s.cpu) {
-    const title = [s.cpu.load !== undefined ? `CPU ${s.cpu.load}%` : "CPU", s.cpu.temp !== undefined ? `${s.cpu.temp}°C` : ""].filter(Boolean).join(" · ");
-    out.push({ label: "CPU", ...(s.cpu.load !== undefined ? { load: s.cpu.load } : {}), ...(s.cpu.temp !== undefined ? { temp: s.cpu.temp } : {}), title });
+    const full = [s.cpu.load !== undefined ? `CPU ${s.cpu.load}%` : "CPU", s.cpu.temp !== undefined ? `${s.cpu.temp}°C` : ""].filter(Boolean).join(" · ");
+    out.push({ label: "CPU", ...(s.cpu.load !== undefined ? { load: s.cpu.load } : {}), ...(s.cpu.temp !== undefined ? { temp: s.cpu.temp } : {}), full });
   }
-  if (s.mem) out.push({ label: "RAM", load: Math.round((100 * s.mem.used) / s.mem.total), title: `RAM ${gb(s.mem.used)} of ${gb(s.mem.total)} GB` });
-  if (s.gpu) out.push({ label: "GPU", load: s.gpu.load, temp: s.gpu.temp, title: `GPU ${s.gpu.load}% · ${s.gpu.temp}°C · VRAM ${gb(s.gpu.mem)} of ${gb(s.gpu.mem_total)} GB` });
+  if (s.mem) out.push({ label: "RAM", load: Math.round((100 * s.mem.used) / s.mem.total), full: `RAM ${gb(s.mem.used)} of ${gb(s.mem.total)} GB` });
+  if (s.gpu) out.push({ label: "GPU", load: s.gpu.load, temp: s.gpu.temp, full: `GPU ${s.gpu.load}% · ${s.gpu.temp}°C · VRAM ${gb(s.gpu.mem)} of ${gb(s.gpu.mem_total)} GB` });
   return out;
 }
 
 function chip(c: Chip): HTMLElement {
-  // Stacked in a grid (the chip itself is `display: contents`), so each row has its three cells, empty or not, and
-  // each cell carries the hover text.
-  const tip = { title: c.title };
-  const bar = c.load !== undefined ? h("span", { class: `bar ${loadLevel(c.load)}`, "aria-hidden": "true", ...tip }, h("i", { style: `width:${Math.max(0, Math.min(100, c.load))}%` })) : h("span", tip);
-  const temp = c.temp !== undefined ? h("span", { class: `temp ${tempLevel(c.temp)}`, ...tip }, `${c.temp}°`) : h("span", { class: "temp", ...tip });
-  return h("span", { class: "chip", "aria-label": c.title }, h("b", tip, c.label), bar, temp);
+  // Stacked in a grid (the chip itself is `display: contents`, with no box to tap), so each row has its three cells,
+  // empty or not, and each cell has the tip; the label alone takes the focus.
+  const cell = (el: HTMLElement) => tip(el, c.full);
+  const bar = c.load !== undefined ? h("span", { class: `bar ${loadLevel(c.load)}`, "aria-hidden": "true", tabindex: "-1" }, h("i", { style: `width:${Math.max(0, Math.min(100, c.load))}%` })) : h("span", { tabindex: "-1" });
+  const temp = c.temp !== undefined ? h("span", { class: `temp ${tempLevel(c.temp)}`, tabindex: "-1" }, `${c.temp}°`) : h("span", { class: "temp", tabindex: "-1" });
+  return h("span", { class: "chip", "aria-label": c.full }, cell(h("b", {}, c.label)), cell(bar), cell(temp));
 }
 
 /** The panel: hidden until the first reading, and again when the computer goes offline. */

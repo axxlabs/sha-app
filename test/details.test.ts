@@ -117,12 +117,12 @@ describe("Details line (SPEC §7.4)", () => {
 });
 
 describe("Live diagnostics (SPEC §7.4)", () => {
-  it("one small chip per part, with the numbers in full on hover", () => {
+  it("one small chip per part, with the numbers in full in a tip", () => {
     const s = stats({ t: "stats", cpu: { load: 23, temp: 54 }, mem: { used: 31.4, total: 125.7 }, gpu: { load: 91, temp: 78, mem: 14.1, mem_total: 15.9 } });
     expect(statsChips(s)).toEqual([
-      { label: "CPU", load: 23, temp: 54, title: "CPU 23% · 54°C" },
-      { label: "RAM", load: 25, title: "RAM 31.4 of 126 GB" },
-      { label: "GPU", load: 91, temp: 78, title: "GPU 91% · 78°C · VRAM 14.1 of 15.9 GB" },
+      { label: "CPU", load: 23, temp: 54, full: "CPU 23% · 54°C" },
+      { label: "RAM", load: 25, full: "RAM 31.4 of 126 GB" },
+      { label: "GPU", load: 91, temp: 78, full: "GPU 91% · 78°C · VRAM 14.1 of 15.9 GB" },
     ]);
     expect(statsChips(stats({ t: "stats", cpu: { load: "x" }, gpu: { load: 1 } }))).toEqual([]); // not numbers: left out
   });
@@ -135,5 +135,12 @@ describe("Live diagnostics (SPEC §7.4)", () => {
     expect(p.el.querySelector(".bar")?.className).toBe("bar hot");
     expect(p.el.querySelector(".temp")?.className).toBe("temp warn");
     expect(p.el.textContent).toBe("GPU78°");
+    // every cell has the tip (the chip itself has no box); only the label takes the focus
+    const cells = [...p.el.querySelectorAll(".chip > *")] as HTMLElement[];
+    expect(cells.map((c) => [c.dataset.tip, c.tabIndex])).toEqual([
+      ["GPU 91% · 78°C · VRAM 1.0 of 2.0 GB", 0],
+      ["GPU 91% · 78°C · VRAM 1.0 of 2.0 GB", -1],
+      ["GPU 91% · 78°C · VRAM 1.0 of 2.0 GB", -1],
+    ]);
   });
 });

@@ -6,7 +6,7 @@
 // choice, so no card. A person on two channels (a WhatsApp chat, an address) is linked by the person, "Same person
 // as…", and split again with Unlink.
 import type { Client } from "./client";
-import { ICONS, h, icon, openSheet } from "./dom";
+import { ICONS, h, icon, openSheet, tip } from "./dom";
 
 export interface Place {
   dest: string;
@@ -184,7 +184,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
               const row = h(
                 "div",
                 { class: "place" },
-                h("span", { class: "who", title: p.dest }, p.name, p.how && p.how !== "site" ? h("small", {}, p.how) : ""),
+                tip(h("span", { class: "who" }, p.name, p.how && p.how !== "site" ? h("small", {}, p.how) : ""), p.dest),
                 h("small", { class: "asked" }, `asked ${p.count}×`),
                 pick,
               );
@@ -193,7 +193,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
                 return row;
               }
               // A person: "Same person as…" links this row to another; each linked chat or address can be split off.
-              const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, title: "Same person as…", "aria-expanded": "false" }, "⋯");
+              const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, "aria-expanded": "false" }, "⋯");
               row.append(more);
               const panel = h("div", { class: "place-links", hidden: "" });
               const send = async (msg: Record<string, unknown>) => {

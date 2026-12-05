@@ -3,7 +3,7 @@
 // A topic that checks on its own (SPEC §4.1 "No Tasks pane"): under its title, a strip with when it wakes next,
 // how often and until what, and Run now, Edit and Stop; the person's own actions, so no card.
 import type { Client } from "./client";
-import { ask, h } from "./dom";
+import { ask, h, tip } from "./dom";
 import type { Schedule } from "./fold";
 import { formatDate } from "./markdown";
 
@@ -78,9 +78,9 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
   if (running || s.starting) run.setAttribute("disabled", "");
   const edit = h("button", { class: "run", type: "button" }, "Edit");
   // Stop: this topic's run, now (greyed when nothing runs in it); Delete: the schedule (2026-11-30).
-  const stop = h("button", { class: "run quiet", type: "button", title: running ? "Stop what it's doing now" : "Nothing running" }, "Stop");
+  const stop = tip(h("button", { class: "run quiet", type: "button" }, "Stop"), running ? "Stop what it's doing now" : "Nothing running", { press: true });
   if (!running) stop.setAttribute("disabled", "");
-  const del = h("button", { class: "run quiet", type: "button", title: "It won't check on its own any more" }, "Delete");
+  const del = tip(h("button", { class: "run quiet", type: "button" }, "Delete"), "It won't check on its own any more", { press: true });
   const about = h("details", {}, h("summary", {}, `Waiting for: ${s.waiting_for}`), h("p", {}, s.prompt), h("p", { class: "fine idle-line" }, idleLine()));
   strip.replaceChildren(line, about, h("div", { class: "strip-actions" }, run, edit, stop, del));
   run.onclick = async () => {

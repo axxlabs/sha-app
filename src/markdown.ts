@@ -29,7 +29,7 @@ const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 md.renderer.rules.email_label = (tokens, idx) => {
   const mine = tokens[idx].meta?.mine === true;
-  return `<span class="label${mine ? " mine" : ""}" title="${mine ? "Your account" : "Email address"}">${escape(tokens[idx].content)}</span>`;
+  return `<span class="label${mine ? " mine" : ""}" data-tip="${mine ? "Your account" : "Email address"}" tabindex="0">${escape(tokens[idx].content)}</span>`;
 };
 md.core.ruler.push("email_labels", (state) => {
   const accounts: string[] = (state.env as { accounts?: string[] })?.accounts ?? [];

@@ -40,7 +40,7 @@ export function openMemory(client: Client, onClose: () => void): MemoryUi {
   close.onclick = shut;
 
   const forgetButton = (id: string, what: string) => {
-    const b = h("button", { class: "forget", type: "button", "aria-label": `Forget ${what}`, title: "Forget" }, icon(ICONS.close));
+    const b = h("button", { class: "forget", type: "button", "aria-label": `Forget ${what}` }, icon(ICONS.close));
     b.onclick = async () => {
       if (!(await ask(`Forget ${what}?`, "Forget"))) return;
       b.setAttribute("disabled", "");

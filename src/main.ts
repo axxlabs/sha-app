@@ -9,7 +9,7 @@ import { APP_RELEASE, APP_VERSION, Client, computerOutOfDate, pruneCache, shortF
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { chatView } from "./view";
-import { BUILD, ICONS, ask, h, icon, infoPopup, tell } from "./dom";
+import { BUILD, ICONS, ask, h, icon, infoPopup, tell, tip } from "./dom";
 import { detailsLines } from "./details";
 import { statsPanel } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
@@ -231,9 +231,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const dot = h("span", { class: "dot" });
   const statusBox = h("div", { class: "status" }, h("span", {}, dot, statusText), h("span", { class: "lock" }, icon(ICONS.lock), " End-to-end encrypted"));
   const live = statsPanel(); // between "home · online" and the buttons (SPEC §7.4 "Live diagnostics")
-  const menu = h("button", { class: "icon-btn", type: "button", "aria-label": "Settings", title: "Settings" }, icon(ICONS.gear));
-  const memoryBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Memory", title: "Memory" }, icon(ICONS.memory));
-  const securityBtn = h("button", { class: "icon-btn shield-btn", type: "button", "aria-label": "Security", title: "Security" }, icon(ICONS.shield));
+  const menu = h("button", { class: "icon-btn", type: "button", "aria-label": "Settings" }, icon(ICONS.gear));
+  const memoryBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Memory" }, icon(ICONS.memory));
+  const securityBtn = h("button", { class: "icon-btn shield-btn", type: "button", "aria-label": "Security" }, icon(ICONS.shield));
   const banner = h("div", { class: "banner", hidden: "" });
   // A computer more than the window of releases behind this app (SPEC §10.2).
   const outdated = h("div", { class: "banner", hidden: "" }, "sha on your computer is out of date: it updates itself, or run `sha update` there.");
@@ -263,7 +263,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // At the very end of the chat while a topic is open: closes it, and the bar at the bottom starts a new topic.
   // On a desktop (a fine pointer that hovers) Escape does it too, and the button says so.
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const collapseAllBtn = h("button", { class: "cut collapse-all", type: "button", title: "Close the open topic" }, desktop ? "[collapse all (esc)]" : "[collapse all]");
+  const collapseAllBtn = h("button", { class: "cut collapse-all", type: "button" }, desktop ? "[collapse all (esc)]" : "[collapse all]");
+  tip(collapseAllBtn, "Close the open topic", { press: true });
   collapseAllBtn.onclick = () => view.open(null);
   if (desktop) {
     document.addEventListener("keydown", (e) => {
@@ -498,12 +499,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // The computer sends each card's icon (SPEC §6.5); a card from an older computer has none.
     const icon = typeof it.icon === "string" && it.icon.length <= 8 ? it.icon : "✋";
     const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, h("h3", {}, `${icon} ${String(it.title)}`));
-    // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): one popup under the (i), shown
+    // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): the (i)'s tip (dom.ts tip), shown
     // on hover and kept open by a click or tap (phones have no hover); a click elsewhere or Escape closes it.
     const why = typeof it.why === "string" ? it.why.trim() : "";
     if (why) {
       card.classList.add("has-why");
-      card.append(...infoPopup(why, "Why am I asked?"));
+      card.append(infoPopup(why, "Why am I asked?"));
     }
     const img = it.image as { mime?: string; b64?: string } | undefined;
     const shot = isImage(img) ? (h("img", { alt: "Screenshot of the page", src: `data:${img.mime};base64,${img.b64}` }) as HTMLImageElement) : null;

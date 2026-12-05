@@ -42,49 +42,180 @@ export const ICONS = {
 
 const PANE_MEDIA = "(min-width: 1400px)"; // 30% of it is at least the sheet's 420px; keep in step with style.css
 
-/** A panel (Settings, Memory): a pane beside the chat on a wide screen, which stays usable; on a narrow one, a
- * sheet over it. `shut` closes and removes it, then calls `onClose`. */
-let infoIds = 0;
+// Tips (SPEC §7.4 "Tips"): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
+// shows at a time. With a mouse, hovering shows it; with the keyboard, focusing does. A tap pins it on something
+// with no action of its own; a long press does on a button or a topic's line, and the click after it is dropped.
+// A tap elsewhere, Escape or a scroll closes it. Never `title`: a phone can't show one.
+const PRESS_MS = 450;
+const PRESS_SLOP = 10; // px the finger may drift before a press is a scroll
+const tipNodes = new WeakMap<Element, Node>();
+const pressActions = new WeakMap<Element, () => boolean>();
+let popup: HTMLElement | null = null;
+let anchor: HTMLElement | null = null;
+let pinned = false;
+let byPointer = false; // the focus that follows a tap or click is not the keyboard asking
+let pressing: { el: HTMLElement; x: number; y: number; timer: number } | null = null;
+let pressed: Element | null = null; // a long press fired here: its click and menu are dropped
 
-/** A small (i) button with its popup (SPEC §7.4): a card's "why". Shown on hover or focus, kept open by a click or
- * tap (phones have no hover), closed by another click, a tap elsewhere or Escape. Append both, the popup right
- * after the button. */
-export function infoPopup(content: string | Node, label: string): [HTMLButtonElement, HTMLElement] {
-  const tip = h("div", { class: "why", role: "tooltip", id: `info-${++infoIds}` }, content);
-  const info = h("button", { class: "info", type: "button", "aria-label": label, title: label, "aria-expanded": "false", "aria-describedby": tip.id }, "i") as HTMLButtonElement;
-  const outside = (e: Event) => {
-    if (!info.contains(e.target as Node) && !tip.contains(e.target as Node)) pin(false);
-  };
-  const pin = (open: boolean) => {
-    info.setAttribute("aria-expanded", String(open));
-    if (open) document.addEventListener("pointerdown", outside, true);
-    else document.removeEventListener("pointerdown", outside, true);
-  };
-  // Opens downward, or upward when there's no room below: the chat's own area clips it (the input box under it,
-  // the last topic's popup hidden behind it).
-  const place = () =>
-    requestAnimationFrame(() => {
-      tip.classList.remove("up");
-      const box = tip.getBoundingClientRect();
-      if (!box.height) return; // not shown
-      const area = (info.closest("main") ?? document.documentElement).getBoundingClientRect();
-      const bottom = Math.min(area.bottom, window.innerHeight);
-      const above = info.getBoundingClientRect().top - Math.max(area.top, 0);
-      if (box.bottom > bottom - 4 && above > box.height + 8) tip.classList.add("up");
-    });
-  info.addEventListener("pointerenter", place);
-  info.addEventListener("focus", place);
-  info.onclick = (e) => {
+/** Gives `el` a tip. `press`: `el` has an action of its own (a button), so a long press shows the tip, not a tap.
+ * Call again to change the text; the tip updates if showing. */
+export function tip(el: HTMLElement, content: string | Node, opts: { press?: boolean } = {}): HTMLElement {
+  listen();
+  el.removeAttribute("title");
+  if (typeof content === "string") {
+    el.dataset.tip = content;
+    tipNodes.delete(el);
+  } else {
+    el.dataset.tip = "";
+    tipNodes.set(el, content);
+  }
+  if (!el.matches("button, a[href], input, select, textarea") && !el.hasAttribute("tabindex")) el.tabIndex = 0;
+  if (opts.press) longPress(el, () => show(el, true));
+  if (anchor === el) fill();
+  return el;
+}
+
+/** A long press (450 ms, held still) on `el` runs `action`; when it returns anything but false, the click that
+ * follows is dropped and the long touch's menu doesn't open. */
+export function longPress(el: HTMLElement, action: () => boolean | void): void {
+  listen();
+  el.dataset.press = "";
+  pressActions.set(el, () => action() !== false);
+}
+
+function fill(): void {
+  if (!popup || !anchor) return;
+  popup.replaceChildren(tipNodes.get(anchor) ?? anchor.dataset.tip ?? "");
+}
+
+function show(el: HTMLElement, pin: boolean): void {
+  if (anchor && anchor !== el) hide();
+  popup ??= h("div", { class: "tip", role: "tooltip", id: "tip", hidden: "" });
+  anchor = el;
+  pinned = pin;
+  fill();
+  // Inside an open dialog, a modal one being above everything else on the page.
+  const home = el.closest("dialog") ?? document.body;
+  if (popup.parentElement !== home) home.append(popup);
+  popup.hidden = false;
+  el.setAttribute("aria-describedby", popup.id);
+  el.classList.add("tip-on");
+  place();
+}
+
+function hide(): void {
+  if (anchor) {
+    anchor.removeAttribute("aria-describedby");
+    anchor.classList.remove("tip-on");
+  }
+  if (popup) popup.hidden = true;
+  anchor = null;
+  pinned = false;
+}
+
+// Under what it's about, or above when there's no room below: the chat's own area clips it (the message box under
+// it). Kept inside the window's width.
+function place(): void {
+  if (!popup || !anchor) return;
+  popup.classList.remove("up");
+  const at = anchor.getBoundingClientRect();
+  const box = popup.getBoundingClientRect();
+  const area = (anchor.closest("main") ?? document.documentElement).getBoundingClientRect();
+  const bottom = Math.min(area.bottom || window.innerHeight, window.innerHeight);
+  let top = at.bottom + 6;
+  if (top + box.height > bottom - 4 && at.top - Math.max(area.top, 0) > box.height + 8) {
+    top = at.top - box.height - 6;
+    popup.classList.add("up");
+  }
+  const left = Math.max(8, Math.min(at.left + at.width / 2 - box.width / 2, window.innerWidth - box.width - 8));
+  popup.style.top = `${Math.round(top)}px`;
+  popup.style.left = `${Math.round(left)}px`;
+}
+
+function cancelPress(): void {
+  if (pressing) clearTimeout(pressing.timer);
+  pressing = null;
+}
+
+let listening = false;
+// At once: a reply's labels (markdown.ts) carry `data-tip` in their HTML.
+if (typeof document !== "undefined") listen();
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  const on = <K extends keyof DocumentEventMap>(type: K, fn: (e: DocumentEventMap[K]) => void) => document.addEventListener(type, fn, true);
+  const tipOf = (t: EventTarget | null) => (t instanceof Element ? t.closest<HTMLElement>("[data-tip]") : null);
+  const inside = (t: EventTarget | null) => t instanceof Node && !!((anchor && anchor.contains(t)) || popup?.contains(t));
+  on("pointerover", (e) => {
+    const el = tipOf(e.target);
+    if (e.pointerType === "mouse" && el && el !== anchor) show(el, false);
+  });
+  on("pointerout", (e) => {
+    if (e.pointerType === "mouse" && anchor && !pinned && inside(e.target) && !inside(e.relatedTarget)) hide();
+  });
+  on("focusin", (e) => {
+    const el = e.target as HTMLElement;
+    if (el.hasAttribute?.("data-tip") && !byPointer && el !== anchor) show(el, false);
+  });
+  on("focusout", (e) => {
+    if (e.target === anchor && !pinned) hide();
+  });
+  on("pointerdown", (e) => {
+    byPointer = true;
+    pressed = null;
+    cancelPress();
+    // Elsewhere, or a button pressed for its action: the tip goes.
+    if (anchor && (!inside(e.target) || (anchor.hasAttribute("data-press") && !popup?.contains(e.target as Node)))) hide();
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-press]") : null;
+    if (!el || e.button > 0) return;
+    const timer = window.setTimeout(() => {
+      pressing = null;
+      if (pressActions.get(el)?.()) pressed = el;
+    }, PRESS_MS);
+    pressing = { el, x: e.clientX, y: e.clientY, timer };
+  });
+  on("pointermove", (e) => {
+    if (pressing && Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > PRESS_SLOP) cancelPress();
+  });
+  on("pointerup", cancelPress);
+  on("pointercancel", cancelPress);
+  on("scroll", () => {
+    cancelPress();
+    if (!anchor) return;
+    if (!pinned && anchor === document.activeElement) place(); // focusing scrolled it into view
+    else hide();
+  });
+  on("click", (e) => {
+    if (pressed && e.target instanceof Node && pressed.contains(e.target)) {
+      pressed = null; // the long press's own click: not a tap
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    pressed = null;
+    const el = tipOf(e.target);
+    if (!el || el.hasAttribute("data-press")) return; // a button's tap is its action
     e.stopPropagation();
-    pin(info.getAttribute("aria-expanded") !== "true");
-    place();
-  };
-  info.onkeydown = (e) => {
+    if (anchor === el && pinned) hide();
+    else show(el, true);
+  });
+  on("contextmenu", (e) => {
+    if (pressed && e.target instanceof Node && pressed.contains(e.target)) e.preventDefault(); // a long touch isn't a menu
+  });
+  on("keydown", (e) => {
+    byPointer = false;
+    if (e.key !== "Escape" || !anchor) return;
+    e.preventDefault(); // this Escape closed the tip, nothing else
     e.stopPropagation();
-    if (e.key === "Escape") pin(false);
-  };
-  tip.onclick = (e) => e.stopPropagation();
-  return [info, tip];
+    hide();
+  });
+}
+
+/** A small (i) button with its tip (SPEC §7.4): a card's "why". */
+export function infoPopup(content: string | Node, label: string): HTMLButtonElement {
+  const info = h("button", { class: "info", type: "button", "aria-label": label }, "i") as HTMLButtonElement;
+  tip(info, content);
+  return info;
 }
 
 /** A question in the app's own colours, instead of the browser's confirm(): `ok` names what happens ("Delete"),
@@ -135,6 +266,8 @@ export function tell(text: string): Promise<void> {
   });
 }
 
+/** A panel (Settings, Memory): a pane beside the chat on a wide screen, which stays usable; on a narrow one, a
+ * sheet over it. `shut` closes and removes it, then calls `onClose`. */
 export function openSheet(label: string, content: Node, onClose: () => void): { dialog: HTMLDialogElement; shut: () => void } {
   const dialog = h("dialog", { class: "sheet", "aria-label": label }, content) as HTMLDialogElement;
   document.body.append(dialog);
