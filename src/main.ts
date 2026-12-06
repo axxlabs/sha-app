@@ -8,7 +8,7 @@ import { applyTheme } from "./themes";
 import { APP_RELEASE, APP_VERSION, Client, computerOutOfDate, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, pair, parsePairLink } from "./client";
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
-import { chatView } from "./view";
+import { actNode, chatView } from "./view";
 import { finder } from "./find";
 import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, tell, tip } from "./dom";
 import { detailsLines } from "./details";
@@ -474,7 +474,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // news or not (SPEC §7.4, 2026-12-03).
     if (it.t === "steps") return it.check === true && details && typeof it.task === "string" ? details.line(it.seq, it.task, true) : null;
     // One thing a request did, where it happened (SPEC §7.4 "Action lines"): the computer's line, not the model's.
-    if (it.t === "act" && typeof it.text === "string") return h("div", { class: "act", role: "note", "aria-label": "sha did" }, h("span", { class: "tick", "aria-hidden": "true" }, "✓"), it.text);
+    // A for_each's line is updated in place and holds its items' lines (`view.ts`).
+    if (it.t === "act") return actNode(it);
     // The harness telling the person something about the topic (SPEC §4.1, §6.5 `note`): older messages left
     // sha's view. A divider where it happened, the computer's words.
     if (it.t === "note" && typeof it.text === "string") return h("div", { class: "note", role: "note" }, it.text);

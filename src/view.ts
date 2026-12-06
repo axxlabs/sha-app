@@ -92,6 +92,32 @@ export function itemText(it: Item): string {
   return "";
 }
 
+/** One thing a request did (SPEC §7.4 "Action lines"): the computer's line, a tick and its words. A line with an
+ * id (a `for_each`'s) is updated in place by its `act_state` items and holds its items' lines under it. */
+export function actNode(it: Item): HTMLElement | null {
+  if (typeof it.text !== "string") return null;
+  const el = document.createElement("div");
+  el.className = "act";
+  el.setAttribute("role", "note");
+  el.setAttribute("aria-label", "sha did");
+  const tick = document.createElement("span");
+  tick.className = "tick";
+  tick.setAttribute("aria-hidden", "true");
+  tick.textContent = "\u2713";
+  const text = document.createElement("span");
+  text.className = "act-text";
+  text.textContent = it.text;
+  el.append(tick, text);
+  return el;
+}
+
+/** A line's latest words, by its id: each `act_state` replaces the one before it (by seq). */
+export function actTexts(all: Item[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const it of all.filter((x) => x.t === "act_state" && typeof x.id === "string" && typeof x.text === "string").sort((a, b) => a.seq - b.seq)) out.set(String(it.id), String(it.text));
+  return out;
+}
+
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
   const els = new Map<number, HTMLElement>();
@@ -404,7 +430,19 @@ export function chatView(d: ViewDeps) {
     return s.el;
   }
 
-  function box(t: Topic, states: Map<string, string>): HTMLElement {
+  /** An item's line under its `for_each` line (SPEC §7.4 "Action lines"), in order. */
+  function nest(line: HTMLElement, node: HTMLElement): void {
+    let subs = line.querySelector<HTMLElement>(":scope > .act-subs");
+    if (!subs) {
+      subs = document.createElement("div");
+      subs.className = "act-subs";
+      subs.setAttribute("role", "group");
+      line.append(subs);
+    }
+    if (node.parentElement !== subs) subs.append(node);
+  }
+
+  function box(t: Topic, states: Map<string, string>, acts: Map<string, string>): HTMLElement {
     let el = boxes.get(t.n);
     if (!el) {
       el = document.createElement("section");
@@ -416,9 +454,22 @@ export function chatView(d: ViewDeps) {
     // The strip is at the end, over the message box, always (2026-11-30: "move the scheduled poll stick to
     // bottom... let's be bottom centric"): an opened topic shows its end.
     const strip = stripFor(t);
+    const actLines = new Map<string, HTMLElement>(); // the for_each lines drawn so far, by id
     for (const it of t.items) {
       const node = elementFor(it);
       if (!node) continue;
+      if (it.t === "act") {
+        const id = typeof it.id === "string" ? it.id : "";
+        const now = id ? acts.get(id) : undefined;
+        const words = node.querySelector(":scope > .act-text");
+        if (now !== undefined && words && words.textContent !== now) words.textContent = now; // updated in place
+        if (id) actLines.set(id, node);
+        const under = typeof it.under === "string" ? actLines.get(it.under) : undefined;
+        if (under) {
+          nest(under, node);
+          continue;
+        }
+      }
       want.push(node);
       const state = it.t === "approval" ? states.get(String(it.id)) : undefined;
       if (state && !answered.has(it.seq)) {
@@ -545,6 +596,7 @@ export function chatView(d: ViewDeps) {
     const before = stick ? [] : onScreen();
     const all = [...items.values()];
     const states = new Map(all.filter((it) => it.t === "approval_state").map((it) => [String(it.id), String(it.state)]));
+    const acts = actTexts(all);
     const every = topicsOf(all, synced, new Set(states.keys()), seenHere, syncedAt);
     listed = every;
     const list = matches ? every.filter((x) => matches!.has(x.n) || x.n === open) : every;
@@ -559,7 +611,7 @@ export function chatView(d: ViewDeps) {
       want.push(head(g.label));
       for (const topic of g.topics) {
         if (topic.n === open) {
-          want.push(box(topic, states));
+          want.push(box(topic, states, acts));
           continue;
         }
         // A message sent in it and not delivered yet stays in sight under its line when it's collapsed.

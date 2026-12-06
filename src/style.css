@@ -83,6 +83,9 @@ a { color: inherit; text-underline-offset: 3px; }
   border-radius: 8px; font: 12px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--muted);
   overflow-wrap: anywhere; }
 .act .tick { color: var(--ok); margin-right: 6px; font-size: 11px; }
+/* A for_each's items' lines, under its line (SPEC §7.4 "Action lines"): indented, no edge of their own. */
+.act-subs { display: flex; flex-direction: column; margin: 3px 0 1px 4px; padding-left: 10px; border-left: 1px solid var(--line); }
+.act-subs > .act { align-self: stretch; padding: 1px 0; border: 0; border-radius: 0; }
 /* Actions one after another: no space between them (the column's gap, and their shared edge, cancelled). */
 .col > .act + .act { margin-top: -15px; }
 /* The harness telling the person something about the topic (SPEC §4.1): older messages left sha's view. A muted

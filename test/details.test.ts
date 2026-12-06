@@ -132,6 +132,31 @@ describe("Details line (SPEC §7.4)", () => {
     expect(first.querySelectorAll(".trace-row").length).toBe(3);
   });
 
+  it("a for_each and a result read again read as words: their call, then their result once (SPEC §7.4)", () => {
+    const { client } = fakeClient();
+    const d = detailsLines(client);
+    const el = d.line(6, "t6");
+    const args = JSON.stringify({ items: ["https://shop.example/order/7?v=1", "order 12"], instruction: "Read the order. Reply: total." });
+    const events = [
+      ev("1", "model", { model: "m", text: "", calls: [{ name: "for_each", args, label: "each item in turn" }] }),
+      ev("2", "tool", { name: "for_each", label: "each item in turn", args, result: "1. https://shop.example/order/7?v=1\n£7" }),
+      ev("3", "model", { model: "m", text: "", calls: [{ name: "result_read", args: '{"id":"r1","find":"£"}', label: "earlier results" }] }),
+      ev("4", "tool", { name: "result_read", label: "earlier results", args: '{"id":"r1","find":"£"}', result: "£7" }),
+    ];
+    el.querySelector("button")!.click();
+    d.trace(6, events);
+    const rows = [...el.querySelectorAll(".trace-row")];
+    const summaries = (row: Element) => [...row.querySelectorAll("summary")].map((x) => x.textContent);
+    expect(summaries(rows[0])).toEqual(["For each of 2 items"]);
+    expect(rows[0].querySelector("pre")!.textContent).toBe("Read the order. Reply: total.\n\n1. https://shop.example/order/7?v=1\n2. order 12");
+    expect(rows[1].querySelector("b")!.textContent).toBe("Results of 2 items");
+    expect(summaries(rows[1])).toEqual(["Result"]); // what it was given is in the call's row
+    expect(summaries(rows[2])).toEqual(["Read result r1 again"]);
+    expect(rows[2].querySelector("pre")!.textContent).toBe("Lines with \u201c£\u201d");
+    expect(rows[3].querySelector("b")!.textContent).toBe("Result r1 read again");
+    expect(stepsSummary(events)).toBe("each item in turn, earlier results · 4 steps");
+  });
+
   it("says when the prompt was cut, what went and what was kept (SPEC §4)", () => {
     const { client } = fakeClient();
     const d = detailsLines(client);

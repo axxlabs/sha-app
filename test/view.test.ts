@@ -3,7 +3,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 import { afterEach, describe, expect, it } from "vitest";
 import type { Item } from "../src/store";
-import { chatView } from "../src/view";
+import { actNode, chatView } from "../src/view";
 
 const T = new Date(2026, 10, 24, 10, 0).getTime() / 1000;
 let n = 0;
@@ -35,6 +35,7 @@ function setup(busyTopic: number | null = null, waking: number | null = null, be
     collapseAll,
     welcome,
     node: (it) => {
+      if (it.t === "act") return actNode(it);
       if (it.t !== "msg" && it.t !== "approval") return null;
       made++;
       const el = document.createElement(it.t === "approval" ? "article" : "div");
@@ -172,6 +173,21 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(last.querySelector(".title")?.textContent).toBe("Dinner");
     expect(last.querySelector(".question")?.textContent).toBe("She offered 17:00. OK?");
     expect(last.querySelector(".state-icon.waiting")).not.toBeNull();
+  });
+
+  it("a for_each line comes first, its progress and end on that line, its items' lines nested under it", () => {
+    const { view, col } = setup();
+    const act = (text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts: T + n, t: "act", text, topic: 1, ...extra }) as Item;
+    const state = (text: string) => ({ seq: ++n, ts: T + n, t: "act_state", id: "each-1", text, topic: 1 }) as Item;
+    view.add([me(1, T, "read my orders"), act("Working through 2 items, one at a time", { id: "each-1" }), state("Working through 2 items: item 1 of 2")]);
+    view.open(1);
+    const line = () => col.querySelector(".topic-box > .act") as HTMLElement;
+    expect(line().querySelector(".act-text")?.textContent).toBe("Working through 2 items: item 1 of 2");
+    view.add([act("Opened order 11", { under: "each-1" }), state("Working through 2 items: item 2 of 2"), act("Opened order 12", { under: "each-1" })]);
+    view.add([state("Worked through 2 items, one at a time"), act("Saved a note")]);
+    expect(col.querySelectorAll(".topic-box > .act").length).toBe(2); // the for_each line, then the request's next
+    expect(line().querySelector(".act-text")?.textContent).toBe("Worked through 2 items, one at a time");
+    expect([...line().querySelectorAll(".act-subs > .act")].map((el) => el.textContent)).toEqual(["\u2713Opened order 11", "\u2713Opened order 12"]);
   });
 
   it("a topic whose message waits for another topic says which, and why, on its line and at its end", () => {

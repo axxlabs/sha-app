@@ -22,6 +22,53 @@ function block(label: string, text: unknown, open = true): HTMLElement | null {
   return d;
 }
 
+/** A call's arguments, parsed; null when they aren't a JSON object (cut short, or not JSON). */
+function argsOf(raw: unknown): Record<string, unknown> | null {
+  try {
+    const a = JSON.parse(String(raw ?? ""));
+    return a && typeof a === "object" && !Array.isArray(a) ? (a as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** A for_each's items as the model gave them: a list, or lines. */
+function itemsOf(a: Record<string, unknown>): string[] {
+  const items = Array.isArray(a.items) ? a.items.map(String) : typeof a.items === "string" ? a.items.split("\n") : [];
+  return items.map((x) => x.trim()).filter(Boolean);
+}
+
+/** A call, in words, where its arguments read badly as JSON (SPEC §7.4 "Details"): a for_each's instruction and
+ * its items, one a line; a result read again by its handle. Null: its arguments as they are. */
+export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
+  const a = argsOf(raw);
+  if (!a) return null;
+  if (name === "for_each") {
+    const items = itemsOf(a);
+    const list = items.map((x, i) => `${i + 1}. ${x}`).join("\n");
+    return { label: `For each of ${plural(items.length, "item")}`, text: [String(a.instruction ?? "").trim(), list].filter(Boolean).join("\n\n") };
+  }
+  if (name === "result_read") {
+    const find = typeof a.find === "string" ? a.find.trim() : "";
+    return { label: `Read result ${String(a.id ?? "").trim()} again`, text: find ? `Lines with \u201c${find}\u201d` : "All of it" };
+  }
+  return null;
+}
+
+/** A tool row's title, where the call's own row already says what it was given (SPEC §7.4 "Details"). Null: the
+ * tool's name, and its arguments shown. */
+function toolTitle(name: string, raw: unknown): string | null {
+  const a = argsOf(raw);
+  if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
+  if (name === "result_read") {
+    const id = a ? String(a.id ?? "").trim() : "";
+    return id ? `Result ${id} read again` : "Result read again";
+  }
+  return null;
+}
+
 /** One record, drawn: its time and what it was, then what it said. */
 function traceRow(e: TraceEvent): HTMLElement {
   const at = traceTime(e.ts);
@@ -42,7 +89,10 @@ function traceRow(e: TraceEvent): HTMLElement {
       .filter(Boolean)
       .join(" · ");
     parts.push(block("Thinking", e.reasoning, false), block("Wrote", e.text));
-    for (const c of Array.isArray(e.calls) ? (e.calls as { name?: string; args?: string }[]) : []) parts.push(block(`Called ${String(c.name ?? "")}`, c.args || "{}"));
+    for (const c of Array.isArray(e.calls) ? (e.calls as { name?: string; args?: string }[]) : []) {
+      const words = callWords(String(c.name ?? ""), c.args);
+      parts.push(words ? block(words.label, words.text) : block(`Called ${String(c.name ?? "")}`, c.args || "{}"));
+    }
   } else if (e.kind === "prompt") {
     // What the model was given at the request's start (SPEC §7.4 "Details"): each part labelled, all collapsed, so
     // what was in view, what was cut and what came from memory can be seen.
@@ -56,8 +106,9 @@ function traceRow(e: TraceEvent): HTMLElement {
     }
     parts.push(block("Tools", tools.join(", "), false));
   } else if (e.kind === "tool") {
-    title = `Tool · ${String(e.name ?? "")}${e.error ? " · error" : ""}`;
-    parts.push(block("Arguments", e.args, false), block("Result", e.result, false));
+    const named = toolTitle(String(e.name ?? ""), e.args);
+    title = `${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · error" : ""}`;
+    parts.push(named ? null : block("Arguments", e.args, false), block("Result", e.result, false));
   } else if (e.kind === "cut") {
     // The prompt outgrew its budget (SPEC §4 "Cuts"): older results became stubs, read again by their handles
     const handles = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
