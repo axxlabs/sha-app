@@ -6,6 +6,7 @@
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, topicsOf } from "./fold";
 import { longPress, reveal, tip } from "./dom";
+import { mark, markOnce, unmark, wordsOf } from "./find";
 import type { Item } from "./store";
 
 export interface ViewDeps {
@@ -31,6 +32,7 @@ export interface ViewDeps {
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
   looking?(): boolean; // the person is looking at the app (tests: always)
   reply?(topic: number, text: string): void; // a quick reply tapped: sent as the person's message (SPEC §7.4)
+  drawn?(): void; // drawn again: the filter's ▲ ▼ count again (find.ts)
 }
 
 /** Lower case, accents off: "Café" finds "cafe" (as the computer's search.fold). */
@@ -292,6 +294,7 @@ export function chatView(d: ViewDeps) {
 
   // The topic filter (SPEC §7.4 "Filter"): topic → how many of its items match; null when not filtering.
   let matches: Map<number, number> | null = null;
+  let query = ""; // its words, marked in the titles and the open topic's messages (find.ts)
 
   function line(t: Topic): HTMLElement {
     let el = lines.get(t.n);
@@ -531,6 +534,13 @@ export function chatView(d: ViewDeps) {
     }
     if (open !== null && d.collapseAll) want.push(d.collapseAll); // after everything, where scrolling ends
     place(d.col, want);
+    if (query) {
+      const words = wordsOf(query);
+      for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, words); // made anew each draw
+      const box = open === null ? undefined : boxes.get(open);
+      if (box?.isConnected) for (const el of box.querySelectorAll<HTMLElement>("[data-seq]")) markOnce(el, query);
+    }
+    d.drawn?.();
     if (open === null && d.composer.parentElement !== d.footer) d.footer.append(d.composer);
     d.footer.hidden = open !== null;
     // Bottom first (2026-11-30: "let's be bottom centric"): an opened topic shows its end, where its latest
@@ -640,8 +650,11 @@ export function chatView(d: ViewDeps) {
       invalidate();
     },
     /** Show only these topics, each with its count of matching items (SPEC §7.4 "Filter"); null: all. */
-    filter(m: Map<number, number> | null): void {
+    filter(m: Map<number, number> | null, q = ""): void {
       matches = m;
+      const was = query;
+      query = m ? q.trim() : "";
+      if (was && !query) for (const el of els.values()) unmark(el);
       invalidate();
     },
     /** The filter over what this device keeps, while the computer searches everything: topic → matching items. */

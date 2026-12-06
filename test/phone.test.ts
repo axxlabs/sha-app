@@ -264,3 +264,87 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagno
     await page.close();
   });
 });
+
+// The filter bar as main.ts makes it, over a chat with an open topic whose messages hold the words (find.ts).
+const FILTER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><div id="app"><script type="module">
+import "/src/style.css";
+import { finder, mark, wordsOf } from "/src/find.ts";
+const box = Object.assign(document.createElement("input"), { type: "search", className: "filter", placeholder: "Filter topics" });
+const col = document.createElement("div");
+col.className = "col";
+const find = finder(box, col, () => {});
+const row = document.createElement("div");
+row.className = "filter-row";
+row.append(box, find.el);
+const bar = document.createElement("div");
+bar.className = "filter-bar";
+bar.append(row);
+for (let i = 0; i < 12; i++) {
+  const p = document.createElement("p");
+  p.textContent = i % 4 ? "Nothing here, just a line to scroll past." : "The Café Rouge has a table at 8 for the cafe dinner.";
+  col.append(p);
+}
+const main = document.createElement("main");
+main.className = "chat";
+main.style.cssText = "height: 400px; overflow: auto";
+main.append(col);
+document.getElementById("app").append(bar, main);
+box.value = "cafe dinner";
+mark(col, wordsOf(box.value));
+find.refresh();
+window.ready = true;
+</script></div></body></html>`;
+
+describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7.4 Filter)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  for (const width of [390, 360]) {
+    it(`fits the field, count and buttons on one line at ${width}px, and a tap on ▼ moves to the next match`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 700 }, hasTouch: true, isMobile: true });
+      await page.route(`${base}/filter.html`, (r) => r.fulfill({ contentType: "text/html", body: FILTER }));
+      await page.goto(`${base}/filter.html`);
+      await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const field = (await page.locator(".filter").boundingBox())!;
+      expect(field.width).toBeGreaterThan(150); // room left to type
+      for (const b of await page.locator(".find-btn").all()) {
+        const r = (await b.boundingBox())!;
+        expect(r.x + r.width).toBeLessThanOrEqual(width);
+        expect(r.width).toBeGreaterThanOrEqual(36); // a finger's target
+        expect(r.height).toBeGreaterThanOrEqual(36);
+        expect(Math.abs(r.y - field.y)).toBeLessThan(field.height); // one line with the field
+      }
+      expect(await page.locator(".find-count").innerText()).toBe("9");
+      const next = page.getByRole("button", { name: "Next match" });
+      await next.tap();
+      expect(await page.locator(".find-count").innerText()).toBe("1 of 9");
+      await next.tap();
+      await next.tap();
+      await next.tap();
+      expect(await page.locator(".find-count").innerText()).toBe("4 of 9");
+      const current = page.locator("mark.hit.current");
+      expect(await current.innerText()).toBe("Café"); // the second line's first word
+      expect(await current.evaluate((m) => getComputedStyle(m).backgroundColor)).not.toBe(
+        await page.locator("mark.hit:not(.current)").first().evaluate((m) => getComputedStyle(m).backgroundColor),
+      );
+      const shown = (await current.boundingBox())!;
+      const chat = (await page.locator("main.chat").boundingBox())!;
+      expect(shown.y >= chat.y && shown.y + shown.height <= chat.y + chat.height).toBe(true); // scrolled into view
+      await page.close();
+    });
+  }
+});

@@ -9,6 +9,7 @@ import { APP_RELEASE, APP_VERSION, Client, computerOutOfDate, pruneCache, shortF
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { chatView } from "./view";
+import { finder } from "./find";
 import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, tell, tip } from "./dom";
 import { detailsLines } from "./details";
 import { statsPanel } from "./stats";
@@ -309,8 +310,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         input.focus();
         return;
       }
-      const typing = document.activeElement?.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']");
-      if (e.key === "/" && !e.altKey && !e.ctrlKey && !e.metaKey && !typing) {
+      // Every shortcut is Alt or Ctrl with a key (2026-12-06): no bare key does anything of its own.
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyM") {
         e.preventDefault();
         input.focus();
       }
@@ -323,8 +324,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     { class: "keys-hint", "aria-hidden": "true" },
     key("Alt ↑ ↓", "previous / next topic"),
     key("Alt N", "new topic"),
-    key("/", "type a message"),
+    key("Alt M", "type a message"),
     key("Ctrl F  Alt F", "filter topics"),
+    key("Ctrl G  Ctrl ⇧ G", "next / previous match"),
     key("Ctrl Enter", "send"),
     key("Esc", "close Settings, then the topic"),
   );
@@ -354,7 +356,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // The topic filter (SPEC §7.4 "Filter"): only the topics whose content matches, each with its count. This device
   // answers at once from what it keeps; the computer then answers from the whole history.
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter topics", "aria-label": "Filter topics", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
-  const filterBar = h("div", { class: "filter-bar" }, filterBox);
+  // Its words marked where they show, and ▲ ▼ from one to the next, as a browser's find bar (find.ts).
+  const find = finder(filterBox, col, () => clearFilter());
+  if (desktop) tip(filterBox, "Enter or ↓ next match, Shift+Enter or ↑ previous; Ctrl+G, Ctrl+Shift+G anywhere; Esc clears");
+  const filterBar = h("div", { class: "filter-bar" }, h("div", { class: "filter-row" }, filterBox, find.el));
   let searchId = 0; // only the answer to what's typed now counts
   let searchTimer = 0;
   app.replaceChildren(
@@ -414,6 +419,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     news(any) {
       tabDot(any);
     },
+    drawn: () => find.refresh(),
   });
 
   const toBottom = view.toBottom;
@@ -750,7 +756,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     search(id, found) {
       if (id !== searchId || !filterBox.value.trim()) return; // an answer to what was typed before
-      view.filter(new Map(found.map((x) => [x.topic, x.count])));
+      view.filter(new Map(found.map((x) => [x.topic, x.count])), filterBox.value);
     },
     security(items, openAny) {
       securityUi?.show(items, openAny);
@@ -829,31 +835,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     clearTimeout(searchTimer);
     searchId += 1;
     if (!q) return view.filter(null);
-    view.filter(view.localMatches(q));
+    view.filter(view.localMatches(q), q);
     const id = searchId;
     searchTimer = window.setTimeout(() => void client.send({ t: "search", q, id }), 250);
-  });
-  // Ctrl/Cmd+F or Alt+F goes to the filter, not the browser's find: that only finds what's drawn, and the filter searches
-  // everything (2026-11-30).
-  document.addEventListener("keydown", (e) => {
-    const ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f";
-    const altF = e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyF"; // as Alt N and Alt ↑ ↓; e.code: Alt+F types ƒ on a Mac
-    if ((ctrlF || altF) && !e.shiftKey) {
-      e.preventDefault();
-      filterBox.focus();
-      filterBox.select();
-    }
   });
   function clearFilter(): void {
     filterBox.value = "";
     filterBox.dispatchEvent(new Event("input"));
   }
-  filterBox.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !filterBox.value) return;
-    e.preventDefault();
-    e.stopPropagation(); // Escape here clears the filter, not the open topic
-    clearFilter();
-  });
 
   // older history on demand
   let loadingOlder = false;
