@@ -269,7 +269,7 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagno
 const FILTER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><div id="app"><script type="module">
 import "/src/style.css";
-import { finder, mark, wordsOf } from "/src/find.ts";
+import { finder, mark, phraseOf } from "/src/find.ts";
 const box = Object.assign(document.createElement("input"), { type: "search", className: "filter", placeholder: "Filter topics" });
 const col = document.createElement("div");
 col.className = "col";
@@ -288,14 +288,14 @@ for (let i = 0; i < 12; i++) {
 const main = document.createElement("main");
 main.className = "chat";
 main.style.cssText = "height: 400px; overflow: auto";
-const folded = document.createElement("p"); // folded away: its words aren't stops
+const folded = document.createElement("p"); // folded away: its matches aren't stops
 folded.hidden = true;
 folded.textContent = "cafe dinner cafe";
 col.append(folded);
 main.append(col);
 document.getElementById("app").append(bar, main);
-box.value = "cafe dinner";
-mark(col, wordsOf(box.value));
+box.value = "cafe";
+mark(col, phraseOf(box.value));
 find.refresh();
 window.ready = true;
 </script></div></body></html>`;
@@ -336,19 +336,19 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
         expect(parseFloat(await svg.evaluate((e) => getComputedStyle(e).strokeWidth))).toBeLessThanOrEqual(1.5);
         expect(await svg.evaluate((e) => getComputedStyle(e).fill)).toBe("none");
       }
-      expect(await page.locator(".find-count").innerText()).toBe("9");
+      expect(await page.locator(".find-count").innerText()).toBe("6");
       const next = page.getByRole("button", { name: "Next match" });
       await next.tap();
-      expect(await page.locator(".find-count").innerText()).toBe("1 of 9");
+      expect(await page.locator(".find-count").innerText()).toBe("1 of 6");
       await next.tap();
       await next.tap();
       await next.tap();
-      expect(await page.locator(".find-count").innerText()).toBe("4 of 9");
+      expect(await page.locator(".find-count").innerText()).toBe("4 of 6");
       await page.getByRole("button", { name: "Previous match" }).tap();
-      expect(await page.locator(".find-count").innerText()).toBe("3 of 9");
+      expect(await page.locator(".find-count").innerText()).toBe("3 of 6");
       await next.tap();
       const current = page.locator("mark.hit.current");
-      expect(await current.innerText()).toBe("Café"); // the second line's first word
+      expect(await current.innerText()).toBe("cafe"); // the second line's second match
       expect(await current.evaluate((m) => getComputedStyle(m).backgroundColor)).not.toBe(
         await page.locator("mark.hit:not(.current)").first().evaluate((m) => getComputedStyle(m).backgroundColor),
       );

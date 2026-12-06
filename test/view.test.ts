@@ -194,6 +194,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.draw();
     const local = view.localMatches("CAFE");
     expect([...local]).toEqual([[1, 2]]); // accents and case don't matter
+    expect([...view.localMatches("cafe rouge")]).toEqual([[1, 1]]); // one phrase: "cafe at 8" isn't it
+    expect([...view.localMatches("rouge cafe")]).toEqual([]); // both words, not the phrase
+    expect([...view.localMatches("parcel  TRACKING ")]).toEqual([[2, 1]]);
     view.filter(local);
     view.draw();
     expect([...col.querySelectorAll(".fold .title")].map((e) => e.textContent)).toEqual(["Dinner"]);

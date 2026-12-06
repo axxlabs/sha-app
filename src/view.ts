@@ -6,7 +6,7 @@
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, topicsOf } from "./fold";
 import { longPress, reveal, tip } from "./dom";
-import { mark, markOnce, unmark, wordsOf } from "./find";
+import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import type { Item } from "./store";
 
 export interface ViewDeps {
@@ -294,7 +294,7 @@ export function chatView(d: ViewDeps) {
 
   // The topic filter (SPEC §7.4 "Filter"): topic → how many of its items match; null when not filtering.
   let matches: Map<number, number> | null = null;
-  let query = ""; // its words, marked in the titles and the open topic's messages (find.ts)
+  let query = ""; // its phrase, marked in the titles and the open topic's messages (find.ts)
 
   function line(t: Topic): HTMLElement {
     let el = lines.get(t.n);
@@ -536,8 +536,8 @@ export function chatView(d: ViewDeps) {
     if (open !== null && d.collapseAll) want.push(d.collapseAll); // after everything, where scrolling ends
     place(d.col, want);
     if (query) {
-      const words = wordsOf(query);
-      for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, words); // made anew each draw
+      const phrase = phraseOf(query);
+      for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, phrase); // made anew each draw
       const box = open === null ? undefined : boxes.get(open);
       if (box?.isConnected) for (const el of box.querySelectorAll<HTMLElement>("[data-seq]")) markOnce(el, query);
     }
@@ -660,10 +660,10 @@ export function chatView(d: ViewDeps) {
     },
     /** The filter over what this device keeps, while the computer searches everything: topic → matching items. */
     localMatches(query: string): Map<number, number> {
-      const words = fold(query).split(/\s+/).filter(Boolean);
+      const re = phraseRe(phraseOf(query));
       const out = new Map<number, number>();
-      if (!words.length) return out;
-      const has = (text: string) => words.every((w) => fold(text).includes(w));
+      if (!re) return out;
+      const has = (text: string) => fold(text).search(re) >= 0;
       for (const it of items.values()) {
         if (typeof it.topic === "number" && it.topic > 0 && has(itemText(it))) out.set(it.topic, (out.get(it.topic) ?? 0) + 1);
       }

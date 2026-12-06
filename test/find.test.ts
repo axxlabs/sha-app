@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 import { afterEach, describe, expect, it } from "vitest";
-import { finder, hits, mark, unmark } from "../src/find";
+import { finder, hits, mark, phraseOf, unmark } from "../src/find";
 import type { Item } from "../src/store";
 import { chatView } from "../src/view";
 
@@ -74,18 +74,29 @@ function setup() {
 
 afterEach(() => document.body.replaceChildren());
 
-describe("the filter's words, marked (SPEC §7.4 Filter)", () => {
-  it("finds every word, case and accents ignored, in the text's own characters", () => {
-    expect(hits("Book the Café Rouge, café!", ["cafe"])).toEqual([[9, 13], [21, 25]]);
-    expect(hits("ROUGE rouge", ["rou", "ouge"])).toEqual([[0, 5], [6, 11]]); // overlapping: one mark
-    expect(hits("nothing", [])).toEqual([]);
+describe("the filter's phrase, marked (SPEC §7.4 Filter)", () => {
+  it("finds the phrase, case and accents ignored, in the text's own characters", () => {
+    expect(hits("Book the Café Rouge, café!", "cafe")).toEqual([[9, 13], [21, 25]]);
+    expect(hits("nothing", "")).toEqual([]);
+  });
+
+  it("two words are one phrase: never either word alone, any run of spaces between them", () => {
+    const p = phraseOf("  Café   ROUGE ");
+    expect(p).toBe("cafe rouge");
+    expect(hits("Book the Café  Rouge, café!", p)).toEqual([[9, 20]]); // the whole phrase, one mark
+    expect(hits("rouge cafe, a cafe in rouge", p)).toEqual([]);
+    expect(hits("a.b a-b", phraseOf("a.b"))).toEqual([[0, 3]]); // literal, not a pattern
+    const el = document.createElement("div");
+    el.textContent = "The Café Rouge, not the cafe";
+    mark(el, p);
+    expect([...el.querySelectorAll("mark.hit")].map((m) => m.textContent)).toEqual(["Café Rouge"]);
   });
 
   it("marks text only: a link's address and code stay as they were, and unmarking gives the text back", () => {
     const el = document.createElement("div");
     el.innerHTML = 'See <a href="https://cafe.example/cafe">the cafe page</a> and <code>cafe()</code>.';
     const before = el.innerHTML;
-    mark(el, ["cafe"]);
+    mark(el, "cafe");
     expect(el.querySelector("a")!.getAttribute("href")).toBe("https://cafe.example/cafe");
     expect(el.querySelector("a mark.hit")!.textContent).toBe("cafe");
     expect(el.querySelector("code")!.textContent).toBe("cafe()");
@@ -152,10 +163,10 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
 
   it("a collapsed topic's messages aren't stops: only what shows counts", () => {
     const { type, count, next, current, col } = chat();
-    type("parcel tracking");
+    type("parcel");
     expect([...col.querySelectorAll("mark.hit")].map((m) => m.textContent)).toEqual(["Parcel"]); // its title
     expect(count()).toBe("1");
-    type("tracking"); // only in topic 2's message, and topic 2 is collapsed
+    type("parcel tracking"); // only in topic 2's message, and topic 2 is collapsed // only in topic 2's message, and topic 2 is collapsed
     expect(count()).toBe("0");
     next.click();
     expect(current()).toBeNull();

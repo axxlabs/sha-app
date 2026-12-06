@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// The filter's words, marked where they show, and ▲ ▼ to go from one to the next, as a browser's find bar
+// The filter's phrase, marked where it shows, and ▲ ▼ to go from one to the next, as a browser's find bar
 // (SPEC §7.4 "Filter"). Only text nodes are split: links, code and attributes stay as they are.
 import { icon } from "./dom";
 import { fold } from "./view";
 
-/** Where the words are in `text`, as [start, end) in its own characters: case and accents ignored, as the filter. */
-export function hits(text: string, words: string[]): [number, number][] {
-  if (!words.length || !text) return [];
+/** The filter's phrase, as it matches it: case and accents off, the ends trimmed, each run of spaces one space. */
+export const phraseOf = (query: string): string => fold(query).trim().split(/\s+/).filter(Boolean).join(" ");
+
+/** The phrase (phraseOf) as a pattern over folded text: each space in it matches any run of spaces. */
+export function phraseRe(phrase: string): RegExp | null {
+  if (!phrase) return null;
+  const parts = phrase.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(parts.join("\\s+"), "g");
+}
+
+/** Where the phrase is in `text`, as [start, end) in its own characters: case and accents ignored, as the filter. */
+export function hits(text: string, phrase: string): [number, number][] {
+  const re = phraseRe(phrase);
+  if (!re || !text) return [];
   let folded = "";
   const from: number[] = []; // the original start of each folded character
   const to: number[] = []; // and its end
@@ -21,22 +32,8 @@ export function hits(text: string, words: string[]): [number, number][] {
     folded += f;
     i += ch.length;
   }
-  const found: [number, number][] = [];
-  for (const w of words) {
-    for (let j = folded.indexOf(w); j >= 0; j = folded.indexOf(w, j + 1)) found.push([from[j]!, to[j + w.length - 1]!]);
-  }
-  found.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-  const out: [number, number][] = [];
-  for (const r of found) {
-    const last = out[out.length - 1];
-    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
-    else out.push([...r]);
-  }
-  return out;
+  return [...folded.matchAll(re)].map((m) => [from[m.index]!, to[m.index + m[0].length - 1]!]);
 }
-
-/** The filter's words, as it matches them. */
-export const wordsOf = (query: string): string[] => fold(query).split(/\s+/).filter(Boolean);
 
 const SKIP = "mark.hit, input, textarea, select, script, style, svg";
 
@@ -54,17 +51,18 @@ export function unmark(root: HTMLElement): void {
   for (const p of parents) p.normalize();
 }
 
-/** Marks every place the words show in `root`'s text (after taking old marks out). */
-export function mark(root: HTMLElement, words: string[]): void {
+/** Marks every place the phrase shows in `root`'s text (after taking old marks out). Each text node on its own:
+ * a phrase across a link's or bold's edge isn't marked. */
+export function mark(root: HTMLElement, phrase: string): void {
   unmark(root);
-  if (!words.length) return;
+  if (!phrase) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (!n.parentElement?.closest(SKIP)) texts.push(n as Text);
   }
   for (const t of texts) {
-    const found = hits(t.data, words);
+    const found = hits(t.data, phrase);
     if (!found.length) continue;
     const parts: Node[] = [];
     let at = 0;
@@ -85,7 +83,7 @@ export function mark(root: HTMLElement, words: string[]): void {
 export function markOnce(el: HTMLElement, query: string): void {
   const was = marked.get(el);
   if (was && was.q === query && was.text === el.textContent) return;
-  mark(el, wordsOf(query));
+  mark(el, phraseOf(query));
   marked.set(el, { q: query, text: el.textContent ?? "" });
 }
 
