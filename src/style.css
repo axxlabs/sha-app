@@ -44,6 +44,10 @@ a { color: inherit; text-underline-offset: 3px; }
 .banner { margin: 10px auto 0; max-width: 760px; width: calc(100% - 32px); padding: 9px 14px; border-radius: 12px;
   background: var(--accent-soft); font-size: 14px; }
 .banner[hidden] { display: none; }
+/* Wrong-version mode (SPEC §3.9): the computer serves nothing, so only the header and why show. */
+.version[hidden] { display: none; }
+.version code { white-space: nowrap; }
+#app.wrong-version > :not(header):not(.version):not(.new-version) { display: none; }
 
 /* overflow-anchor: none: stick.ts keeps the view, bottom first; the browser's anchoring would move it twice. */
 .chat { flex: 1; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }

@@ -5,7 +5,7 @@
 
 import "./style.css";
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, computerOutOfDate, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, pair, parsePairLink } from "./client";
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
@@ -22,6 +22,7 @@ import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
 import { type Item, type Photo, Store } from "./store";
+import { versionPane } from "./version";
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -238,8 +239,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const memoryBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Memory" }, icon(ICONS.memory));
   const securityBtn = h("button", { class: "icon-btn shield-btn", type: "button", "aria-label": "Security" }, icon(ICONS.shield));
   const banner = h("div", { class: "banner", hidden: "" });
-  // A computer more than the window of releases behind this app (SPEC §10.2).
-  const outdated = h("div", { class: "banner", hidden: "" }, "sha on your computer is out of date: it updates itself, or run `sha update` there.");
+  // The computer's release against the gateway's and this app's (version.ts): a banner, or, in wrong-version
+  // mode (SPEC §3.9), a screen in the chat's place.
+  const versionUi = versionPane(APP_RELEASE);
+  let wrongVersion = false;
   const col = h("div", { class: "col" });
   // A link in a reply, in the installed app with "In my browser" chosen: hand it to the phone's browser (links.ts).
   col.addEventListener("click", (e) => {
@@ -367,7 +370,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     filterBar,
     installHint,
     banner,
-    outdated,
+    versionUi.el,
     scroller,
     footer,
     keysHint,
@@ -724,8 +727,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         if (go) showDevices();
       });
     },
-    computerRelease(release) {
-      outdated.toggleAttribute("hidden", !computerOutOfDate(APP_RELEASE, release));
+    version(state) {
+      wrongVersion = state.kind === "wrong";
+      app.classList.toggle("wrong-version", wrongVersion); // only the header and the screen show (style.css)
+      versionUi.show(state);
     },
     status(s) {
       setStatus(s.connected, s.computer);
@@ -817,6 +822,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
   });
   details = detailsLines(client);
+  // In wrong-version mode nothing is pushed: ask again, for how the update stands, and to see it end (a sync).
+  window.setInterval(() => {
+    if (wrongVersion && client.computer) void client.send({ t: "sync_request", after: client.last });
+  }, 30_000);
 
   // cached messages first
   // The device keeps the last 5 days (SPEC §7.5); older messages come from the computer on scroll.

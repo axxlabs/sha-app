@@ -8,18 +8,12 @@ import * as c from "./crypto";
 import { owned, type Snapshot, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
 import { type Place, places } from "./security";
+import { type VersionState, servingState, wrongVersion } from "./version";
 
 // SPEC §10.2: a release build is "release N"; anything built from main is "hot-staging", both with the commit.
 declare const __RELEASE__: string;
 export const APP_RELEASE: number | null = typeof __RELEASE__ === "string" && /^\d+$/.test(__RELEASE__) ? Number(__RELEASE__) : null;
 export const APP_VERSION = APP_RELEASE === null ? "hot-staging" : `release ${APP_RELEASE}`;
-/** The releases back the app supports a computer (SPEC §10.2). */
-export const RELEASE_WINDOW = 3;
-
-/** A computer too far behind this app for it to promise everything works: it should update (SPEC §10.2). */
-export function computerOutOfDate(app: number | null, computer: number | null): boolean {
-  return app !== null && computer !== null && app - computer > RELEASE_WINDOW;
-}
 const LEGACY_ITEMS = new Set(["msg", "approval", "approval_state"]);
 /** A chat item (kept, synced, drawn), not a control frame: the computer marks them (SPEC §6.5). */
 export const isItem = (msg: { t?: unknown; item?: unknown; seq?: unknown; [k: string]: unknown }): boolean =>
@@ -402,7 +396,7 @@ export interface Events {
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
-  computerRelease?(release: number | null): void; // the computer's release, with each sync (SPEC §10.2)
+  version?(state: VersionState): void; // with each sync: the computer serves; or it is in wrong-version mode (SPEC §3.9, §10.2)
   waiting?(list: Behind[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   browser(sites: BrowserSite[]): void;
@@ -579,7 +573,7 @@ export class Client {
           const ctx = liveContext(v);
           if (ctx) this.on.context?.(ctx);
         }
-        this.on.computerRelease?.(typeof msg.release === "number" ? msg.release : null);
+        this.on.version?.(servingState(APP_RELEASE, typeof msg.release === "number" ? msg.release : null));
         // A new device's days come in pages (SPEC §6.6): ask for the one before the oldest item until the window is full.
         if (msg.more === true) {
           const seqs = ((msg.items ?? []) as Item[]).map((it) => it.seq).filter((s) => typeof s === "number");
@@ -676,9 +670,13 @@ export class Client {
       case "alert":
         if (typeof msg.id === "string" && msg.id && typeof msg.kind === "string") this.on.alert?.({ id: msg.id, kind: msg.kind, ts: typeof msg.ts === "number" ? msg.ts : 0 });
         break;
-      case "error":
-        this.on.error(String(msg.code));
+      case "error": {
+        // Wrong-version mode (SPEC §3.9): the computer serves nothing and says both releases with every answer.
+        const wrong = msg.code === "wrong_version" ? wrongVersion(msg) : null;
+        if (wrong) this.on.version?.({ kind: "wrong", ...wrong });
+        else this.on.error(String(msg.code));
         break;
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 import { describe, expect, it } from "vitest";
-import { Client, DEFAULT_SETTINGS, HISTORY_CHOICES, browserSites, computerOutOfDate, isItem, cacheDays, gatewayProved, modelChoices, traceEvents, traceTime, parsePairLink, shortFingerprint } from "../src/client";
+import { Client, DEFAULT_SETTINGS, HISTORY_CHOICES, browserSites, isItem, cacheDays, gatewayProved, modelChoices, traceEvents, traceTime, parsePairLink, shortFingerprint } from "../src/client";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import * as c from "../src/crypto";
 import { places, sorted } from "../src/security";
@@ -137,15 +137,6 @@ describe("pop-ups (SPEC §6.6)", () => {
     expect(alerts).toEqual([{ id: "a1", kind: "device_paired", ts: 5 }]);
     expect(kept).toEqual([]);
     expect(items).toEqual([]);
-  });
-});
-
-describe("release window (SPEC §10.2)", () => {
-  it("says a computer is out of date only when it's more than 3 releases behind a release app", () => {
-    expect(computerOutOfDate(7, 4)).toBe(false);
-    expect(computerOutOfDate(7, 3)).toBe(true);
-    expect(computerOutOfDate(null, 1)).toBe(false); // a hot-staging app
-    expect(computerOutOfDate(7, null)).toBe(false); // a hot-staging computer
   });
 });
 

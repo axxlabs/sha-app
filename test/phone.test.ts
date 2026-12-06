@@ -429,3 +429,57 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4 Th
     });
   }
 });
+
+// The app's frame as main.ts makes it, in wrong-version mode (SPEC §3.9): the header, the screen, and under them
+// what the mode hides.
+const WRONG_VERSION = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><div id="app"></div><script type="module">
+import "/src/style.css";
+import { versionPane } from "/src/version.ts";
+const app = document.getElementById("app");
+const el = (tag, cls, text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+const pane = versionPane(9);
+app.append(el("header", "top", "sha"), el("div", "filter-bar", "filter"), el("div", "banner", "offline"), pane.el, el("main", "chat", "chat"), el("footer", "composer", "composer"));
+window.show = (state) => { app.classList.toggle("wrong-version", state.kind === "wrong"); pane.show(state); };
+window.show({ kind: "wrong", computer: 8, gateway: 9, update: "retrying", next: 1796000000 });
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("wrong-version mode on a phone, real CSS (SPEC §3.9)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  it("shows only the header and the screen, on screen at 360px, and the chat again after", async () => {
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+    await page.route(`${base}/wrong.html`, (r) => r.fulfill({ contentType: "text/html", body: WRONG_VERSION }));
+    await page.goto(`${base}/wrong.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    for (const hidden of [".chat", ".composer", ".filter-bar", ".banner:not(.version)"]) expect(await page.locator(hidden).isVisible()).toBe(false);
+    expect(await page.locator("header.top").isVisible()).toBe(true);
+    expect(await page.locator(".version h1").innerText()).toBe("Computer needs an update");
+    expect(await page.locator(".version code").innerText()).toBe("sha update");
+    const box = (await page.locator(".version").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    expect(box.y + box.height).toBeLessThanOrEqual(800);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    const code = (await page.locator(".version code").boundingBox())!;
+    expect(code.height).toBeLessThan(32); // the command stays on one line
+    await page.evaluate(() => (window as unknown as { show(s: object): void }).show({ kind: "ok" }));
+    expect(await page.locator(".chat").isVisible()).toBe(true);
+    expect(await page.locator(".version").isVisible()).toBe(false);
+    await page.close();
+  });
+});
