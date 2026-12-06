@@ -4,7 +4,7 @@
 // The computer's release against the gateway's and this app's (SPEC §10.2). A computer on another numbered
 // release than its gateway is in wrong-version mode (SPEC §3.9): it serves nothing and answers every message with
 // `error` `wrong_version`; the app then shows only why and what to do. A computer from before the mode keeps
-// working, with a banner once it is too far behind this app.
+// working, with a banner once it is too far behind this app. This app behind the computer: a pop-up to reload.
 
 import { h } from "./dom";
 
@@ -83,6 +83,24 @@ export function versionWords(v: WrongVersion, app: number | null, time: (ts: num
     title: "Gateway needs an update",
     lines: [`${where} The gateway needs updating to catch up.`, "The official gateway updates itself within minutes. A self-hosted one is updated by its operator."],
     command: "",
+  };
+}
+
+/** This app is behind the computer: a newer app build is out. Unnumbered on either side (hot-staging, dev, or a
+ * computer that doesn't say): never. */
+export function appBehind(app: number | null, computer: number | null): boolean {
+  return app !== null && computer !== null && app < computer;
+}
+
+export const RELOAD = "The computer is on a newer release. Reload to update the app.";
+
+/** With each sync, the computer's release: a pop-up to reload when this app is behind it, once per release. */
+export function reloadPrompt(app: number | null, ask: (text: string, ok: string, danger: boolean, no: string) => Promise<boolean>, reload: () => void): (computer: number | null) => void {
+  const asked = new Set<number>();
+  return (computer) => {
+    if (computer === null || !appBehind(app, computer) || asked.has(computer)) return;
+    asked.add(computer);
+    void ask(RELOAD, "Reload", false, "Later").then((go) => go && reload());
   };
 }
 

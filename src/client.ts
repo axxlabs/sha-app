@@ -396,6 +396,7 @@ export interface Events {
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
+  release?(computer: number | null): void; // with each sync: the computer's release (null: not said, or unnumbered)
   version?(state: VersionState): void; // with each sync: the computer serves; or it is in wrong-version mode (SPEC §3.9, §10.2)
   waiting?(list: Behind[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
@@ -573,7 +574,9 @@ export class Client {
           const ctx = liveContext(v);
           if (ctx) this.on.context?.(ctx);
         }
-        this.on.version?.(servingState(APP_RELEASE, typeof msg.release === "number" ? msg.release : null));
+        const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
+        this.on.version?.(servingState(APP_RELEASE, computer));
+        this.on.release?.(computer);
         // A new device's days come in pages (SPEC §6.6): ask for the one before the oldest item until the window is full.
         if (msg.more === true) {
           const seqs = ((msg.items ?? []) as Item[]).map((it) => it.seq).filter((s) => typeof s === "number");

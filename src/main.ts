@@ -22,7 +22,7 @@ import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
 import { type Item, type Photo, Store } from "./store";
-import { versionPane } from "./version";
+import { reloadPrompt, versionPane } from "./version";
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -337,20 +337,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // Above the message box's line, however tall the box grows (2026-12-01: the line crossed the hint).
   if (typeof ResizeObserver !== "undefined")
     new ResizeObserver(() => document.documentElement.style.setProperty("--composer-h", `${footer.offsetHeight}px`)).observe(footer);
-  // A newer app is live: one tap loads it (2026-11-29: a window kept running yesterday's code for hours).
-  const newVersion = h("div", { class: "new-version", hidden: "", role: "status" }, "A new version of sha is ready. ", h("button", { class: "btn primary", type: "button" }, "Reload"));
-  (newVersion.querySelector("button") as HTMLButtonElement).onclick = () => location.reload();
-  const checkVersion = async () => {
-    if (BUILD === "dev" || !newVersion.hidden) return;
-    try {
-      const r = await fetch("/release.txt", { cache: "no-store" });
-      const live = (await r.text()).split("\n")[0]?.split(" ")[1] ?? "";
-      if (r.ok && live && !live.startsWith(BUILD)) newVersion.hidden = false;
-    } catch {
-      // offline: asked again later
-    }
-  };
-  setInterval(checkVersion, 10 * 60_000);
   // Safari deletes a non-installed site's storage after 7 days without a visit, and the pairing with it (SPEC §9.2).
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const installed = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
@@ -374,7 +360,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     scroller,
     footer,
     keysHint,
-    newVersion,
   );
 
   let busy = false;
@@ -732,6 +717,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       app.classList.toggle("wrong-version", wrongVersion); // only the header and the screen show (style.css)
       versionUi.show(state);
     },
+    // This app behind the computer's release, e.g. once the computer updated and reconnected: a pop-up to reload.
+    release: reloadPrompt(APP_RELEASE, ask, () => location.reload()),
     status(s) {
       setStatus(s.connected, s.computer);
       if (!s.computer) live.hide();
@@ -1070,7 +1057,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (document.visibilityState !== "visible") return;
     view.invalidate();
     view.look();
-    void checkVersion();
   });
   addEventListener("focus", () => view.look()); // back to this window: what's on screen is seen now
 

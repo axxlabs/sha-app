@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Client, DEFAULT_SETTINGS } from "../src/client";
 import * as c from "../src/crypto";
-import { type VersionState, type WrongVersion, computerOutOfDate, servingState, updateLine, versionPane, versionWords, wrongVersion } from "../src/version";
+import { RELOAD, type VersionState, type WrongVersion, appBehind, computerOutOfDate, reloadPrompt, servingState, updateLine, versionPane, versionWords, wrongVersion } from "../src/version";
 
 const at = () => "14:30";
 const behind = (update: string, next = 0): WrongVersion => ({ computer: 8, gateway: 9, update, next });
@@ -73,7 +73,7 @@ describe("wrong-version mode (SPEC §3.9)", () => {
 
   it("only the header and the screen show in the mode", () => {
     const css = readFileSync(join(process.cwd(), "src", "style.css"), "utf8");
-    expect(css).toContain("#app.wrong-version > :not(header):not(.version):not(.new-version) { display: none; }");
+    expect(css).toContain("#app.wrong-version > :not(header):not(.version) { display: none; }");
   });
 });
 
@@ -121,5 +121,88 @@ describe("the client (SPEC §6.5)", () => {
     await receive({ t: "error", code: "wrong_version" }); // without the releases it isn't the mode
     expect(states).toEqual([{ kind: "ok" }]);
     expect(errors).toEqual(["unknown_type", "wrong_version"]);
+  });
+});
+
+describe("this app behind the computer: a pop-up to reload", () => {
+  function rigPrompt(app: number | null) {
+    const asked: string[] = [];
+    let answer = true;
+    let reloads = 0;
+    const ask = async (text: string, ok: string, danger: boolean, no: string) => {
+      asked.push(`${text}|${ok}|${danger}|${no}`);
+      return answer;
+    };
+    const prompt = reloadPrompt(app, ask, () => reloads++);
+    return { asked, prompt, reloads: () => reloads, say: (a: boolean) => (answer = a) };
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it("only an app on an older release than the computer is behind", () => {
+    expect(appBehind(9, 10)).toBe(true);
+    expect(appBehind(9, 9)).toBe(false);
+    expect(appBehind(10, 9)).toBe(false);
+    expect(appBehind(null, 10)).toBe(false); // a hot-staging or dev app
+    expect(appBehind(9, null)).toBe(false); // a hot-staging computer, or one that doesn't say
+  });
+
+  it("app behind: the pop-up, and Reload reloads", async () => {
+    const r = rigPrompt(9);
+    r.prompt(10);
+    await tick();
+    expect(r.asked).toEqual([`${RELOAD}|Reload|false|Later`]);
+    expect(r.reloads()).toBe(1);
+  });
+
+  it("equal or ahead: none", () => {
+    const r = rigPrompt(9);
+    r.prompt(9);
+    r.prompt(8);
+    expect(r.asked).toEqual([]);
+  });
+
+  it("unnumbered on either side, or a computer that doesn't say: none", () => {
+    const hot = rigPrompt(null);
+    hot.prompt(10);
+    const older = rigPrompt(9);
+    older.prompt(null);
+    expect(hot.asked).toEqual([]);
+    expect(older.asked).toEqual([]);
+  });
+
+  it("Later: not again for that release, again for a newer one", async () => {
+    const r = rigPrompt(9);
+    r.say(false);
+    r.prompt(10);
+    await tick();
+    r.prompt(10);
+    r.prompt(11);
+    await tick();
+    expect(r.asked).toHaveLength(2);
+    expect(r.reloads()).toBe(0);
+  });
+
+  it("the client hands on the computer's release from each sync; none from an older computer", async () => {
+    const got: (number | null)[] = [];
+    const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
+    const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
+    const on = { release: (n: number | null) => got.push(n), version: () => undefined, error: () => undefined, typing: () => undefined, topics: () => undefined, historyStart: () => undefined };
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(c.b64e(new TextEncoder().encode(JSON.stringify(m))));
+    const sync = { t: "sync", items: [], last: 0, start: 0, working: false, topics: [] };
+    await receive({ ...sync, release: 10 });
+    await receive(sync);
+    await receive({ ...sync, release: "10" });
+    await receive({ t: "error", code: "wrong_version", computer: 10, gateway: 9 }); // wrong-version mode stays apart
+    expect(got).toEqual([10, null, null]);
+  });
+
+  it("no other trigger: no polling of the live build, no banner of its own", () => {
+    const main = readFileSync(join(process.cwd(), "src", "main.ts"), "utf8");
+    const css = readFileSync(join(process.cwd(), "src", "style.css"), "utf8");
+    expect(main).not.toContain("release.txt");
+    expect(main).not.toContain("checkVersion");
+    expect(main).not.toContain("new-version");
+    expect(css).not.toContain("new-version");
   });
 });

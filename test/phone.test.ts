@@ -483,3 +483,54 @@ describe.skipIf(!installed)("wrong-version mode on a phone, real CSS (SPEC §3.9
     await page.close();
   });
 });
+
+// The reload pop-up as main.ts wires it: this app on release 9.
+const RELOADING = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><script type="module">
+import "/src/style.css";
+import { ask } from "/src/dom.ts";
+import { reloadPrompt } from "/src/version.ts";
+window.reloads = 0;
+window.prompt9 = reloadPrompt(9, ask, () => window.reloads++);
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("the reload pop-up, real browser", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  it("none for an equal, older or unsaid release; a pop-up on screen at 360px for a newer one, and Reload reloads", async () => {
+    const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    await page.route(`${base}/reload.html`, (r) => r.fulfill({ contentType: "text/html", body: RELOADING }));
+    await page.goto(`${base}/reload.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const call = (n: number | null) => page.evaluate((v) => (window as unknown as { prompt9(n: number | null): void }).prompt9(v), n);
+    await call(9);
+    await call(8);
+    await call(null);
+    expect(await page.locator("dialog.ask").count()).toBe(0);
+    await call(10);
+    const dialog = page.locator("dialog.ask[open]");
+    await dialog.waitFor();
+    expect(await dialog.locator("p").innerText()).toBe("The computer is on a newer release. Reload to update the app.");
+    const b = (await dialog.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(360);
+    await dialog.getByRole("button", { name: "Reload" }).click();
+    expect(await page.evaluate(() => (window as unknown as { reloads: number }).reloads)).toBe(1);
+    expect(await page.locator("dialog.ask").count()).toBe(0);
+    await page.close();
+  });
+});
