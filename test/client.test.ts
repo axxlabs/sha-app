@@ -177,3 +177,36 @@ describe("the sync's list of topics (SPEC §6.6)", () => {
     expect(got).toEqual([[list, 42]]);
   });
 });
+
+describe("the context bar, live (SPEC §7.4 \"The prompt bar\", §6.5 `context`)", () => {
+  const harness = () => {
+    const got: unknown[] = [];
+    const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
+    const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
+    const on = { item: () => undefined, topics: () => undefined, typing: () => undefined, historyStart: () => undefined, context: (x: unknown) => got.push(x) };
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
+    const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(box(m));
+    return { got, receive };
+  };
+
+  it("hands on each mid-task value, dropping what's malformed and what it doesn't know", async () => {
+    const { got, receive } = harness();
+    const value = { topic: 3, tokens: 1200, window: 32768, parts: [["system", 700], ["request", 500], ["bad"]], cached: 1000, new: 200, read: 875, write: 32, step: 2, steps: 40, cuts: 0, kept: 1, sub: { n: 1, of: 4 }, model: "m" };
+    await receive({ t: "context", ...value, later: "a newer computer's field" });
+    await receive({ t: "context", topic: 3, tokens: "lots", window: 32768 });
+    expect(got).toEqual([{ ...value, parts: [["system", 700], ["request", 500]] }]);
+  });
+
+  it("takes each topic's latest from the sync, for an app that reconnects mid-task", async () => {
+    const { got, receive } = harness();
+    await receive({ t: "sync", items: [], last: 1, start: 1, working: true, topics: [], context: [{ topic: 2, tokens: 10, window: 100 }, { topic: 0 }] });
+    expect(got).toEqual([{ topic: 2, tokens: 10, window: 100 }]);
+  });
+
+  it("a sync from a computer before it has none, and nothing breaks", async () => {
+    const { got, receive } = harness();
+    await receive({ t: "sync", items: [], last: 1, start: 1, working: false, topics: [] });
+    expect(got).toEqual([]);
+  });
+});

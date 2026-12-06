@@ -335,6 +335,40 @@ export function stats(raw: unknown): Stats {
   return out;
 }
 
+/** A topic's latest model call, for its context bar (SPEC §7.4 "The prompt bar", §6.5 `context`): what the prompt
+ * held (by part) of the window, and how the call went. Only `topic`, `tokens` and `window` are sure to be there. */
+export interface LiveContext {
+  topic: number;
+  tokens: number;
+  window: number;
+  parts?: [string, number][];
+  cached?: number; // of the last call's prompt, found in the model server's cache
+  new?: number; // read anew
+  read?: number; // tokens a second, reading the prompt
+  write?: number; // tokens a second, writing the reply
+  step?: number;
+  steps?: number; // the step limit
+  cuts?: number;
+  kept?: number; // results stored whole this task
+  sub?: { n: number; of: number }; // a for_each's item running now
+  model?: string;
+}
+
+const count = (v: unknown): v is number => num(v) && v >= 0;
+
+/** The computer's `context`, keeping only well-formed fields (an unknown one is dropped, a newer computer's). */
+export function liveContext(raw: unknown): LiveContext | null {
+  const m = (raw ?? {}) as Record<string, unknown>;
+  if (!count(m.topic) || !m.topic || !count(m.tokens) || !count(m.window) || !m.window) return null;
+  const out: LiveContext = { topic: m.topic, tokens: m.tokens, window: m.window };
+  if (Array.isArray(m.parts)) out.parts = m.parts.filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === "string" && count(x[1]) && x[1] > 0);
+  for (const k of ["cached", "new", "read", "write", "step", "steps", "cuts", "kept"] as const) if (count(m[k])) out[k] = m[k] as number;
+  const sub = m.sub as { n?: unknown; of?: unknown } | undefined;
+  if (sub && count(sub.n) && count(sub.of) && sub.of > 0) out.sub = { n: sub.n, of: sub.of };
+  if (typeof m.model === "string" && m.model.length <= 128) out.model = m.model;
+  return out;
+}
+
 /** A transcript time ("2026-11-23T08:41:02+0000") as epoch milliseconds, or NaN. */
 export function traceTime(ts: string): number {
   return Date.parse(ts.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
@@ -378,6 +412,7 @@ export interface Events {
   trace(seq: number, events: TraceEvent[]): void;
   step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4 "Details")
   stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4 "Live diagnostics")
+  context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4 "The prompt bar")
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
   idle?(seconds: number): void; // how long checks wait for no one using sha (SPEC §3.4), as the computer says
   error(code: string): void;
@@ -539,6 +574,11 @@ export class Client {
         // Whether a reply is owed now: the `typing` messages sent while this device was offline never came.
         if (typeof msg.working === "boolean") this.on.typing(msg.working);
         if (Array.isArray(msg.waiting)) this.on.waiting?.(behinds(msg.waiting));
+        // Each topic's latest model call: the context bar of a task that runs now (SPEC §7.4)
+        for (const v of Array.isArray(msg.context) ? msg.context : []) {
+          const ctx = liveContext(v);
+          if (ctx) this.on.context?.(ctx);
+        }
         this.on.computerRelease?.(typeof msg.release === "number" ? msg.release : null);
         // A new device's days come in pages (SPEC §6.6): ask for the one before the oldest item until the window is full.
         if (msg.more === true) {
@@ -618,6 +658,11 @@ export class Client {
       case "stats":
         this.on.stats(stats(msg));
         break;
+      case "context": {
+        const ctx = liveContext(msg);
+        if (ctx) this.on.context?.(ctx);
+        break;
+      }
       case "cert":
         if (msg.cert && certValid(msg.cert, this.identity.pin) && msg.cert.device === this.dev) {
           this.identity = { ...this.identity, cert: msg.cert };

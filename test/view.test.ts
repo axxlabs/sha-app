@@ -290,8 +290,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     const line = col.querySelector(".fold.open") as HTMLElement;
     expect(line.querySelector("time")).toBeNull();
     expect(line.textContent).not.toMatch(/%/);
-    const bar = col.querySelector(".prompt-bar") as HTMLElement;
-    expect(bar.previousElementSibling).toBe(composer); // under the message box, inside the topic
+    const row = col.querySelector(".prompt-line") as HTMLElement;
+    expect(row.previousElementSibling).toBe(composer); // under the message box, inside the topic
+    const bar = row.querySelector(".prompt-bar") as HTMLElement;
     const parts = [...bar.querySelectorAll(".part")] as HTMLElement[];
     expect(parts.map((p) => [p.className, p.style.width])).toEqual([
       ["part system", "10%"],
@@ -301,9 +302,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
       ["part request", "10%"],
     ]);
     // its tip, wherever on the bar: every part, its tokens and its share of the window
-    expect(bar.dataset.tip).toBe(
+    expect(row.dataset.tip).toBe(
       [
-        "Prompt: 500 of 1,000 tokens (50%)",
+        "Context: 500 of 1,000 tokens (50%)",
         "System prompt: 100 (10%)",
         "Tool definitions: 50 (5%)",
         "Context: today, you, what sha remembers: 50 (5%)",
@@ -311,8 +312,52 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
         "This request: 100 (10%)",
       ].join("\n"),
     );
-    expect(bar.tabIndex).toBe(0);
+    expect(row.tabIndex).toBe(0);
+    expect((row.querySelector(".cache") as HTMLElement).hidden).toBe(true); // no call's numbers yet
     expect(parts.every((p) => !p.hasAttribute("data-tip"))).toBe(true);
+  });
+
+  it("the bar follows each model call mid-task, with the cache share and the call's numbers in its tip", () => {
+    const { view, col } = setup(1);
+    view.add([me(1, T, "read the pages")]);
+    view.topics([{ topic: 1, title: "Pages", state: "", prompt: { window: 1000, parts: [["system", 100]] } } as never]);
+    view.open(1);
+    const row = col.querySelector(".prompt-line") as HTMLElement;
+    const widths = () => [...row.querySelectorAll(".part")].map((p) => [p.className, (p as HTMLElement).style.width]);
+    view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], cached: 380, new: 20, read: 875, write: 32, step: 2, steps: 40, cuts: 0, kept: 1, model: "qwen" });
+    expect(col.querySelector(".prompt-line")).toBe(row); // the same element, updated in place: an open tip follows
+    expect(widths()).toEqual([["part system", "10%"], ["part request", "30%"]]);
+    const cache = row.querySelector(".cache") as HTMLElement;
+    expect([cache.hidden, cache.textContent, cache.className]).toEqual([false, "95% cached", "cache ok"]);
+    expect(row.dataset.tip!.split("\n")).toEqual([
+      "Context: 400 of 1,000 tokens (40%)",
+      "System prompt: 100 (10%)",
+      "This request: 300 (30%)",
+      "Last call: cached 380, new 20 (95% hit)",
+      "Reading 875 tok/s, writing 32 tok/s",
+      "Step 2 of 40",
+      "Cuts: 0",
+      "Kept results: 1",
+      "Model: qwen",
+    ]);
+    // a for_each's item: the parent's prompt, the item's own call, and which one runs
+    view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], cached: 10, new: 790, step: 2, steps: 40, cuts: 1, kept: 2, sub: { n: 2, of: 5 } });
+    expect([cache.textContent, cache.className]).toEqual(["1% cached", "cache hot"]);
+    expect(row.dataset.tip).toContain("Sub-task 2 of 5 running");
+    expect(row.dataset.tip).toContain("Cuts: 1");
+    view.context({ topic: 1, tokens: 500, window: 1000, parts: [["system", 100], ["request", 400]], cached: 300, new: 200 });
+    expect([cache.textContent, cache.className]).toEqual(["60% cached", "cache warn"]);
+    expect(row.dataset.tip).not.toContain("Sub-task");
+  });
+
+  it("another topic's value waits for that topic to open", () => {
+    const { view, col } = setup();
+    view.add([me(1, T, "a"), me(2, T + 60, "b")]);
+    view.open(1);
+    view.context({ topic: 2, tokens: 300, window: 1000, parts: [["request", 300]], cached: 0, new: 300 });
+    expect(col.querySelector(".prompt-line")).toBeNull(); // topic 1 has none
+    view.open(2);
+    expect(col.querySelector(".prompt-line .cache")!.textContent).toBe("0% cached");
   });
 
   it("drops what's before the history's start", () => {

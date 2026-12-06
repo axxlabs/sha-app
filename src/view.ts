@@ -8,6 +8,7 @@ import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, 
 import { longPress, reveal, tip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import type { Item } from "./store";
+import type { LiveContext } from "./client";
 
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
@@ -50,6 +51,37 @@ export const PART_NAMES: Record<string, string> = {
   request: "This request",
 };
 
+/** How much of the last call's prompt came from the cache: green from 80%, amber from 40%, else red. */
+export const cacheLevel = (pct: number): "ok" | "warn" | "hot" => (pct >= 80 ? "ok" : pct >= 40 ? "warn" : "hot");
+
+/** The last call's share of its prompt found in the cache, in whole percent; null when the computer didn't say. */
+export function cacheHit(c: LiveContext | undefined): number | null {
+  if (!c || c.cached === undefined || c.new === undefined || c.cached + c.new <= 0) return null;
+  return Math.round((100 * c.cached) / (c.cached + c.new));
+}
+
+/** The context bar's tip (SPEC §7.4 "The prompt bar"): the total and every part of the window, then, from a task's
+ * latest model call, its cache, speeds, step, cuts, kept results and the sub-task running. */
+export function barLines(size: number, parts: [string, number][], c?: LiveContext): string[] {
+  const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
+  const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
+  const out = [
+    `Context: ${total.toLocaleString()} of ${size.toLocaleString()} tokens (${pct(total)})`,
+    ...parts.map(([kind, n]) => `${PART_NAMES[kind] ?? kind}: ${n.toLocaleString()} (${pct(n)})`),
+  ];
+  if (!c) return out;
+  const hit = cacheHit(c);
+  if (hit !== null) out.push(`Last call: cached ${c.cached!.toLocaleString()}, new ${c.new!.toLocaleString()} (${hit}% hit)`);
+  const speeds = [c.read !== undefined ? `reading ${c.read.toLocaleString()} tok/s` : "", c.write !== undefined ? `writing ${c.write.toLocaleString()} tok/s` : ""].filter(Boolean).join(", ");
+  if (speeds) out.push(speeds[0].toUpperCase() + speeds.slice(1));
+  if (c.step !== undefined) out.push(c.steps ? `Step ${c.step} of ${c.steps}` : `Step ${c.step}`);
+  if (c.cuts !== undefined) out.push(`Cuts: ${c.cuts}`);
+  if (c.kept !== undefined) out.push(`Kept results: ${c.kept}`);
+  if (c.sub) out.push(`Sub-task ${c.sub.n} of ${c.sub.of} running`);
+  if (c.model) out.push(`Model: ${c.model}`);
+  return out;
+}
+
 /** What a person reads in a chat item, for the filter (as the computer's search.item_text). */
 export function itemText(it: Item): string {
   if (it.t === "msg" || it.t === "act") return typeof it.text === "string" ? it.text : "";
@@ -72,6 +104,7 @@ export function chatView(d: ViewDeps) {
   const answered = new Set<number>(); // cards already shown as answered
   const replyRows = new Map<number, HTMLElement>(); // quick replies, by the message's seq
   const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
+  const lives = new Map<number, LiveContext>(); // each topic's latest model call, from the computer (SPEC §7.4)
   let syncedAt = 0; // the last item it was made at: a cached `topic` item up to it never beats it (SPEC §6.6)
   const frame = d.frame ?? ((fn: () => void) => requestAnimationFrame(fn));
   let open: number | null = null;
@@ -410,35 +443,42 @@ export function chatView(d: ViewDeps) {
   }
 
   /** The prompt bar (SPEC §7.4): under the open topic's message box, its full width the model's window, filled by
-   * what the topic's latest request held, one colour per part; each part's name and tokens in its tip. */
-  const bars = new Map<number, HTMLElement>();
+   * what the topic's latest model call held, one colour per part, and the share of that call's prompt found in the
+   * cache. Live while a task runs (`context`, each model call); else what its latest request held. One tip for it
+   * all, updated in place: every part, then the call's numbers. */
+  const bars = new Map<number, { el: HTMLElement; bar: HTMLElement; cache: HTMLElement }>();
   function promptBar(t: Topic): HTMLElement | null {
-    if (!t.prompt || !t.prompt.parts.length) return null;
-    let el = bars.get(t.n);
-    if (!el) {
-      el = document.createElement("div");
-      el.className = "prompt-bar";
-      bars.set(t.n, el);
+    const c = lives.get(t.n);
+    const size = c?.window ?? t.prompt?.window ?? 0;
+    const parts = c?.parts?.length ? c.parts : c ? [] : (t.prompt?.parts ?? []);
+    if (!size || (!parts.length && !c?.tokens)) return null;
+    let b = bars.get(t.n);
+    if (!b) {
+      const bar = document.createElement("div");
+      bar.className = "prompt-bar";
+      const cache = document.createElement("span");
+      const el = document.createElement("div");
+      el.className = "prompt-line";
+      el.append(bar, cache);
+      bars.set(t.n, (b = { el, bar, cache }));
     }
-    const { window: size, parts } = t.prompt;
-    const total = parts.reduce((s, [, n]) => s + n, 0);
-    // In its tip, every part with its tokens and share of the window (2026-12-03).
-    const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
-    const full = [
-      `Prompt: ${total.toLocaleString()} of ${size.toLocaleString()} tokens (${pct(total)})`,
-      ...parts.map(([kind, n]) => `${PART_NAMES[kind] ?? kind}: ${n.toLocaleString()} (${pct(n)})`),
-    ].join("\n");
-    tip(el, full); // the whole list, wherever on the bar it's hovered or tapped
-    el.setAttribute("aria-label", full.replaceAll("\n", "; "));
-    el.replaceChildren(
-      ...parts.map(([kind, n]) => {
+    const full = barLines(size, parts, c).join("\n");
+    tip(b.el, full); // the whole list, wherever on the bar it's hovered or tapped
+    b.el.setAttribute("aria-label", full.replaceAll("\n", "; "));
+    const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];
+    b.bar.replaceChildren(
+      ...segs.map(([kind, n]) => {
         const seg = document.createElement("span");
         seg.className = `part ${kind}`;
         seg.style.width = `${(100 * n) / size}%`;
         return seg;
       }),
     );
-    return el;
+    const hit = cacheHit(c);
+    b.cache.hidden = hit === null;
+    b.cache.className = hit === null ? "cache" : `cache ${cacheLevel(hit)}`;
+    b.cache.textContent = hit === null ? "" : `${hit}% cached`;
+    return b.el;
   }
 
   /** Quick replies (SPEC §7.4): buttons under sha's message while it's the topic's latest word, nothing sent or
@@ -669,6 +709,11 @@ export function chatView(d: ViewDeps) {
       }
       for (const t of listed) if (!out.has(t.n) && has(t.title)) out.set(t.n, 0);
       return out;
+    },
+    /** A topic's latest model call (SPEC §7.4 "The prompt bar"): its bar follows, mid-task too. */
+    context(c: LiveContext): void {
+      lives.set(c.topic, c);
+      if (c.topic === open) invalidate();
     },
     /** The person may be looking again (the window got the focus back): what's on screen is seen. */
     look: seeSoon,

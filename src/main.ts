@@ -789,6 +789,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     stats(s) {
       live.show(s);
     },
+    context(c) {
+      view.context(c);
+    },
     idle(seconds) {
       setIdleAfter(seconds);
     },

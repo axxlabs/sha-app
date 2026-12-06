@@ -464,7 +464,13 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); box-shado
 
 /* The prompt bar (SPEC §7.4): under the open topic's message box, full width = the model's window, one colour per
    part of what the latest request held. Thin; its parts say what they are on hover. */
-.prompt-bar { display: flex; height: 4px; margin: 6px 2px 0; border-radius: 2px; background: var(--line); overflow: hidden; }
+/* The context bar and the last call's cache share beside it (view.ts promptBar): one tip target, taller than it looks. */
+.prompt-line { display: flex; align-items: center; gap: 6px; margin: 0 2px; padding: 6px 0 4px; border-radius: 6px; cursor: default; }
+.prompt-line:focus-visible, .prompt-line.tip-on { background: var(--soft); outline: none; }
+.prompt-bar { display: flex; flex: 1; min-width: 0; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.prompt-line .cache { flex: none; font: 600 9px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--lv, var(--muted)); white-space: nowrap; }
+.prompt-line .cache[hidden] { display: none; }
+.prompt-line .ok { --lv: var(--ok); } .prompt-line .warn { --lv: var(--accent); } .prompt-line .hot { --lv: #D92D20; }
 .prompt-bar .part { height: 100%; flex: none; }
 .prompt-bar .system { background: #8E8A82; }
 .prompt-bar .tools { background: #C2BCB1; }

@@ -359,3 +359,73 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
     });
   }
 });
+
+// An open topic as view.ts draws it, with its context bar fed mid-task (`context`, SPEC §7.4 "The prompt bar").
+const BAR = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><main class="chat"><div class="col"></div></main><script type="module">
+import "/src/style.css";
+import { chatView } from "/src/view.ts";
+const col = document.querySelector(".col");
+const el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
+const composer = el("form", "composer-in");
+composer.append(el("textarea", ""));
+const view = chatView({
+  col, scroller: document.querySelector("main"), working: el("div", "working"), composer, footer: el("footer", ""),
+  node: (it) => Object.assign(el("div", it.role), { textContent: it.text }), resolve: () => {},
+  dayLabel: () => "Today", busy: () => true, busyTopic: () => 1, frame: (fn) => fn(), looking: () => true,
+});
+view.add([{ seq: 1, ts: 1796380000, t: "msg", role: "me", text: "Read the three pages", topic: 1 }]);
+view.open(1);
+window.feed = (c) => view.context(c);
+window.feed({ topic: 1, tokens: 9000, window: 32768, parts: [["system", 3000], ["tools", 2000], ["request", 4000]], cached: 8800, new: 200, read: 875, write: 32, step: 3, steps: 40, cuts: 0, kept: 2, model: "qwen" });
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4 The prompt bar)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  for (const width of [390, 360]) {
+    it(`a tap opens its tip, which follows each model call, at ${width}px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+      await page.route(`${base}/bar.html`, (r) => r.fulfill({ contentType: "text/html", body: BAR }));
+      await page.goto(`${base}/bar.html`);
+      await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+      const row = page.locator(".prompt-line");
+      const cache = row.locator(".cache");
+      expect(await cache.innerText()).toBe("98% cached");
+      const box = (await row.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.height).toBeGreaterThanOrEqual(12); // a target a finger can find, the bar itself 4px
+      expect((await row.locator(".prompt-bar").boundingBox())!.height).toBe(4); // the bar's look, unchanged
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await row.tap();
+      const popup = page.locator('[role="tooltip"]');
+      await expect.poll(() => popup.isVisible()).toBe(true);
+      const text = await popup.innerText();
+      expect(text).toContain("Context: 9,000 of 32,768 tokens (27%)");
+      expect(text).toContain("Last call: cached 8,800, new 200 (98% hit)");
+      expect(text).toContain("Step 3 of 40");
+      // the next call, a for_each's item running: the same tip, open, shows it
+      await page.evaluate(() =>
+        (window as unknown as { feed(c: object): void }).feed({ topic: 1, tokens: 9000, window: 32768, parts: [["system", 3000], ["tools", 2000], ["request", 4000]], cached: 100, new: 700, step: 3, steps: 40, cuts: 0, kept: 2, sub: { n: 1, of: 3 } }),
+      );
+      expect(await popup.isVisible()).toBe(true);
+      expect(await popup.innerText()).toContain("Sub-task 1 of 3 running");
+      expect(await cache.innerText()).toBe("13% cached");
+      await page.close();
+    });
+  }
+});
