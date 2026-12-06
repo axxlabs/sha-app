@@ -65,11 +65,11 @@ describe("topics (SPEC §4.1)", () => {
 
   it("takes the latest topic item, over the sync's list", () => {
     n = 0;
-    const synced = new Map([[1, { topic: 1, title: "Old", state: "scheduled" }]]);
+    const synced = new Map([[1, { topic: 1, title: "Old", state: "waiting" }]]);
     const items = [me(1, T), meta(1, { title: "Parcel", state: "done" })];
     const [t] = topicsOf(items, synced, new Set());
     expect([t.title, t.state]).toEqual(["Parcel", "done"]);
-    expect(topicsOf([me(1, T)], synced, new Set())[0].state).toBe("scheduled");
+    expect(topicsOf([me(1, T)], synced, new Set())[0].state).toBe("waiting");
   });
 
   it("puts only the topics with a card not answered under Needs input, last; a question alone isn't", () => {

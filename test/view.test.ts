@@ -3,6 +3,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 import { afterEach, describe, expect, it } from "vitest";
 import type { Item } from "../src/store";
+import type { TopicMeta } from "../src/fold";
 import { actNode, chatView } from "../src/view";
 
 const T = new Date(2026, 10, 24, 10, 0).getTime() / 1000;
@@ -229,8 +230,34 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
   it("shows a scheduled topic's next wake on its line", () => {
     const { view, col } = setup();
     view.add([me(1, T, "parcel")]);
-    view.topics([{ topic: 1, title: "Parcel", state: "scheduled", schedule: { waiting_for: "Parcel", prompt: "x", done_when: "delivered", every: 1800, next: T + 5 * 3600, checks: 2, paused: false } }]);
+    view.topics([{ topic: 1, title: "Parcel", state: "", schedule: { waiting_for: "Parcel", prompt: "x", done_when: "delivered", every: 1800, next: T + 5 * 3600, checks: 2, paused: false } }]);
     expect(col.querySelector(".state-icon.scheduled")?.textContent).toMatch(/^⏱ \d/);
+  });
+
+  it("draws the clock from the schedule alone, whatever the state (SPEC §4.1)", () => {
+    const sched = (paused: boolean) => ({ waiting_for: "Parcel", prompt: "x", done_when: "delivered", every: 1800, next: T + 3600, checks: 1, paused });
+    const icons = (meta: TopicMeta) => {
+      const { view, col } = setup();
+      view.add([me(1, T, "parcel")]);
+      view.topics([meta]);
+      return [...col.querySelectorAll(".state-icon")].map((el) => el.className.replace("state-icon ", ""));
+    };
+    expect(icons({ topic: 1, title: "Parcel", state: "waiting", question: "Which day?", schedule: sched(false) })).toEqual(["scheduled"]);
+    expect(icons({ topic: 1, title: "Parcel", state: "waiting", schedule: sched(true) })).toEqual([]);
+    expect(icons({ topic: 1, title: "Parcel", state: "waiting" })).toEqual([]);
+    expect(icons({ topic: 1, title: "Parcel", state: "scheduled" })).toEqual([]); // an older computer's state, no schedule
+    expect(icons({ topic: 1, title: "Parcel", state: "scheduled", schedule: sched(false) })).toEqual(["scheduled"]);
+  });
+
+  it("a topic with a card waiting and a schedule going on shows both, once, under Needs input", () => {
+    const { view, col } = setup();
+    const sched = { waiting_for: "Parcel", prompt: "x", done_when: "delivered", every: 1800, next: T + 3600, checks: 1, paused: false };
+    view.add([me(1, T, "parcel"), { seq: ++n, ts: T + 5, t: "approval", id: "c1", topic: 1, title: "Pay the fee?" } as Item]);
+    view.topics([{ topic: 1, title: "Parcel", state: "waiting", schedule: sched, open_card: "c1" }]);
+    const lines = [...col.querySelectorAll(".fold")];
+    expect(lines.length).toBe(1);
+    expect([...col.querySelectorAll(".day")].map((d) => d.textContent)).toEqual(["Needs input"]);
+    expect([...lines[0].querySelectorAll(".state-icon")].map((el) => el.className)).toEqual(["state-icon waiting", "state-icon scheduled"]);
   });
 
   it("a card keeps its element (and what's typed) across draws", () => {
@@ -281,7 +308,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     const { view, shown } = setup();
     const sched = { waiting_for: "Reply", prompt: "x", done_when: "she replies", every: 300, next: T + 900, checks: 0, paused: false };
     view.add([me(1, T, "message her"), sha(1, T + 5, "sent"), me(1, T + 60, "monitor it"), { seq: ++n, ts: T + 61, t: "approval", id: "s1", kind: "task", topic: 1 } as Item, sha(1, T + 62, "watching")]);
-    view.topics([{ topic: 1, title: "Natalia", state: "scheduled", schedule: sched }]);
+    view.topics([{ topic: 1, title: "Natalia", state: "", schedule: sched }]);
     view.open(1);
     expect(shown()).toEqual(["▾Natalia", "message her", "sent", "monitor it", "s1", "watching", "[strip]", "[composer]"]);
   });
@@ -290,7 +317,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     const { view, shown } = setup();
     const sched = { waiting_for: "Reply", prompt: "x", done_when: "she replies", every: 300, next: T + 900, checks: 0, paused: false };
     view.add([me(1, T, "watching")]);
-    view.topics([{ topic: 1, title: "Natalia", state: "scheduled", schedule: sched }]);
+    view.topics([{ topic: 1, title: "Natalia", state: "", schedule: sched }]);
     view.open(1);
     expect(shown()).toEqual(["▾Natalia", "watching", "[strip]", "[composer]"]);
   });

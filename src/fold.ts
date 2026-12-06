@@ -10,7 +10,7 @@ import type { Item } from "./store";
 export interface TopicMeta {
   topic: number;
   title: string;
-  state: string; // "" | scheduled | waiting | done | failed
+  state: string; // "" | waiting | done | failed; an older computer's "scheduled" is read as "" (scheduledNow says)
   last?: number;
   question?: string;
   schedule?: Schedule;
@@ -175,6 +175,12 @@ export function lineTime(ts: number): string {
 
 /** When a topic checks next, on its line: the time today; the weekday and time within the week ("Thu 08:00");
  * further off, the date and time (2026-11-30: a weekly or monthly check showed a bare time, as if today). */
+/** It wakes on its own: a schedule, not paused, with its next time (SPEC §4.1). Not a state: a topic can wait on the
+ * person and keep checking. */
+export function scheduledNow(t: { schedule?: Schedule }): boolean {
+  return !!t.schedule && !t.schedule.paused && typeof t.schedule.next === "number" && t.schedule.next > 0;
+}
+
 export function nextTime(ts: number, now: number = Date.now() / 1000): string {
   const d = new Date(ts * 1000);
   const n = new Date(now * 1000);

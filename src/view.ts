@@ -4,7 +4,7 @@
 // oldest to newest by their last message, grouped by day, then Needs input; one topic open at a time, with the
 // composer inside it; the rest one line each. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
-import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, topicsOf } from "./fold";
+import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { longPress, reveal, tip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import type { Item } from "./store";
@@ -312,7 +312,25 @@ export function chatView(d: ViewDeps) {
   const busyIn = (n: number) => d.busy() && known(d.busyTopic(), n);
   const worksIn = (n: number) => busyIn(n) || known(d.waking?.(), n);
 
-  /** A topic's state, as one icon on its line (SPEC §4.1 "Icons"). */
+  /** A topic's state, as icons on its line (SPEC §4.1 "Icons"): one, and the clock beside a card waiting on the
+   * person while its schedule goes on. */
+  function stateIcons(t: Topic): HTMLElement[] {
+    const icon = stateIcon(t);
+    const clock = t.needsInput ? clockIcon(t) : null;
+    return [icon, clock].filter((x): x is HTMLElement => x !== null);
+  }
+
+  /** The clock and its next wake, from the schedule alone (SPEC §4.1): whatever the topic's state. */
+  function clockIcon(t: Topic): HTMLElement | null {
+    if (!scheduledNow(t) || !t.schedule) return null;
+    const el = document.createElement("span");
+    el.className = "state-icon scheduled";
+    el.textContent = `⏱ ${nextTime(t.schedule.next)}`;
+    el.setAttribute("aria-label", "Checks on its own");
+    return tip(el, "Checks on its own");
+  }
+
+  /** The one icon for a topic's state. */
   function stateIcon(t: Topic): HTMLElement | null {
     const span = (cls: string, text: string, label: string) => {
       const el = document.createElement("span");
@@ -343,9 +361,8 @@ export function chatView(d: ViewDeps) {
       bars.append(document.createElement("i"), document.createElement("i"));
       return bars;
     }
-    if (t.state === "scheduled" && t.schedule) {
-      return span("scheduled", t.schedule.paused ? "⏱" : `⏱ ${nextTime(t.schedule.next)}`, "Checks on its own");
-    }
+    const clock = clockIcon(t);
+    if (clock) return clock;
     if (t.state === "done") return span("done", "✓", "Done");
     if (t.state === "failed") return span("failed", "!", "Couldn't be done");
     return null;
@@ -397,7 +414,7 @@ export function chatView(d: ViewDeps) {
     title.append(titleText);
     const time = document.createElement("time");
     time.textContent = lineTime(t.last);
-    const icon = stateIcon(t);
+    const icons = stateIcons(t);
     // Open, its messages say when they came; closed, the line says when the last one did. How full the prompt got
     // is the bar under its message box now (2026-12-03), not a number here.
     const corner = isOpen ? [] : [time];
@@ -405,7 +422,7 @@ export function chatView(d: ViewDeps) {
     const fresh = !isOpen && t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;
     const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
-    el.replaceChildren(chevron, ...(t.n ? [num] : []), title, ...count, ...(icon ? [icon] : []), ...fresh, ...corner);
+    el.replaceChildren(chevron, ...(t.n ? [num] : []), title, ...count, ...icons, ...fresh, ...corner);
     if (t.needsInput && t.question && !isOpen) {
       const q = document.createElement("span");
       q.className = "question";
