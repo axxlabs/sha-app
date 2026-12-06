@@ -23,14 +23,14 @@ export interface ViewDeps {
   busy(): boolean; // a request or wakeup is running
   busyTopic(): number | null; // the topic it works in (null: not known; never matches a topic)
   waking?(): number | null; // a topic that woke up on its own and works now (null: none): its line shows it, nothing else
-  behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §4.1 "One run per topic"
+  behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
   strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
   collapseAll?: HTMLElement; // [collapse all]: at the very end of the chat, while a topic is open
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
   opened?(n: number | null): void; // the open topic changed (the composer's placeholder)
   frame?: (fn: () => void) => void; // requestAnimationFrame (tests: run now)
-  see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1 "Seen")
+  see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
   looking?(): boolean; // the person is looking at the app (tests: always)
   reply?(topic: number, text: string): void; // a quick reply tapped: sent as the person's message (SPEC §7.4)
@@ -61,7 +61,7 @@ export function cacheHit(c: LiveContext | undefined): number | null {
   return Math.round((100 * c.cached) / (c.cached + c.new));
 }
 
-/** The context bar's tip (SPEC §7.4 "The prompt bar"): the total and every part of the window, then, from a task's
+/** The context bar's tip (SPEC §7.4.40-42): the total and every part of the window, then, from a task's
  * latest model call, its cache, speeds, step, cuts, kept results and the sub-task running. */
 export function barLines(size: number, parts: [string, number][], c?: LiveContext): string[] {
   const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
@@ -114,7 +114,7 @@ function showAct(el: HTMLElement, s: ActState): void {
   if (words && words.textContent !== s.text) words.textContent = s.text;
 }
 
-/** One thing a request did (SPEC §7.4 "Action lines"): the computer's line, a glyph and its words. A line with an
+/** One thing a request did (SPEC §7.4.34-36): the computer's line, a glyph and its words. A line with an
  * id (a `for_each`'s) is updated in place by its `act_state` items and holds its items' lines under it. */
 export function actNode(it: Item): HTMLElement | null {
   if (typeof it.text !== "string") return null;
@@ -161,7 +161,7 @@ export function chatView(d: ViewDeps) {
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
-  // goes there; it turns into ↓ new while the open topic has something the person hasn't seen (SPEC §4.1 "Seen",
+  // goes there; it turns into ↓ new while the open topic has something the person hasn't seen (SPEC §4.1.25-28,
   // 2026-11-30). Another topic's news never turns it.
   const newBelow = document.createElement("button");
   newBelow.type = "button";
@@ -190,7 +190,7 @@ export function chatView(d: ViewDeps) {
   }
   document.body.append(newBelow);
 
-  // Bottom first (SPEC §7.4 "Scrolling", 2026-12-06): at the bottom, the chat stays there as anything grows;
+  // Bottom first (SPEC §7.4.46-47, 2026-12-06): at the bottom, the chat stays there as anything grows;
   // anywhere else, what's on screen stays put (stick.ts).
   const stick = bottomStick(d.scroller, d.col, { fit: "bottom" });
   const atBottom = () => stick.pinned();
@@ -306,12 +306,12 @@ export function chatView(d: ViewDeps) {
     return el;
   }
 
-  /** sha works in topic n: only a known topic number (SPEC §4.1 "Icons"); an unknown one is none of them. */
+  /** sha works in topic n: only a known topic number (SPEC §7.4.10-25); an unknown one is none of them. */
   const known = (x: number | null | undefined, n: number) => typeof x === "number" && x > 0 && x === n;
   const busyIn = (n: number) => d.busy() && known(d.busyTopic(), n);
   const worksIn = (n: number) => busyIn(n) || known(d.waking?.(), n);
 
-  /** A topic's state, as icons on its line (SPEC §4.1 "Icons"): one, and the clock beside a card waiting on the
+  /** A topic's state, as icons on its line (SPEC §7.4.10-25): one, and the clock beside a card waiting on the
    * person while its schedule goes on. */
   function stateIcons(t: Topic): HTMLElement[] {
     const icon = stateIcon(t);
@@ -367,7 +367,7 @@ export function chatView(d: ViewDeps) {
     return null;
   }
 
-  // The topic filter (SPEC §7.4 "Filter"): topic → how many of its items match; null when not filtering.
+  // The topic filter (SPEC §7.4.51-53): topic → how many of its items match; null when not filtering.
   let matches: Map<number, number> | null = null;
   let query = ""; // its phrase, marked in the titles and the open topic's messages (find.ts)
 
@@ -417,7 +417,7 @@ export function chatView(d: ViewDeps) {
     // Open, its messages say when they came; closed, the line says when the last one did. How full the prompt got
     // is the bar under its message box now (2026-12-03), not a number here.
     const corner = isOpen ? [] : [time];
-    // Something new in it the person hasn't seen (SPEC §4.1 "Seen"): a dot, no count.
+    // Something new in it the person hasn't seen (SPEC §4.1.25-28): a dot, no count.
     const fresh = !isOpen && t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;
     const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
@@ -446,7 +446,7 @@ export function chatView(d: ViewDeps) {
     return s.el;
   }
 
-  /** An item's line under its `for_each` line (SPEC §7.4 "Action lines"), in order. */
+  /** An item's line under its `for_each` line (SPEC §7.4.34-36), in order. */
   function nest(line: HTMLElement, node: HTMLElement): void {
     let subs = line.querySelector<HTMLElement>(":scope > .act-subs");
     if (!subs) {
@@ -756,7 +756,7 @@ export function chatView(d: ViewDeps) {
       seenHere.set(n, seq);
       invalidate();
     },
-    /** Show only these topics, each with its count of matching items (SPEC §7.4 "Filter"); null: all. */
+    /** Show only these topics, each with its count of matching items (SPEC §7.4.51-53); null: all. */
     filter(m: Map<number, number> | null, q = ""): void {
       matches = m;
       const was = query;
@@ -776,7 +776,7 @@ export function chatView(d: ViewDeps) {
       for (const t of listed) if (!out.has(t.n) && has(t.title)) out.set(t.n, 0);
       return out;
     },
-    /** A topic's latest model call (SPEC §7.4 "The prompt bar"): its bar follows, mid-task too. */
+    /** A topic's latest model call (SPEC §7.4.40-42): its bar follows, mid-task too. */
     context(c: LiveContext): void {
       lives.set(c.topic, c);
       if (c.topic === open) invalidate();

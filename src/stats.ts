@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Live diagnostics in the header (SPEC §7.4 "Live diagnostics"): the computer's CPU, memory and GPU, every few
+// Live diagnostics in the header (SPEC §7.4.43): the computer's CPU, memory and GPU, every few
 // seconds while the app is open. Small: one chip each, a load bar and the temperature, coloured by how high they
 // are; the numbers in full in one tip for the panel (hover, focus or a tap). On a phone, the bars only. Each part
 // only when the computer could read it.

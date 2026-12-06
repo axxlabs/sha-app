@@ -110,7 +110,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   const siteNote = h("p", { class: "fine", hidden: "" });
   // Model (SPEC §3.2): one choice for the whole household, since there is one graphics card.
   const models = modelsView((m) => client.send(m), client.computer);
-  // Your history (SPEC §3.8.1): kept on the computer for as long as the person chooses; this device keeps 5 days.
+  // Your history (SPEC §3.8.10-15): kept on the computer for as long as the person chooses; this device keeps 5 days.
   const keep = h("select", { "aria-label": "Keep my history", disabled: "" }) as HTMLSelectElement;
   for (const [days, label] of HISTORY_CHOICES) keep.append(h("option", { value: days === null ? "forever" : String(days) }, label));
   const showKeep = (days: number | null | undefined) => {
@@ -363,7 +363,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
             void tell("Your computer is offline: try again when it's back.");
           }
         };
-        // What this account was given (SPEC §3.4 "Connections"): the person chose, or unticked some on Google's page.
+        // What this account was given (SPEC §3.4.46-48): the person chose, or unticked some on Google's page.
         const names = Object.fromEntries(SERVICES);
         const given = services?.[email];
         const what = given ? (given.length ? given.map((x) => names[x] ?? x).join(" · ") : "Nothing") : "Gmail · Calendar · Drive";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Settings → Connections → Add (SPEC §3.4 "Connecting"): the person connects their own Google account. The
+// Settings → Connections → Add (SPEC §3.4.42-45): the person connects their own Google account. The
 // computer makes the sign-in link; after Google, the phone lands on a page that doesn't load (127.0.0.1), and its
 // address is pasted back here. The app only ever gets the link and the address, never a token.
 import { ICONS, h, icon, openSheet, tip } from "./dom";

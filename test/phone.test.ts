@@ -180,7 +180,7 @@ describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC
   }
 });
 
-describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4 Live diagnostics)", () => {
+describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.43)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -360,7 +360,7 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
   }
 });
 
-// An open topic as view.ts draws it, with its context bar fed mid-task (`context`, SPEC §7.4 "The prompt bar").
+// An open topic as view.ts draws it, with its context bar fed mid-task (`context`, SPEC §7.4.40-42).
 const BAR = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><main class="chat"><div class="col"></div></main><script type="module">
 import "/src/style.css";
@@ -381,7 +381,7 @@ window.feed({ topic: 1, tokens: 9000, window: 32768, parts: [["system", 3000], [
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4 The prompt bar)", () => {
+describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40-42)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;

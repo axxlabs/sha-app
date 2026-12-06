@@ -43,7 +43,7 @@ export const ICONS = {
 
 const PANE_MEDIA = "(min-width: 1400px)"; // 30% of it is at least the sheet's 420px; keep in step with style.css
 
-// Tips (SPEC §7.4 "Tips"): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
+// Tips (SPEC §7.4.44-45): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
 // shows at a time. With a mouse, hovering shows it; with the keyboard, focusing does. A tap pins it on something
 // with no action of its own; a long press does on a button or a topic's line, and the click after it is dropped.
 // A tap elsewhere, Escape or a scroll closes it. Never `title`: a phone can't show one.

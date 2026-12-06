@@ -234,7 +234,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const home = homeName(identity.home);
   const dot = h("span", { class: "dot" });
   const statusBox = h("div", { class: "status" }, h("span", {}, dot, statusText), h("span", { class: "lock" }, icon(ICONS.lock), " End-to-end encrypted"));
-  const live = statsPanel(); // between "home · online" and the buttons (SPEC §7.4 "Live diagnostics")
+  const live = statsPanel(); // between "home · online" and the buttons (SPEC §7.4.43)
   const menu = h("button", { class: "icon-btn", type: "button", "aria-label": "Settings" }, icon(ICONS.gear));
   const memoryBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Memory" }, icon(ICONS.memory));
   const securityBtn = h("button", { class: "icon-btn shield-btn", type: "button", "aria-label": "Security" }, icon(ICONS.shield));
@@ -263,7 +263,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const attachment = h("div", { class: "attachment", hidden: "" });
   let photo: Photo | null = null;
   const form = h("form", {}, photoBtn, fileInput, input, sendBtn);
-  // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1 "Routing").
+  // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1.23-24).
   const composer = h("div", { class: "composer-in" }, attachment, form);
   const footer = h("footer", { class: "composer" }, composer);
   // At the very end of the chat while a topic is open: closes it, and the bar at the bottom starts a new topic.
@@ -356,7 +356,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const installed = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   const installHint = h("div", { class: "banner" }, "Safari may delete this pairing after 7 days without a visit. To keep sha on your Home Screen, add it (Share → Add to Home Screen) and pair it again there: it keeps its own data, so this pairing isn't in it.");
   installHint.hidden = !ios || installed;
-  // The topic filter (SPEC §7.4 "Filter"): only the topics whose content matches, each with its count. This device
+  // The topic filter (SPEC §7.4.51-53): only the topics whose content matches, each with its count. This device
   // answers at once from what it keeps; the computer then answers from the whole history.
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter topics", "aria-label": "Filter topics", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
   // Its words marked where they show, and ▲ ▼ from one to the next, as a browser's find bar (find.ts).
@@ -382,7 +382,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let busyTopic: number | null = null; // the topic sha works in (SPEC §4.1); null: not known
   let behind = new Map<number, number>(); // topic → the topic its message waits for (SPEC §4.1)
   let wakingTopic: number | null = null; // a topic that woke up on its own and works now: only its line shows it
-  let historyStart = 1; // the first message the computer still holds (SPEC §3.8.1)
+  let historyStart = 1; // the first message the computer still holds (SPEC §3.8.10-15)
   // The chat view (src/view.ts): the items are its only state, and it draws everything from them.
   const view = chatView({
     col,
@@ -437,7 +437,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (client?.computer) void client.send({ t: "stats_watch", on: document.visibilityState === "visible" });
   }
   let details: ReturnType<typeof detailsLines> | null = null; // each request's Details line (SPEC §7.4); made with the client
-  // The person's connected accounts, shown as labels in replies (SPEC §7.4 "Labels"); asked once online.
+  // The person's connected accounts, shown as labels in replies (SPEC §7.4.6-9); asked once online.
   let accounts: string[] = [];
   let askedAccounts = false;
   function relabel(list: string[]): void {
@@ -468,7 +468,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         const tail = details ? [details.line(it.seq, run)] : [];
         return h("div", { class: "sha-turn" }, ...(text.trim() || img ? [el] : []), ...tail);
       }
-      // What a request did shows as its ✓ lines, where it happened (SPEC §7.4 "Action lines").
+      // What a request did shows as its ✓ lines, where it happened (SPEC §7.4.34-36).
       return text.trim() || img ? el : null;
     }
     if (it.t === "approval") return approvalCard(it);
@@ -476,7 +476,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // A request's Details hang off its answer (`run`); a background check's are its own line, where it ran,
     // news or not (SPEC §7.4, 2026-12-03).
     if (it.t === "steps") return it.check === true && details && typeof it.task === "string" ? details.line(it.seq, it.task, true) : null;
-    // One thing a request did, where it happened (SPEC §7.4 "Action lines"): the computer's line, not the model's.
+    // One thing a request did, where it happened (SPEC §7.4.34-36): the computer's line, not the model's.
     // A for_each's line is updated in place and holds its items' lines (`view.ts`).
     if (it.t === "act") return actNode(it);
     // The harness telling the person something about the topic (SPEC §4.1, §6.5 `note`): older messages left
@@ -983,7 +983,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     lastSend = Date.now();
     setTimeout(showStop, STOP_GRACE + 50);
     grow();
-    const topic = view.opened() ?? 0; // the open topic, or a new one (SPEC §4.1 "Routing")
+    const topic = view.opened() ?? 0; // the open topic, or a new one (SPEC §4.1.23-24)
     const cid = await client.say(text, image, topic);
     showPending(cid, text, client.computer, image, topic);
   });

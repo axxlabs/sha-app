@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Bottom first (SPEC §7.4 "Scrolling"), in a real browser (Chromium, through Playwright) with the app's CSS and
+// Bottom first (SPEC §7.4.46-47), in a real browser (Chromium, through Playwright) with the app's CSS and
 // view: at the bottom it stays there; anywhere else nothing on screen moves; the filter's ▲ ▼ still go where they
 // go. Real layout, ResizeObserver and scroll events, which jsdom hasn't. Skipped where no Chromium is installed
 // (`npx playwright-core install chromium-headless-shell`).

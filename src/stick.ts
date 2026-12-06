@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Bottom first, for everything that scrolls (SPEC §7.4 "Scrolling", 2026-12-06): at the bottom when something
+// Bottom first, for everything that scrolls (SPEC §7.4.46-47, 2026-12-06): at the bottom when something
 // changes, it stays at the bottom; anywhere else, what's on screen stays exactly where it is, whatever grows above
 // or below it. One rule for the chat and the sheets: what's drawn (view.ts), what grows later (Details' records, an
 // image loading, a line updated in place) and the keyboard opening or closing (a resize).

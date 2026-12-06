@@ -22,7 +22,7 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
 
-// Labels (SPEC §7.4 "Labels"): every email address in a reply shows as a small tag, not plain text or a mail link;
+// Labels (SPEC §7.4.6-9): every email address in a reply shows as a small tag, not plain text or a mail link;
 // the person's own connected accounts in another colour, so "in fe@work.com" stands out from someone else's
 // address. Decided here, from the addresses the computer sent; the model only writes the address.
 const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -74,7 +74,7 @@ md.core.ruler.push("email_labels", (state) => {
   }
 });
 
-// The app's own dates (SPEC §7.4 "Labels"): day headings, message times, the memory list, as "Wed, 2 of Dec".
+// The app's own dates (SPEC §7.4.6-9): day headings, message times, the memory list, as "Wed, 2 of Dec".
 // A reply's dates show as sha wrote them (its date labels went 2026-11-29).
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

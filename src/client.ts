@@ -57,7 +57,7 @@ export interface Identity {
 }
 
 export interface Settings {
-  historyDays?: number | null; // how long the computer keeps this person's history (null: forever), as it last said (SPEC §3.8.1)
+  historyDays?: number | null; // how long the computer keeps this person's history (null: forever), as it last said (SPEC §3.8.10-15)
   notifications: boolean;
   theme: string; // a colour theme id (themes.ts)
   appearance: "auto" | "light" | "dark";
@@ -235,7 +235,7 @@ export interface ModelChoice {
 
 export type ModelFit = "fits" | "slow" | "wont_fit";
 
-/** A model being tried (SPEC §3.2 "Trying a model"), or the last one that couldn't load and the one it went back to. */
+/** A model being tried (SPEC §3.2.23-27), or the last one that couldn't load and the one it went back to. */
 export interface ModelLoad {
   model: string;
   state: "loading" | "failed";
@@ -329,7 +329,7 @@ export function stats(raw: unknown): Stats {
   return out;
 }
 
-/** A topic's latest model call, for its context bar (SPEC §7.4 "The prompt bar", §6.5 `context`): what the prompt
+/** A topic's latest model call, for its context bar (SPEC §7.4.40-42, §6.5 `context`): what the prompt
  * held (by part) of the window, and how the call went. Only `topic`, `tokens` and `window` are sure to be there. */
 export interface LiveContext {
   topic: number;
@@ -376,7 +376,7 @@ export function browserSites(raw: unknown): BrowserSite[] {
     .map((s) => ({ site: s.site }));
 }
 
-/** A topic whose message waits until the run in `behind` ends (SPEC §4.1 "One run per topic"). */
+/** A topic whose message waits until the run in `behind` ends (SPEC §3.3.15-20). */
 export interface Behind {
   topic: number;
   behind: number;
@@ -404,9 +404,9 @@ export interface Events {
   connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not (SPEC §3.4)
   model(m: ModelListing): void;
   trace(seq: number, events: TraceEvent[]): void;
-  step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4 "Details")
-  stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4 "Live diagnostics")
-  context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4 "The prompt bar")
+  step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4.37-39)
+  stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4.43)
+  context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4.40-42)
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
   idle?(seconds: number): void; // how long checks wait for no one using sha (SPEC §3.4), as the computer says
   error(code: string): void;
@@ -698,7 +698,7 @@ export class Client {
     await this.store.put("last", this.last);
   }
 
-  /** A message, in topic `topic` (the one open), or starting a new topic (0) (SPEC §4.1 "Routing"). */
+  /** A message, in topic `topic` (the one open), or starting a new topic (0) (SPEC §4.1.23-24). */
   async say(text: string, image?: Photo, topic = 0): Promise<string> {
     const cid = c.b64e(c.randomBytes(9)).replace(/[+/=]/g, "x");
     await this.store.queue({ cid, text, ts: Math.floor(Date.now() / 1000), ...(image ? { image } : {}), ...(topic ? { topic } : {}) });

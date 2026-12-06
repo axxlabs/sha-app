@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // The filter's phrase, marked where it shows, and ▲ ▼ to go from one to the next, as a browser's find bar
-// (SPEC §7.4 "Filter"). Only text nodes are split: links, code and attributes stay as they are.
+// (SPEC §7.4.51-53). Only text nodes are split: links, code and attributes stay as they are.
 import { icon } from "./dom";
 import { fold } from "./view";
 

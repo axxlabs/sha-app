@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Each request's Details line (SPEC §7.4 "Details"): what the model wrote, thought and called, live, with times.
+// Each request's Details line (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
 import { type Client, type TraceEvent, traceTime } from "./client";
 import { h } from "./dom";
 
@@ -40,7 +40,7 @@ function itemsOf(a: Record<string, unknown>): string[] {
   return items.map((x) => x.trim()).filter(Boolean);
 }
 
-/** A call, in words, where its arguments read badly as JSON (SPEC §7.4 "Details"): a for_each's instruction and
+/** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
  * its items, one a line; a delegate's instruction; a result read again by its handle. Null: its arguments as they
  * are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
@@ -59,7 +59,7 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
   return null;
 }
 
-/** A tool row's title, where the call's own row already says what it was given (SPEC §7.4 "Details"). Null: the
+/** A tool row's title, where the call's own row already says what it was given (SPEC §7.4.37-39). Null: the
  * tool's name, and its arguments shown. */
 function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
@@ -97,7 +97,7 @@ function traceRow(e: TraceEvent): HTMLElement {
       parts.push(words ? block(words.label, words.text) : block(`Called ${String(c.name ?? "")}`, c.args || "{}"));
     }
   } else if (e.kind === "prompt") {
-    // What the model was given at the request's start (SPEC §7.4 "Details"): each part labelled, all collapsed, so
+    // What the model was given at the request's start (SPEC §7.4.37-39): each part labelled, all collapsed, so
     // what was in view, what was cut and what came from memory can be seen.
     const msgs = Array.isArray(e.messages) ? (e.messages as { label?: unknown; text?: unknown; chars?: unknown }[]) : [];
     const tools = Array.isArray(e.tools) ? (e.tools as unknown[]).map(String) : [];
@@ -116,7 +116,7 @@ function traceRow(e: TraceEvent): HTMLElement {
     const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
     parts.push(named ? null : block("Arguments", e.args, false), opened, block("Result", e.result, false));
   } else if (e.kind === "cut") {
-    // The prompt outgrew its budget (SPEC §4 "Cuts"): older results became stubs, read again by their handles
+    // The prompt outgrew its budget (SPEC §4.2.7-10): older results became stubs, read again by their handles
     const handles = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
     title = "Prompt cut";
     meta = [
@@ -150,7 +150,7 @@ function traceRow(e: TraceEvent): HTMLElement {
   );
 }
 
-/** A record of a sub-task (SPEC §3.3 "Sub-tasks"): which item of a `for_each`, of how many; or a `delegate`'s
+/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a `delegate`'s
  * (`name`), with its instruction's first words as the item. */
 function itemOf(e: TraceEvent): { n: number; of: number; item: string; name: string } | null {
   const sub = e.sub as { n?: unknown; of?: unknown; item?: unknown; name?: unknown } | undefined;
@@ -192,7 +192,7 @@ export function stepsSummary(events: TraceEvent[]): string {
   return [labels.join(", "), n ? `${n} step${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
 }
 
-/** Each request's Details line (SPEC §7.4 "Details"): one small expandable line where its work starts. Closed,
+/** Each request's Details line (SPEC §7.4.37-39): one small expandable line where its work starts. Closed,
  * it says what the model is doing; open, its records, live as they happen. Opened, the line asks the computer
  * for the whole record so far (a reload or another device saw only part of it live), then adds what comes. */
 export function detailsLines(client: Client) {

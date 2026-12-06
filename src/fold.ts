@@ -14,9 +14,9 @@ export interface TopicMeta {
   last?: number;
   question?: string;
   schedule?: Schedule;
-  prompt?: PromptMix; // what its latest request held, by part (SPEC §7.4 "The prompt bar")
-  seen?: number; // the person saw it up to this item, on any of their devices (SPEC §4.1 "Seen")
-  news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1 "Seen")
+  prompt?: PromptMix; // what its latest request held, by part (SPEC §7.4.40-42)
+  seen?: number; // the person saw it up to this item, on any of their devices (SPEC §4.1.25-28)
+  news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1.25-28)
   open_card?: string | null; // the card waiting on the person; the key is there only from a computer that owns it (SPEC §6.6)
 }
 
@@ -30,7 +30,7 @@ export interface Snapshot {
  * doesn't, and the app folds its cache as it did then. */
 export const owned = (m: TopicMeta | undefined): boolean => !!m && "open_card" in m;
 
-/** What a topic's latest request held: each part's tokens, and the model's window (SPEC §7.4 "The prompt bar"). */
+/** What a topic's latest request held: each part's tokens, and the model's window (SPEC §7.4.40-42). */
 export interface PromptMix {
   window: number;
   parts: [string, number][]; // system | tools | context | topic | notes | request
@@ -65,7 +65,7 @@ export interface Topic {
 /** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a Details line, a thing done. */
 export const shown = (it: Item) => it.t === "msg" || it.t === "approval" || it.t === "steps" || it.t === "act" || it.t === "note";
 
-/** What makes a topic new for the person (SPEC §4.1 "Seen"): sha's messages with words and its cards; never the ✓
+/** What makes a topic new for the person (SPEC §4.1.25-28): sha's messages with words and its cards; never the ✓
  * lines of what it did, nor a Details line, nor what the person wrote. */
 export const isNews = (it: Item) =>
   it.t === "approval" || (it.t === "msg" && it.role === "sha" && !!(String(it.text ?? "").trim() || it.image));
@@ -192,7 +192,7 @@ export function nextTime(ts: number, now: number = Date.now() / 1000): string {
   return `${formatDate(d, n)} ${time}`;
 }
 
-/** A day's heading in the chat (SPEC §7.4 "Topics"): "Today", "Yesterday", "Last week · <date>" for the five days
+/** A day's heading in the chat (SPEC §7.4.10-25): "Today", "Yesterday", "Last week · <date>" for the five days
  * before, then the date. */
 export function dayWords(ts: number, now: number): string {
   const d = new Date(ts * 1000);

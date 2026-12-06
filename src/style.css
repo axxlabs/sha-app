@@ -52,10 +52,10 @@ a { color: inherit; text-underline-offset: 3px; }
 /* overflow-anchor: none: stick.ts keeps the view, bottom first; the browser's anchoring would move it twice. */
 .chat { flex: 1; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; }
 .col { max-width: 760px; margin: 0 auto; padding: 18px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
-/* A day's heading (SPEC §7.4 "Folding"): centred, its topics and messages under it. */
+/* A day's heading (SPEC §7.4.10-25): centred, its topics and messages under it. */
 .day { align-self: center; font-size: 12px; font-weight: 700; letter-spacing: .3px; color: var(--muted); margin: 4px 0 0; }
 .day:first-child { margin-top: 0; }
-/* A folded part of the chat (SPEC §7.4 "Folding"): grey text, not a bubble; the arrow says folded or open. */
+/* A folded part of the chat (SPEC §7.4.10-25): grey text, not a bubble; the arrow says folded or open. */
 /* A folded topic: the title on the left; its icons and its time on the right. Topic lines sit close together
    (the chat's gap is for messages). */
 .fold { align-self: stretch; display: flex; gap: 8px; align-items: center; background: none; border: 0; padding: 3px 4px; line-height: 1.35;
@@ -89,7 +89,7 @@ a { color: inherit; text-underline-offset: 3px; }
   overflow-wrap: anywhere; }
 .act .tick { color: var(--ok); margin-right: 6px; font-size: 11px; }
 .act.failed > .tick { color: var(--warn); }
-/* A for_each's items' lines, under its line (SPEC §7.4 "Action lines"): indented, no edge of their own. */
+/* A for_each's items' lines, under its line (SPEC §7.4.34-36): indented, no edge of their own. */
 .act-subs { display: flex; flex-direction: column; margin: 3px 0 1px 4px; padding-left: 10px; border-left: 1px solid var(--line); }
 .act-subs > .act { align-self: stretch; padding: 1px 0; border: 0; border-radius: 0; }
 /* Actions one after another: no space between them (the column's gap, and their shared edge, cancelled). */
@@ -99,7 +99,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .note { display: flex; align-items: center; gap: 10px; margin: 0; font: 12px/1.45 ui-sans-serif, system-ui,
   -apple-system, "Segoe UI", sans-serif; color: var(--muted); text-align: center; }
 .note::before, .note::after { content: ""; flex: 1 1 24px; border-top: 1px dashed var(--line); }
-/* One of the person's own accounts, named in a reply (SPEC §7.4 "Labels"): a small box in the text. */
+/* One of the person's own accounts, named in a reply (SPEC §7.4.6-9): a small box in the text. */
 .label { display: inline; padding: 1px 5px; margin: 0 1px; border-radius: 4px; background: var(--soft);
   font-size: .94em; white-space: nowrap; }
 /* The person's own account: a faint accent tint, set apart from other people's addresses. */
@@ -166,7 +166,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .cut { background: none; border: 0; padding: 2px 4px; font: inherit; font-size: 11px; color: var(--muted, #888); cursor: pointer; opacity: .7; }
 .cut:hover, .cut:focus-visible { opacity: 1; color: var(--accent); }
 .cut[hidden] { display: none; }
-/* ↓ / ↓ new (SPEC §4.1 "Seen"): floating at the bottom of the chat while its end is below the screen; "new" while
+/* ↓ / ↓ new (SPEC §4.1.25-28): floating at the bottom of the chat while its end is below the screen; "new" while
    the open topic has something unseen. Its bottom is set by the view, just above the chat's bottom edge. */
 .new-below { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px;
   z-index: 15; border: 1px solid var(--line); background: var(--bg); color: var(--accent); border-radius: 999px;
@@ -314,7 +314,7 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .trace-row.failed { border-left-color: var(--warn); } .trace-row.failed .trace-head b { color: var(--warn); }
 .trace-row summary { font-size: 13px; cursor: pointer; color: var(--muted); }
 .trace-row .report-draft { max-height: 50vh; margin-top: 4px; }
-/* One item of a for_each: its steps under the call, collapsed (SPEC §7.4 "Details") */
+/* One item of a for_each: its steps under the call, collapsed (SPEC §7.4.37-39) */
 .trace-item { margin-left: 13px; display: flex; flex-direction: column; gap: 12px; }
 .trace-item > summary { font-size: 13px; cursor: pointer; color: var(--muted); }
 .trace-item[open] > summary { margin-bottom: 8px; }
@@ -349,8 +349,8 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
   border-radius: 999px; display: grid; place-items: center; cursor: pointer; }
 .memory .forget:hover { background: var(--soft); color: var(--ink); }
 .memory .forget svg { width: 14px; height: 14px; }
-/* A tool sha used (SPEC §7.4 "Tools used"): small side info between the messages, not a reply. */
-/* A request's Details line (SPEC §7.4 "Details"): small, under the request, closed until opened; live while it works */
+/* A tool sha used (SPEC §7.4.37-39): small side info between the messages, not a reply. */
+/* A request's Details line (SPEC §7.4.37-39): small, under the request, closed until opened; live while it works */
 .steps { margin: -2px 0 2px; font-size: 12px; color: var(--muted); }
 .steps-toggle { border: 0; background: none; color: inherit; font: inherit; padding: 2px 6px 2px 2px; border-radius: 8px; display: inline-flex; gap: 6px; align-items: baseline; text-align: left; cursor: pointer; }
 .steps-toggle:hover, .steps-toggle:focus-visible { background: var(--soft); }
@@ -445,7 +445,7 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 header.top .right .icon-btn { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
 .icon-btn.shield-btn svg { stroke-width: 2.8; }
 
-/* The topic filter (SPEC §7.4 "Filter"): a field under the top bar; matching topics show their count */
+/* The topic filter (SPEC §7.4.51-53): a field under the top bar; matching topics show their count */
 .filter-bar { border-bottom: 1px solid var(--line); background: var(--bg); }
 .filter-bar .filter-row { display: flex; align-items: center; max-width: 760px; margin: 0 auto; padding-right: 6px; }
 .filter-bar .filter { display: block; flex: 1; min-width: 0; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px;

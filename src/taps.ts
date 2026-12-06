@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 //
-// A check card's taps (SPEC §3.4 "When a site still checks", §5.3): the person taps the page's screenshot where
+// A check card's taps (SPEC §3.4.82-85, §5.3): the person taps the page's screenshot where
 // they'd click; the points go to the computer in the screenshot's own pixels as "x,y;x,y", at most 20.
 
 export const MAX_TAPS = 20;

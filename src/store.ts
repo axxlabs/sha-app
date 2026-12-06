@@ -144,7 +144,7 @@ export class Store {
     await this.put("topicless_dropped", true);
   }
 
-  /** Delete cached items numbered before `start`, whatever they are (SPEC §3.8.1). */
+  /** Delete cached items numbered before `start`, whatever they are (SPEC §3.8.10-15). */
   async dropBefore(start: number): Promise<void> {
     const tx = this.db.transaction("items", "readwrite");
     tx.objectStore("items").delete(IDBKeyRange.upperBound(start, true));

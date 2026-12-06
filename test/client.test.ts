@@ -101,7 +101,7 @@ describe("the gateway's proof (SPEC §6.3)", () => {
   });
 });
 
-describe("history (SPEC §3.8.1, §7.5)", () => {
+describe("history (SPEC §3.8.10-15, §7.5)", () => {
   it("keeps 5 days on the device, or 1 when the person keeps a day", () => {
     expect(cacheDays({ ...DEFAULT_SETTINGS })).toBe(5);
     expect(cacheDays({ ...DEFAULT_SETTINGS, historyDays: null })).toBe(5);

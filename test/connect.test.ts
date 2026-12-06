@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Settings → Connections → Add (SPEC §3.4 "Connecting"): the link from the computer, the pasted address back.
+// Settings → Connections → Add (SPEC §3.4.42-45): the link from the computer, the pasted address back.
 import { beforeAll, describe, expect, it } from "vitest";
 import { connectView } from "../src/connect";
 
