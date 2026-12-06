@@ -7,6 +7,7 @@
 import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { longPress, reveal, tip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
+import { bottomStick } from "./stick";
 import type { Item } from "./store";
 import type { LiveContext } from "./client";
 
@@ -174,7 +175,9 @@ export function chatView(d: ViewDeps) {
     return d.scroller.scrollHeight - d.scroller.scrollTop - d.scroller.clientHeight;
   };
   newBelow.onclick = () => {
+    if (lastInChat()) return stick.toBottom();
     d.scroller.scrollTop += toEnd() + 8;
+    stick.moved();
   };
   function showEnd(): void {
     const fresh = open !== null && unseenEls().length > 0;
@@ -187,39 +190,16 @@ export function chatView(d: ViewDeps) {
   }
   document.body.append(newBelow);
 
-  const atBottom = () => d.scroller.scrollHeight - d.scroller.scrollTop - d.scroller.clientHeight < 80;
-  const toBottom = () => (d.scroller.scrollTop = d.scroller.scrollHeight);
-
-  /** What's on screen, where it is: the chat's own rows, and inside the open topic its messages. */
-  function onScreen(): [Element, number][] {
-    const view = d.scroller.getBoundingClientRect();
-    const out: [Element, number][] = [];
-    const look = (parent: Element) => {
-      for (const el of parent.children) {
-        const r = el.getBoundingClientRect();
-        if (r.bottom <= view.top || r.top >= view.bottom) continue;
-        out.push([el, r.top]);
-        if (open !== null && boxes.get(open) === el) look(el);
-      }
-    };
-    look(d.col);
-    return out;
-  }
-
-  /** Keep what was on screen where it was: by how far most of it moved, so a topic's line that went to the end
-   * (a new message in a topic above, SPEC §4.1) doesn't take the view with it. */
-  function keep(before: [Element, number][]): boolean {
-    const moved = new Map<number, number>();
-    for (const [el, top] of before) {
-      if (!d.col.contains(el)) continue; // gone from the chat
-      const by = Math.round(el.getBoundingClientRect().top - top);
-      moved.set(by, (moved.get(by) ?? 0) + 1);
-    }
-    if (moved.size === 0) return false;
-    const [by] = [...moved.entries()].sort((a, b) => b[1] - a[1])[0];
-    d.scroller.scrollTop += by;
-    return true;
-  }
+  // Bottom first (SPEC §7.4 "Scrolling", 2026-12-06): at the bottom, the chat stays there as anything grows;
+  // anywhere else, what's on screen stays put (stick.ts).
+  const stick = bottomStick(d.scroller, d.col, { fit: "bottom" });
+  const atBottom = () => stick.pinned();
+  const toBottom = () => stick.toBottom();
+  /** The open topic is the last thing in the chat: only [collapse all] is under it. */
+  const lastInChat = () => {
+    const box = open === null ? undefined : boxes.get(open);
+    return !!box?.isConnected && (!box.nextElementSibling || box.nextElementSibling === d.collapseAll);
+  };
 
   /** The open topic's unseen elements, in order. */
   function unseenEls(): HTMLElement[] {
@@ -622,13 +602,9 @@ export function chatView(d: ViewDeps) {
 
   function draw(): void {
     queued = false;
-    // Only the person's own action moves the view (sending a message): nothing that arrives does, in any topic
-    // (2026-12-03: "no answer should pull view or scroll"; seen: typing in one topic, another's answer moved its line
-    // to the end, and being at the bottom scrolled the chat after it, taking the open topic away).
-    const stick = wantBottom;
+    // Sending a message goes to the end; what arrives moves the view only to keep it at the bottom (stick.ts).
+    const sent = wantBottom;
     wantBottom = false;
-    const fromBottom = d.scroller.scrollHeight - d.scroller.scrollTop;
-    const before = stick ? [] : onScreen();
     const all = [...items.values()];
     const states = new Map(all.filter((it) => it.t === "approval_state").map((it) => [String(it.id), String(it.state)]));
     const acts = actTexts(all);
@@ -680,10 +656,13 @@ export function chatView(d: ViewDeps) {
     collapsed = null;
     if (shut && d.col.contains(shut)) {
       d.scroller.scrollTop += shut.getBoundingClientRect().top - d.scroller.getBoundingClientRect().top - shutTop;
-    } else if (opened?.isConnected) {
+      stick.moved();
+    } else if (opened?.isConnected && lastInChat()) toBottom(); // its end and [collapse all]: the chat's end
+    else if (opened?.isConnected) {
       d.scroller.scrollTop += opened.getBoundingClientRect().bottom - d.scroller.getBoundingClientRect().bottom + 8;
-    } else if (stick) toBottom();
-    else if (!keep(before)) d.scroller.scrollTop = d.scroller.scrollHeight - fromBottom; // what's on screen stays put
+      stick.moved();
+    } else if (sent) toBottom();
+    else stick.check();
     d.news?.(list.some((x) => x.unseen.length > 0 && x.n !== open) || unseenEls().length > 0);
     seeSoon();
   }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // Small DOM helpers shared by the app's screens.
+import { bottomStick } from "./stick";
 declare const __BUILD__: string;
 export const BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -302,10 +303,13 @@ export function openSheet(label: string, content: Node, onClose: () => void): { 
   };
   place();
   wide.addEventListener("change", place);
+  // Bottom first as the chat (stick.ts), read from its top: it follows what grows only once scrolled to its end.
+  const stuck = content instanceof HTMLElement ? bottomStick(dialog, content, { fit: "top" }) : null;
   let shutting = false;
   const shut = () => {
     if (shutting) return;
     shutting = true;
+    stuck?.stop();
     wide.removeEventListener("change", place);
     dialog.close();
     dialog.remove();

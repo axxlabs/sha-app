@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Axxlabs Limited
+// Bottom first, for everything that scrolls (SPEC §7.4 "Scrolling", 2026-12-06): at the bottom when something
+// changes, it stays at the bottom; anywhere else, what's on screen stays exactly where it is, whatever grows above
+// or below it. One rule for the chat and the sheets: what's drawn (view.ts), what grows later (Details' records, an
+// image loading, a line updated in place) and the keyboard opening or closing (a resize).
+//
+// Where the person is is known before each change: their own scrolling sets it, a change never does. The
+// browser's scroll anchoring is off (style.css `overflow-anchor: none`): it would move the view a second time.
+
+/** How close to the end counts as at it, in px. */
+export const NEAR = 4;
+/** Elements followed: the first ones on screen. */
+const MAX_ROWS = 24;
+const MAX_DEPTH = 5;
+
+/** How far the end is below the screen, in px. */
+export const gapOf = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
+
+/** Whether `el` is at its bottom; `fit`: what a box with nothing to scroll counts as. */
+export function isAtBottom(el: HTMLElement, fit: "bottom" | "top", near = NEAR): boolean {
+  if (el.scrollHeight <= el.clientHeight) return fit === "bottom";
+  return gapOf(el) <= near;
+}
+
+/** The scroll position that keeps `rows` where they were: their move, by the first two on screen that moved alike
+ * (one that moved on its own, as a topic's line going to the end, doesn't take the view); else the first's. */
+export function shiftOf(moves: number[]): number {
+  for (let i = 0; i + 1 < moves.length; i++) if (Math.abs(moves[i]! - moves[i + 1]!) < 0.5) return moves[i]!;
+  return moves[0] ?? 0;
+}
+
+export interface Stick {
+  /** At the bottom, as of the person's last scroll. */
+  pinned(): boolean;
+  /** Go to the end, and stay there. */
+  toBottom(): void;
+  /** Something changed: at the bottom, stay there; else keep what's on screen in place. */
+  check(): void;
+  /** The view was moved on purpose (a topic opened, a match shown): where it is now is the person's place. */
+  moved(): void;
+  stop(): void;
+}
+
+/** Keep `scroller` bottom first while `content`, what's in it, changes. `fit`: whether a box with nothing to
+ * scroll counts as at its bottom (the chat: yes; a sheet reads from its top: no). */
+export function bottomStick(scroller: HTMLElement, content: HTMLElement, opts: { fit?: "bottom" | "top" } = {}): Stick {
+  const fit = opts.fit ?? "bottom";
+  let pinned = isAtBottom(scroller, fit);
+  let lastTop = scroller.scrollTop;
+  let lastH = scroller.scrollHeight;
+  let lastC = scroller.clientHeight;
+  let rows: [Element, number][] = []; // the first elements on screen, by where they are in the content
+  let touching = false;
+
+  /** Where el is in the content: the same whatever the scroll. */
+  const place = (r: DOMRect, view: DOMRect) => r.top - view.top + scroller.scrollTop;
+
+  /** Note where things are now. */
+  function record(): void {
+    const view = scroller.getBoundingClientRect();
+    const top = view.top;
+    const bottom = top + scroller.clientHeight;
+    const out: [Element, number][] = [];
+    const walk = (parent: Element, depth: number) => {
+      for (const el of parent.children) {
+        if (out.length >= MAX_ROWS) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom - r.top <= 0 || r.bottom <= top) continue; // not drawn, or above the screen
+        if (r.top >= bottom) return; // below it: the rest is too
+        // Cut by the screen's top edge: what's inside it, as it may grow above the edge
+        if (r.top < top && depth < MAX_DEPTH && el.children.length) walk(el, depth + 1);
+        else out.push([el, place(r, view)]);
+      }
+    };
+    walk(content, 0);
+    rows = out;
+    lastTop = scroller.scrollTop;
+    lastH = scroller.scrollHeight;
+    lastC = scroller.clientHeight;
+  }
+
+  function end(): void {
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    if (scroller.scrollTop < max - 0.5) scroller.scrollTop = max;
+  }
+
+  function check(): void {
+    const top = scroller.scrollTop;
+    const h = scroller.scrollHeight;
+    const c = scroller.clientHeight;
+    // The person scrolled (or something scrolled on purpose): where they are now decides. Not when the box got
+    // smaller, as that moves the scroll by itself (the keyboard closing, something taken away).
+    if (Math.abs(top - lastTop) > 0.5 && h >= lastH && c <= lastC) pinned = isAtBottom(scroller, fit, touching && top < lastTop ? 0.5 : NEAR);
+    if (pinned) end();
+    else {
+      const view = scroller.getBoundingClientRect();
+      const moves = rows.filter(([el]) => content.contains(el)).map(([el, at]) => place(el.getBoundingClientRect(), view) - at);
+      const by = shiftOf(moves);
+      if (Math.abs(by) >= 0.5) scroller.scrollTop = scroller.scrollTop + by;
+      pinned = isAtBottom(scroller, fit); // something went and the end came up to the screen's: at it now
+    }
+    record();
+  }
+
+  const onTouch = (e: TouchEvent) => {
+    touching = e.touches.length > 0;
+  };
+  scroller.addEventListener("scroll", check, { passive: true });
+  scroller.addEventListener("touchstart", onTouch, { passive: true });
+  scroller.addEventListener("touchend", onTouch, { passive: true });
+  scroller.addEventListener("touchcancel", onTouch, { passive: true });
+  // What grows later (an image, a record in Details, the keyboard): after layout, before it's painted.
+  const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => check());
+  ro?.observe(scroller);
+  ro?.observe(content);
+  record();
+
+  return {
+    pinned: () => pinned,
+    toBottom(): void {
+      end();
+      pinned = true;
+      record();
+    },
+    check,
+    moved(): void {
+      pinned = isAtBottom(scroller, fit);
+      record();
+    },
+    stop(): void {
+      ro?.disconnect();
+      scroller.removeEventListener("scroll", check);
+      scroller.removeEventListener("touchstart", onTouch);
+      scroller.removeEventListener("touchend", onTouch);
+      scroller.removeEventListener("touchcancel", onTouch);
+    },
+  };
+}

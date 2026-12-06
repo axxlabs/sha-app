@@ -65,24 +65,6 @@ function setup(busyTopic: number | null = null, waking: number | null = null, be
 }
 
 describe("the chat view (SPEC §4.1, §7.4)", () => {
-  it("never moves the view for what arrives, in any topic; only a message sent from here scrolls (2026-12-03)", () => {
-    const { view, scroller } = setup();
-    let top = 500;
-    Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: () => 1000 });
-    Object.defineProperty(scroller, "clientHeight", { configurable: true, get: () => 500 });
-    Object.defineProperty(scroller, "scrollTop", { configurable: true, get: () => top, set: (v: number) => (top = v) });
-    view.add([me(1, T, "a table?"), sha(1, T + 5, "Which day?"), me(2, T + 6, "and the parcel?")]);
-    view.topics([{ topic: 1, title: "Table", state: "" }, { topic: 2, title: "Parcel", state: "" }]);
-    view.open(1);
-    top = 500; // at the bottom, typing in topic 1
-    view.add([sha(2, T + 60, "It's out for delivery.")]); // another topic answers
-    expect(top).toBe(500);
-    view.add([sha(1, T + 61, "Friday it is.")]); // and this one
-    expect(top).toBe(500);
-    view.sending("c1", document.createElement("div"), 1); // the person sends: that may scroll
-    expect(top).toBe(1000);
-  });
-
   it("says what sha is while there are no topics, and not once the first one starts", () => {
     const { view, col } = setup();
     view.add([]);
@@ -463,7 +445,13 @@ describe("scrolling (2026-11-29: a message in a collapsed topic pulled the chat 
       if (!inside.length) return { top: 0, bottom: 0 } as DOMRect;
       return { top: inside[0][1] * 100 - top, bottom: (inside[inside.length - 1][1] + 1) * 100 - top } as DOMRect;
     };
-    return { at: (v: number) => (top = v), top: () => top };
+    scroller.dispatchEvent(new Event("scroll")); // where it is now: what a browser says as the layout comes
+    /** The person scrolls to v. */
+    const at = (v: number) => {
+      top = v;
+      scroller.dispatchEvent(new Event("scroll"));
+    };
+    return { at, top: () => top, end: () => rows().length * 100 - 300 };
   }
 
   it("keeps what's on screen when another topic's line moves to the end", () => {
@@ -493,17 +481,56 @@ describe("scrolling (2026-11-29: a message in a collapsed topic pulled the chat 
     expect(row() * 100 - s.top()).toBe(100);
   });
 
-  it("doesn't follow new messages even at the chat's end: what's on screen stays (2026-12-03)", () => {
-    const { col, scroller, view, shown } = setup();
+  it("stays at the bottom when it was there: news in another topic, an answer, a line (2026-12-06)", () => {
+    const { col, scroller, view } = setup();
     view.add([1, 2, 3, 4, 5, 6].map((t) => me(t, T + t, `topic ${t}`)));
     view.draw();
     const s = layout(col, scroller);
+    s.at(s.end()); // at the bottom
+    view.add([sha(1, T + 50, "news")]); // topic 1's line goes to the end
+    expect(s.top()).toBe(s.end());
+    view.open(1);
+    expect(s.top()).toBe(s.end()); // the last topic opens at the chat's end
+    view.add([sha(1, T + 60, "more"), { seq: 900, ts: T + 61, t: "act", text: "Read it", topic: 1 } as Item]);
+    expect(s.top()).toBe(s.end());
+  });
+
+  it("scrolled up, doesn't move as items arrive below and lines change in place", () => {
+    const { col, scroller, view, shown } = setup();
+    view.add([1, 2, 3, 4, 5, 6].map((t) => me(t, T + t, `topic ${t}`)));
+    view.add([sha(6, T + 7, "one"), sha(6, T + 8, "two"), { seq: 50, ts: T + 9, t: "act", text: "Looking", topic: 6, id: "a" } as Item]);
+    view.open(6);
+    const s = layout(col, scroller);
     const rowOf = (text: string) => shown().indexOf(text);
-    s.at(scroller.scrollHeight - 300); // at the end
-    const top = rowOf("▸topic 4") * 100 - s.top(); // where topic 4's line is on screen
-    view.add([sha(1, T + 50, "news")]); // topic 1's line goes to the end, below the screen
-    view.invalidate();
-    expect(rowOf("▸topic 4") * 100 - s.top()).toBe(top); // still there: the chat didn't follow the news
+    s.at(rowOf("one") * 100 - 100); // reading up: the end below the screen
+    const was = s.top();
+    view.add([{ seq: 51, ts: T + 10, t: "act_state", id: "a", text: "Looked at 3 pages", topic: 6 } as Item]);
+    view.add([sha(6, T + 11, "three"), sha(6, T + 12, "four")]);
+    expect(s.top()).toBe(was);
+    expect(rowOf("one") * 100 - s.top()).toBe(100);
+  });
+
+  it("keeps what's on screen when older history comes in above it", () => {
+    const { col, scroller, view, shown } = setup();
+    view.add([5, 6, 7, 8].map((t) => ({ ...me(t, T + t, `topic ${t}`), seq: 100 + t }) as Item));
+    view.draw();
+    const s = layout(col, scroller);
+    s.at(100); // topic 6 at the top of the screen, the end below it
+    const rowOf = (text: string) => shown().indexOf(text);
+    expect(rowOf("▸topic 6") * 100 - s.top()).toBe(0);
+    view.add([1, 2, 3].map((t) => ({ ...me(t, T + t, `topic ${t}`), seq: t }) as Item)); // older, above
+    expect(rowOf("▸topic 1")).toBe(0);
+    expect(rowOf("▸topic 6") * 100 - s.top()).toBe(0); // still at the top of the screen
+  });
+
+  it("goes to the end when the person sends a message, from anywhere", () => {
+    const { col, scroller, view } = setup();
+    view.add([1, 2, 3, 4, 5, 6].map((t) => me(t, T + t, `topic ${t}`)));
+    view.open(2);
+    const s = layout(col, scroller);
+    s.at(0);
+    view.sending("c1", Object.assign(document.createElement("div"), { className: "me", textContent: "hi" }), 2);
+    expect(s.top()).toBe(s.end());
   });
 });
 
