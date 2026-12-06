@@ -301,6 +301,7 @@ export function chatView(d: ViewDeps) {
     if (!el) {
       el = document.createElement("div");
       el.className = "fold";
+      el.dataset.topic = String(t.n); // find.ts: a title's marks, found again when drawn anew
       el.setAttribute("role", "button");
       el.tabIndex = 0;
       const n = t.n;

@@ -288,6 +288,10 @@ for (let i = 0; i < 12; i++) {
 const main = document.createElement("main");
 main.className = "chat";
 main.style.cssText = "height: 400px; overflow: auto";
+const folded = document.createElement("p"); // folded away: its words aren't stops
+folded.hidden = true;
+folded.textContent = "cafe dinner cafe";
+col.append(folded);
 main.append(col);
 document.getElementById("app").append(bar, main);
 box.value = "cafe dinner";
@@ -327,6 +331,10 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
         expect(r.width).toBeGreaterThanOrEqual(36); // a finger's target
         expect(r.height).toBeGreaterThanOrEqual(36);
         expect(Math.abs(r.y - field.y)).toBeLessThan(field.height); // one line with the field
+        const svg = b.locator("svg");
+        expect(await svg.isVisible()).toBe(true); // a thin chevron, not a filled triangle
+        expect(parseFloat(await svg.evaluate((e) => getComputedStyle(e).strokeWidth))).toBeLessThanOrEqual(1.5);
+        expect(await svg.evaluate((e) => getComputedStyle(e).fill)).toBe("none");
       }
       expect(await page.locator(".find-count").innerText()).toBe("9");
       const next = page.getByRole("button", { name: "Next match" });
@@ -336,6 +344,9 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
       await next.tap();
       await next.tap();
       expect(await page.locator(".find-count").innerText()).toBe("4 of 9");
+      await page.getByRole("button", { name: "Previous match" }).tap();
+      expect(await page.locator(".find-count").innerText()).toBe("3 of 9");
+      await next.tap();
       const current = page.locator("mark.hit.current");
       expect(await current.innerText()).toBe("Café"); // the second line's first word
       expect(await current.evaluate((m) => getComputedStyle(m).backgroundColor)).not.toBe(

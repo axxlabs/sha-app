@@ -150,16 +150,43 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     expect(current()!.classList.contains("hit")).toBe(true);
   });
 
-  it("stops on a collapsed topic's line when its matches are inside it", () => {
-    const { type, count, current, next, col } = chat();
+  it("a collapsed topic's messages aren't stops: only what shows counts", () => {
+    const { type, count, next, current, col } = chat();
     type("parcel tracking");
     expect([...col.querySelectorAll("mark.hit")].map((m) => m.textContent)).toEqual(["Parcel"]); // its title
-    type("tracking"); // only in the message: the line is the stop
-    expect(col.querySelectorAll("mark.hit").length).toBe(0);
     expect(count()).toBe("1");
+    type("tracking"); // only in topic 2's message, and topic 2 is collapsed
+    expect(count()).toBe("0");
     next.click();
-    expect(current()!.classList.contains("fold")).toBe(true);
+    expect(current()).toBeNull();
+    expect(col.querySelector(".fold.current")).toBeNull();
+  });
+
+  it("counts again when a topic opens or closes, staying at the nearest match after where it was", () => {
+    const { view, type, count, next, current } = chat();
+    type("cafe");
+    expect(count()).toBe("1"); // topic 3's title; topic 1's messages are folded away
+    view.open(1);
+    expect(count()).toBe("4"); // its messages show: three more
+    next.click();
+    next.click();
+    expect(count()).toBe("2 of 4");
+    expect(current()!.textContent).toBe("Cafe"); // in topic 1's second message
+    view.open(null); // closed: its marks are gone, the next one shown is topic 3's title
     expect(count()).toBe("1 of 1");
+    expect(current()!.closest(".fold .title")).not.toBeNull();
+  });
+
+  it("matches inside something closed in a message aren't stops until it opens", async () => {
+    const s = setup();
+    s.view.add([msg(1, T, "cafe <div class='steps-body' hidden>cafe and cafe</div>", "me")]);
+    s.view.topics([{ topic: 1, title: "Lunch", state: "" }]);
+    s.view.open(1);
+    s.type("cafe");
+    expect(s.count()).toBe("1");
+    (s.col.querySelector(".steps-body") as HTMLElement).hidden = false;
+    await Promise.resolve(); // the observer
+    expect(s.count()).toBe("3");
   });
 
   it("no matches: 0, and the buttons do nothing", () => {
@@ -227,8 +254,10 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     expect(document.activeElement).toBe(box);
   });
 
-  it("the buttons are named, without title attributes", () => {
+  it("the buttons are named thin chevrons, without title attributes", () => {
     const { prev, next } = setup();
+    expect(prev.querySelector("svg path") && next.querySelector("svg path")).not.toBeNull();
+    expect(prev.textContent + next.textContent).toBe("");
     expect(prev.getAttribute("aria-label")).toBe("Previous match");
     expect(next.getAttribute("aria-label")).toBe("Next match");
     expect(prev.hasAttribute("title") || next.hasAttribute("title")).toBe(false);

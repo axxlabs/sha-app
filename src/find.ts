@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 // The filter's words, marked where they show, and ▲ ▼ to go from one to the next, as a browser's find bar
 // (SPEC §7.4 "Filter"). Only text nodes are split: links, code and attributes stay as they are.
+import { icon } from "./dom";
 import { fold } from "./view";
 
 /** Where the words are in `text`, as [start, end) in its own characters: case and accents ignored, as the filter. */
@@ -97,34 +98,53 @@ export interface Finder {
   step(dir: 1 | -1): void;
 }
 
-/** The ▲ ▼ and "3 of 12" for the filter `box` over what `root` shows. The stops: every mark, in order, and a
- * filtered topic's line whose matches are inside it (not in its title). */
+/** Where a mark is, to find it again once drawn anew: its message (or topic line) and which mark in it. */
+function keyOf(m: Element): string {
+  const at = m.closest<HTMLElement>("[data-seq], [data-topic]");
+  if (!at) return "";
+  const which = [...at.querySelectorAll("mark.hit")].indexOf(m);
+  return at.dataset.seq ? `s${at.dataset.seq}:${which}` : `t${at.dataset.topic}:${which}`;
+}
+
+/** Shown: not under something hidden, nor in a closed <details> (its summary shows). */
+function shown(m: Element, root: Element): boolean {
+  for (let e: Element | null = m; e && e !== root; e = e.parentElement) {
+    if ((e as HTMLElement).hidden) return false;
+    const d = e.parentElement;
+    if (d instanceof HTMLDetailsElement && !d.open && e.tagName !== "SUMMARY") return false;
+  }
+  return true;
+}
+
+/** A thin chevron, up or down. */
+const chevron = (up: boolean) => icon(up ? '<path d="M6 15l6-6 6 6"/>' : '<path d="M6 9l6 6 6-6"/>');
+
+/** The ▲ ▼ and "3 of 12" for the filter `box` over what `root` shows. The stops: every mark on screen, in order;
+ * a collapsed topic's messages aren't drawn, so its matches aren't stops. */
 export function finder(box: HTMLInputElement, root: HTMLElement, clear: () => void): Finder {
   const count = document.createElement("span");
   count.className = "find-count";
   count.setAttribute("aria-live", "polite");
-  const button = (label: string, text: string, dir: 1 | -1) => {
+  const button = (label: string, up: boolean, dir: 1 | -1) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "find-btn";
     b.setAttribute("aria-label", label);
-    b.textContent = text;
+    b.append(chevron(up));
     b.onpointerdown = (e) => e.preventDefault(); // the field keeps the focus (and a phone its keyboard)
     b.onclick = () => step(dir);
     return b;
   };
-  const prev = button("Previous match", "▲", -1);
-  const next = button("Next match", "▼", 1);
+  const prev = button("Previous match", true, -1);
+  const next = button("Next match", false, 1);
   const el = document.createElement("div");
   el.className = "find";
   el.append(count, prev, next);
   let current: Element | null = null;
   let index = -1;
+  let last: { el: Element; key: string }[] = []; // the stops as last counted
 
-  const stops = (): Element[] =>
-    [...root.querySelectorAll("mark.hit, .fold:not(.open)")].filter(
-      (e) => e.matches("mark.hit") || (!!e.querySelector(".match-count") && !e.querySelector("mark.hit")),
-    );
+  const stops = (): Element[] => [...root.querySelectorAll("mark.hit")].filter((m) => shown(m, root));
   const setCurrent = (e: Element | null) => {
     current?.classList.remove("current");
     current = e;
@@ -133,10 +153,17 @@ export function finder(box: HTMLInputElement, root: HTMLElement, clear: () => vo
 
   function refresh(): void {
     const all = stops();
+    const keyed = all.map((e) => ({ el: e, key: keyOf(e) }));
     if (current && !all.includes(current)) {
-      // drawn again: the same place by its number, if it's still there
-      setCurrent(index >= 0 && all.length ? all[Math.min(index, all.length - 1)]! : null);
+      // Drawn anew or out of sight: the same mark if it's there again, else the nearest one after it that is.
+      const byKey = new Map(keyed.filter((k) => k.key).map((k) => [k.key, k.el]));
+      const was = last.findIndex((k) => k.el === current);
+      let to: Element | null = null;
+      for (let i = Math.max(was, 0); was >= 0 && i < last.length && !to; i++) to = byKey.get(last[i]!.key) ?? null;
+      if (!to && all.length && index >= 0) to = all[Math.min(index, all.length - 1)]!;
+      setCurrent(to);
     }
+    last = keyed;
     index = current ? all.indexOf(current) : -1;
     const on = !!box.value.trim();
     count.hidden = !on;
@@ -145,8 +172,9 @@ export function finder(box: HTMLInputElement, root: HTMLElement, clear: () => vo
   }
 
   function step(dir: 1 | -1): void {
+    refresh();
     const all = stops();
-    if (!all.length) return refresh();
+    if (!all.length) return;
     const at = current ? all.indexOf(current) : -1;
     const to = at < 0 ? (dir > 0 ? 0 : all.length - 1) : (at + dir + all.length) % all.length;
     setCurrent(all[to]!);
@@ -154,6 +182,13 @@ export function finder(box: HTMLInputElement, root: HTMLElement, clear: () => vo
     (all[to] as HTMLElement).scrollIntoView?.({ block: "center" });
     refresh();
   }
+
+  // Something opened or closed inside a message (its details): what shows changed, count again.
+  new MutationObserver(() => box.value.trim() && refresh()).observe(root, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "open"],
+  });
 
   box.addEventListener("input", () => {
     setCurrent(null);
