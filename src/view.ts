@@ -92,29 +92,48 @@ export function itemText(it: Item): string {
   return "";
 }
 
-/** One thing a request did (SPEC §7.4 "Action lines"): the computer's line, a tick and its words. A line with an
+/** What a line says and whether its call worked: `failed` from the computer. Its words end in " (didn't work)"
+ * for apps from before the flag; with the flag, the glyph says it and the words don't. */
+export type ActState = { text: string; failed: boolean };
+const DIDNT_WORK = " (didn't work)";
+
+function actState(it: Item): ActState {
+  const failed = it.failed === true;
+  const text = String(it.text);
+  return { text: failed && text.endsWith(DIDNT_WORK) ? text.slice(0, -DIDNT_WORK.length) : text, failed };
+}
+
+/** A line's glyph and words: ✓ when its call worked, ✗ when it didn't. */
+function showAct(el: HTMLElement, s: ActState): void {
+  el.classList.toggle("failed", s.failed);
+  el.setAttribute("aria-label", s.failed ? "sha tried, didn't work" : "sha did");
+  const tick = el.querySelector(":scope > .tick");
+  const words = el.querySelector(":scope > .act-text");
+  if (tick) tick.textContent = s.failed ? "\u2717" : "\u2713";
+  if (words && words.textContent !== s.text) words.textContent = s.text;
+}
+
+/** One thing a request did (SPEC §7.4 "Action lines"): the computer's line, a glyph and its words. A line with an
  * id (a `for_each`'s) is updated in place by its `act_state` items and holds its items' lines under it. */
 export function actNode(it: Item): HTMLElement | null {
   if (typeof it.text !== "string") return null;
   const el = document.createElement("div");
   el.className = "act";
   el.setAttribute("role", "note");
-  el.setAttribute("aria-label", "sha did");
   const tick = document.createElement("span");
   tick.className = "tick";
   tick.setAttribute("aria-hidden", "true");
-  tick.textContent = "\u2713";
   const text = document.createElement("span");
   text.className = "act-text";
-  text.textContent = it.text;
   el.append(tick, text);
+  showAct(el, actState(it));
   return el;
 }
 
-/** A line's latest words, by its id: each `act_state` replaces the one before it (by seq). */
-export function actTexts(all: Item[]): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const it of all.filter((x) => x.t === "act_state" && typeof x.id === "string" && typeof x.text === "string").sort((a, b) => a.seq - b.seq)) out.set(String(it.id), String(it.text));
+/** A line's latest words and outcome, by its id: each `act_state` replaces the one before it (by seq). */
+export function actTexts(all: Item[]): Map<string, ActState> {
+  const out = new Map<string, ActState>();
+  for (const it of all.filter((x) => x.t === "act_state" && typeof x.id === "string" && typeof x.text === "string").sort((a, b) => a.seq - b.seq)) out.set(String(it.id), actState(it));
   return out;
 }
 
@@ -459,7 +478,7 @@ export function chatView(d: ViewDeps) {
     if (node.parentElement !== subs) subs.append(node);
   }
 
-  function box(t: Topic, states: Map<string, string>, acts: Map<string, string>): HTMLElement {
+  function box(t: Topic, states: Map<string, string>, acts: Map<string, ActState>): HTMLElement {
     let el = boxes.get(t.n);
     if (!el) {
       el = document.createElement("section");
@@ -478,8 +497,7 @@ export function chatView(d: ViewDeps) {
       if (it.t === "act") {
         const id = typeof it.id === "string" ? it.id : "";
         const now = id ? acts.get(id) : undefined;
-        const words = node.querySelector(":scope > .act-text");
-        if (now !== undefined && words && words.textContent !== now) words.textContent = now; // updated in place
+        if (now) showAct(node, now); // updated in place
         if (id) actLines.set(id, node);
         const under = typeof it.under === "string" ? actLines.get(it.under) : undefined;
         if (under) {

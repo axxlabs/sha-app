@@ -22,6 +22,19 @@ describe("Details line (SPEC §7.4)", () => {
     expect(stepsSummary([model("1")])).toBe("1 step");
   });
 
+  it("a failed call's row says so as the chat's line does, and names the address opened", () => {
+    const { client } = fakeClient();
+    const d = detailsLines(client);
+    const el = d.line(8, "t2");
+    el.querySelector("button")!.click();
+    d.trace(8, [ev("1", "tool", { name: "broken", args: "{}", result: "no", error: true }), ev("2", "tool", { name: "fetch_url", args: "{}", result: "ok", opened: "https://shop.example/order/7?wrint=1" })]);
+    const rows = [...el.querySelectorAll(".trace-row")] as HTMLElement[];
+    expect(rows[0].querySelector("b")?.textContent).toBe("\u2717 Tool · broken · didn't work");
+    expect(rows[0].classList.contains("failed") && !rows[1].classList.contains("failed")).toBe(true);
+    expect(rows[1].textContent).toContain("https://shop.example/order/7?wrint=1");
+    expect(rows[0].textContent).not.toContain("Opened");
+  });
+
   it("is live while the records come, and adds them as they happen when open", () => {
     const { client, sent } = fakeClient();
     const d = detailsLines(client);

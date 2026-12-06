@@ -107,8 +107,11 @@ function traceRow(e: TraceEvent): HTMLElement {
     parts.push(block("Tools", tools.join(", "), false));
   } else if (e.kind === "tool") {
     const named = toolTitle(String(e.name ?? ""), e.args);
-    title = `${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · error" : ""}`;
-    parts.push(named ? null : block("Arguments", e.args, false), block("Result", e.result, false));
+    // A failed call as the chat's line has it: ✗ and "didn't work". `opened`: the address opened, when it isn't
+    // the one the call gave (a link's ref, a bare address of a page shown with its query).
+    title = `${e.error ? "\u2717 " : ""}${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · didn't work" : ""}`;
+    const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
+    parts.push(named ? null : block("Arguments", e.args, false), opened, block("Result", e.result, false));
   } else if (e.kind === "cut") {
     // The prompt outgrew its budget (SPEC §4 "Cuts"): older results became stubs, read again by their handles
     const handles = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
@@ -137,7 +140,7 @@ function traceRow(e: TraceEvent): HTMLElement {
   }
   return h(
     "div",
-    { class: "trace-row" },
+    { class: e.kind === "tool" && e.error ? "trace-row failed" : "trace-row" },
     h("div", { class: "trace-head" }, h("time", {}, time), h("b", {}, title)),
     ...(meta ? [h("small", {}, meta)] : []),
     ...parts.filter((p): p is HTMLElement => p !== null),

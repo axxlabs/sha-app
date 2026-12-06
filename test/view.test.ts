@@ -191,6 +191,26 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect([...line().querySelectorAll(".act-subs > .act")].map((el) => el.textContent)).toEqual(["\u2713Opened order 11", "\u2713Opened order 12"]);
   });
 
+  it("a failed step shows ✗ without the old words' suffix; an app's older items keep theirs", () => {
+    const { view, col } = setup();
+    const act = (text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts: T + n, t: "act", text, topic: 1, ...extra }) as Item;
+    const state = (text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts: T + n, t: "act_state", id: "each-2", text, topic: 1, ...extra }) as Item;
+    view.add([me(1, T, "orders"), act("Used broken (didn't work)", { failed: true }), act("Read a page"), act("Used old (didn't work)")]);
+    view.add([act("Working through 1 item, one at a time", { id: "each-2" }), act("Opened order 7 (didn't work)", { under: "each-2", failed: true })]);
+    view.add([state("Worked through 1 item, one at a time (didn't work)", { failed: true })]);
+    view.open(1);
+    const lines = [...col.querySelectorAll(".topic-box > .act")] as HTMLElement[];
+    expect(lines.map((el) => el.querySelector(":scope > .tick")?.textContent + (el.querySelector(":scope > .act-text")?.textContent ?? ""))).toEqual([
+      "\u2717Used broken",
+      "\u2713Read a page",
+      "\u2713Used old (didn't work)", // no flag: the words say it
+      "\u2717Worked through 1 item, one at a time",
+    ]);
+    expect(lines[0].classList.contains("failed") && !lines[1].classList.contains("failed")).toBe(true);
+    expect(lines[0].getAttribute("aria-label")).toBe("sha tried, didn't work");
+    expect(lines[3].querySelector(".act-subs > .act")?.textContent).toBe("\u2717Opened order 7");
+  });
+
   it("a topic whose message waits for another topic says which, and why, on its line and at its end", () => {
     const { view, col } = setup(null, null, { 2: 1 });
     view.add([me(1, T, "book a table"), { seq: ++n, ts: T + 5, t: "approval", id: "c1", topic: 1 } as Item, me(2, T + 60, "weather?")]);

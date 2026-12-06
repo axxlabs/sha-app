@@ -83,6 +83,7 @@ a { color: inherit; text-underline-offset: 3px; }
   border-radius: 8px; font: 12px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--muted);
   overflow-wrap: anywhere; }
 .act .tick { color: var(--ok); margin-right: 6px; font-size: 11px; }
+.act.failed > .tick { color: var(--warn); }
 /* A for_each's items' lines, under its line (SPEC §7.4 "Action lines"): indented, no edge of their own. */
 .act-subs { display: flex; flex-direction: column; margin: 3px 0 1px 4px; padding-left: 10px; border-left: 1px solid var(--line); }
 .act-subs > .act { align-self: stretch; padding: 1px 0; border: 0; border-radius: 0; }
@@ -305,6 +306,7 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .trace-head { display: flex; gap: 8px; align-items: baseline; }
 .trace-head time { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
 .trace-row small { color: var(--muted); font-size: 12px; }
+.trace-row.failed { border-left-color: var(--warn); } .trace-row.failed .trace-head b { color: var(--warn); }
 .trace-row summary { font-size: 13px; cursor: pointer; color: var(--muted); }
 .trace-row .report-draft { max-height: 50vh; margin-top: 4px; }
 /* One item of a for_each: its steps under the call, collapsed (SPEC §7.4 "Details") */
