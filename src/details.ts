@@ -30,7 +30,8 @@ function traceRow(e: TraceEvent): HTMLElement {
   let title = e.kind;
   let meta = "";
   if (e.kind === "model") {
-    title = `Model · ${String(e.model ?? "")}`;
+    // `side`: a question of the computer's own at the end of the prompt (what to keep before a cut, SPEC §4)
+    title = `Model · ${String(e.model ?? "")}${e.side === "notes" ? " · asked what to keep" : ""}`;
     const t = (e.timings ?? {}) as Record<string, number>;
     meta = [
       seconds(e.ms),
@@ -57,6 +58,18 @@ function traceRow(e: TraceEvent): HTMLElement {
   } else if (e.kind === "tool") {
     title = `Tool · ${String(e.name ?? "")}${e.error ? " · error" : ""}`;
     parts.push(block("Arguments", e.args, false), block("Result", e.result, false));
+  } else if (e.kind === "cut") {
+    // The prompt outgrew its budget (SPEC §4 "Cuts"): older results became stubs, read again by their handles
+    const handles = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
+    title = "Prompt cut";
+    meta = [
+      handles.length ? `${handles.length} older result${handles.length === 1 ? "" : "s"} (${handles.join(", ")})` : "",
+      e.turns ? "older messages of the topic" : "",
+      typeof e.before === "number" && typeof e.after === "number" ? `~${e.before.toLocaleString()} → ~${e.after.toLocaleString()} tokens` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    parts.push(block("Notes kept", e.notes));
   } else if (e.kind === "check") {
     title = "Check";
     meta = `Sent the draft back: ${CHECKS[String(e.name)] ?? String(e.name)}`;
@@ -80,6 +93,32 @@ function traceRow(e: TraceEvent): HTMLElement {
   );
 }
 
+/** A record of one item of a `for_each` (SPEC §3.3 "Sub-tasks"): which item, of how many. */
+function itemOf(e: TraceEvent): { n: number; of: number; item: string } | null {
+  const sub = e.sub as { n?: unknown; of?: unknown; item?: unknown } | undefined;
+  if (!sub || typeof sub !== "object" || typeof sub.n !== "number") return null;
+  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "" };
+}
+
+/** Add a record to an open Details line. An item's records go under their item, one collapsed group each, where
+ * the `for_each` call is: its steps nested, not mixed with the request's own. */
+export function addRow(body: HTMLElement, e: TraceEvent): void {
+  const item = itemOf(e);
+  if (!item) {
+    body.append(traceRow(e));
+    return;
+  }
+  const last = body.lastElementChild as HTMLElement | null;
+  let group = last?.classList.contains("trace-item") && last.dataset.item === String(item.n) ? (last as HTMLDetailsElement) : null;
+  if (!group) {
+    group = h("details", { class: "trace-item", "data-item": String(item.n) }, h("summary", {})) as HTMLDetailsElement;
+    body.append(group);
+  }
+  group.append(traceRow(e));
+  const steps = group.querySelectorAll(":scope > .trace-row").length;
+  group.querySelector("summary")!.textContent = [`Item ${item.n}${item.of ? ` of ${item.of}` : ""}`, item.item, `${steps} step${steps === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+}
+
 const STEP_KINDS = new Set(["model", "tool", "check"]);
 const same = (a: TraceEvent, b: TraceEvent) => a.ts === b.ts && a.kind === b.kind && a.name === b.name && a.text === b.text;
 
@@ -90,7 +129,7 @@ export function stepsSummary(events: TraceEvent[]): string {
     const names = e.kind === "tool" ? [e.label] : e.kind === "model" && Array.isArray(e.calls) ? (e.calls as { label?: unknown }[]).map((c) => c.label) : [];
     for (const l of names) if (typeof l === "string" && l && !labels.includes(l)) labels.push(l);
   }
-  const n = events.filter((e) => STEP_KINDS.has(e.kind)).length;
+  const n = events.filter((e) => STEP_KINDS.has(e.kind) && !itemOf(e)).length; // the request's own: an item's are under its call
   return [labels.join(", "), n ? `${n} step${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
 }
 
@@ -147,7 +186,10 @@ export function detailsLines(client: Client) {
         el.classList.toggle("live", working === task);
       };
       const open = () => !body.hidden;
-      const shown = (list: TraceEvent[]) => body.replaceChildren(...(list.length ? list.map(traceRow) : [h("p", { class: "fine" }, "No details were kept for this request.")]));
+      const shown = (list: TraceEvent[]) => {
+        body.replaceChildren(...(list.length ? [] : [h("p", { class: "fine" }, "No details were kept for this request.")]));
+        for (const e of list) addRow(body, e);
+      };
       const close = () => {
         body.hidden = true;
         toggle.setAttribute("aria-expanded", "false");
@@ -176,7 +218,7 @@ export function detailsLines(client: Client) {
         add(e) {
           if (!events.some((x) => same(x, e))) events.push(e);
           draw();
-          if (open()) body.append(traceRow(e));
+          if (open()) addRow(body, e);
         },
         idle: draw,
       });

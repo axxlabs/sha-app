@@ -304,6 +304,10 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .trace-row small { color: var(--muted); font-size: 12px; }
 .trace-row summary { font-size: 13px; cursor: pointer; color: var(--muted); }
 .trace-row .report-draft { max-height: 50vh; margin-top: 4px; }
+/* One item of a for_each: its steps under the call, collapsed (SPEC §7.4 "Details") */
+.trace-item { margin-left: 13px; display: flex; flex-direction: column; gap: 12px; }
+.trace-item > summary { font-size: 13px; cursor: pointer; color: var(--muted); }
+.trace-item[open] > summary { margin-bottom: 8px; }
 /* Open links: the choice under its label */
 .row.col-row { flex-direction: column; align-items: stretch; }
 /* Settings → Model: a row per model, its radio, Download, or progress and Cancel on the right */

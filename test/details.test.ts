@@ -105,6 +105,46 @@ describe("Details line (SPEC §7.4)", () => {
     expect(d.line(13, "req-1").querySelector("b")!.textContent).toBe("Details");
   });
 
+  it("nests an item's steps under its for_each call, and counts the request's own (SPEC §7.4)", () => {
+    const { client } = fakeClient();
+    const d = detailsLines(client);
+    const el = d.line(5, "t5");
+    const body = el.querySelector(".steps-body") as HTMLElement;
+    const sub = (n: number) => ({ sub: { n, of: 2, item: n === 1 ? "order 11" : "order 12" } });
+    const events = [
+      model("1", "items"),
+      { ...model("2", "browser"), ...sub(1) },
+      { ...tool("3", "browser"), ...sub(1) },
+      { ...model("4"), ...sub(1) },
+      { ...model("5"), ...sub(2) },
+      tool("6", "items"),
+      model("7"),
+    ];
+    expect(stepsSummary(events)).toBe("items, browser · 3 steps"); // the tools the items used, the request's own steps
+    el.querySelector("button")!.click();
+    d.trace(5, events.slice(0, 4));
+    for (const e of events.slice(4)) d.step("t5", e); // the rest as it happens
+    expect([...body.children].map((x) => x.className)).toEqual(["trace-row", "trace-item", "trace-item", "trace-row", "trace-row"]);
+    const [first, second] = [...body.querySelectorAll<HTMLDetailsElement>(".trace-item")];
+    expect(first.querySelector("summary")!.textContent).toBe("Item 1 of 2 · order 11 · 3 steps");
+    expect(second.querySelector("summary")!.textContent).toBe("Item 2 of 2 · order 12 · 1 step");
+    expect(first.open).toBe(false); // collapsed: the request's own steps read first
+    expect(first.querySelectorAll(".trace-row").length).toBe(3);
+  });
+
+  it("says when the prompt was cut, what went and what was kept (SPEC §4)", () => {
+    const { client } = fakeClient();
+    const d = detailsLines(client);
+    const el = d.line(6, "t6");
+    el.querySelector("button")!.click();
+    d.trace(6, [ev("1", "model", { model: "m", side: "notes", text: "Order 11: £11.50" }), ev("2", "cut", { results: ["r1", "r2"], turns: true, notes: "Order 11: £11.50", before: 52000, after: 21000 })]);
+    const [asked, cut] = [...el.querySelectorAll(".trace-row")];
+    expect(asked.querySelector("b")!.textContent).toBe("Model · m · asked what to keep");
+    expect(cut.querySelector("b")!.textContent).toBe("Prompt cut");
+    expect(cut.querySelector("small")!.textContent).toBe("2 older results (r1, r2) · older messages of the topic · ~52,000 → ~21,000 tokens");
+    expect(cut.querySelector("pre")!.textContent).toBe("Order 11: £11.50");
+  });
+
   it("an earlier request's line, opened later, shows what the computer kept", () => {
     const { client } = fakeClient();
     const d = detailsLines(client);
