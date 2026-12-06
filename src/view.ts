@@ -78,7 +78,7 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
   if (c.step !== undefined) out.push(c.steps ? `Step ${c.step} of ${c.steps}` : `Step ${c.step}`);
   if (c.cuts !== undefined) out.push(`Cuts: ${c.cuts}`);
   if (c.kept !== undefined) out.push(`Kept results: ${c.kept}`);
-  if (c.sub) out.push(`Sub-task ${c.sub.n} of ${c.sub.of} running`);
+  if (c.sub) out.push(c.sub.of === 1 ? "Sub-task running" : `Sub-task ${c.sub.n} of ${c.sub.of} running`);
   if (c.model) out.push(`Model: ${c.model}`);
   return out;
 }

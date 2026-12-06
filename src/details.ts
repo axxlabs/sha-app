@@ -41,7 +41,8 @@ function itemsOf(a: Record<string, unknown>): string[] {
 }
 
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4 "Details"): a for_each's instruction and
- * its items, one a line; a result read again by its handle. Null: its arguments as they are. */
+ * its items, one a line; a delegate's instruction; a result read again by its handle. Null: its arguments as they
+ * are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
   const a = argsOf(raw);
   if (!a) return null;
@@ -50,6 +51,7 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
     const list = items.map((x, i) => `${i + 1}. ${x}`).join("\n");
     return { label: `For each of ${plural(items.length, "item")}`, text: [String(a.instruction ?? "").trim(), list].filter(Boolean).join("\n\n") };
   }
+  if (name === "delegate") return { label: "Sub-task", text: String(a.instruction ?? "").trim() };
   if (name === "result_read") {
     const find = typeof a.find === "string" ? a.find.trim() : "";
     return { label: `Read result ${String(a.id ?? "").trim()} again`, text: find ? `Lines with \u201c${find}\u201d` : "All of it" };
@@ -62,6 +64,7 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
 function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
   if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
+  if (name === "delegate") return "Result of the sub-task";
   if (name === "result_read") {
     const id = a ? String(a.id ?? "").trim() : "";
     return id ? `Result ${id} read again` : "Result read again";
@@ -147,15 +150,16 @@ function traceRow(e: TraceEvent): HTMLElement {
   );
 }
 
-/** A record of one item of a `for_each` (SPEC §3.3 "Sub-tasks"): which item, of how many. */
-function itemOf(e: TraceEvent): { n: number; of: number; item: string } | null {
-  const sub = e.sub as { n?: unknown; of?: unknown; item?: unknown } | undefined;
+/** A record of a sub-task (SPEC §3.3 "Sub-tasks"): which item of a `for_each`, of how many; or a `delegate`'s
+ * (`name`), with its instruction's first words as the item. */
+function itemOf(e: TraceEvent): { n: number; of: number; item: string; name: string } | null {
+  const sub = e.sub as { n?: unknown; of?: unknown; item?: unknown; name?: unknown } | undefined;
   if (!sub || typeof sub !== "object" || typeof sub.n !== "number") return null;
-  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "" };
+  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "", name: typeof sub.name === "string" ? sub.name : "" };
 }
 
-/** Add a record to an open Details line. An item's records go under their item, one collapsed group each, where
- * the `for_each` call is: its steps nested, not mixed with the request's own. */
+/** Add a record to an open Details line. A sub-task's records go under it, one collapsed group each (an item of a
+ * `for_each`, a `delegate`), where the call is: its steps nested, not mixed with the request's own. */
 export function addRow(body: HTMLElement, e: TraceEvent): void {
   const item = itemOf(e);
   if (!item) {
@@ -170,7 +174,8 @@ export function addRow(body: HTMLElement, e: TraceEvent): void {
   }
   group.append(traceRow(e));
   const steps = group.querySelectorAll(":scope > .trace-row").length;
-  group.querySelector("summary")!.textContent = [`Item ${item.n}${item.of ? ` of ${item.of}` : ""}`, item.item, `${steps} step${steps === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  const title = item.name === "delegate" ? "Sub-task" : `Item ${item.n}${item.of ? ` of ${item.of}` : ""}`;
+  group.querySelector("summary")!.textContent = [title, item.item, `${steps} step${steps === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 }
 
 const STEP_KINDS = new Set(["model", "tool", "check"]);

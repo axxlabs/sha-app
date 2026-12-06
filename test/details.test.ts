@@ -170,6 +170,30 @@ describe("Details line (SPEC §7.4)", () => {
     expect(stepsSummary(events)).toBe("each item in turn, earlier results · 4 steps");
   });
 
+  it("a delegate reads as a sub-task: its call in words, its steps nested under it, its result once (SPEC §7.4)", () => {
+    const { client } = fakeClient();
+    const d = detailsLines(client);
+    const el = d.line(7, "t7");
+    const args = JSON.stringify({ instruction: "Compare the two kettles. Reply: the cheaper one." });
+    const sub = { sub: { n: 1, of: 1, item: "Compare the two kettles. Reply: the cheaper one.", name: "delegate" } };
+    const events = [
+      ev("1", "model", { model: "m", text: "", calls: [{ name: "delegate", args, label: "sub-task" }] }),
+      { ...model("2", "browser"), ...sub },
+      { ...tool("3", "browser"), ...sub },
+      ev("4", "tool", { name: "delegate", label: "sub-task", args, result: "The Brassmoor, £24" }),
+    ];
+    el.querySelector("button")!.click();
+    d.trace(7, events);
+    const body = el.querySelector(".steps-body") as HTMLElement;
+    expect([...body.children].map((x) => x.className)).toEqual(["trace-row", "trace-item", "trace-row"]);
+    expect(body.querySelector(".trace-item > summary")!.textContent).toBe("Sub-task · Compare the two kettles. Reply: the cheaper one. · 2 steps");
+    const rows = [...body.querySelectorAll(":scope > .trace-row")];
+    expect([...rows[0].querySelectorAll("summary")].map((x) => x.textContent)).toEqual(["Sub-task"]);
+    expect(rows[0].querySelector("pre")!.textContent).toBe("Compare the two kettles. Reply: the cheaper one.");
+    expect(rows[1].querySelector("b")!.textContent).toBe("Result of the sub-task");
+    expect(stepsSummary(events)).toBe("sub-task, browser · 2 steps");
+  });
+
   it("says when the prompt was cut, what went and what was kept (SPEC §4)", () => {
     const { client } = fakeClient();
     const d = detailsLines(client);

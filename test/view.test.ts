@@ -390,6 +390,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect([cache.textContent, cache.className]).toEqual(["1% cached", "cache hot"]);
     expect(row.dataset.tip).toContain("Sub-task 2 of 5 running");
     expect(row.dataset.tip).toContain("Cuts: 1");
+    view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], sub: { n: 1, of: 1 } }); // a delegate's
+    expect(row.dataset.tip).toContain("Sub-task running");
+    expect(row.dataset.tip).not.toContain("1 of 1");
     view.context({ topic: 1, tokens: 500, window: 1000, parts: [["system", 100], ["request", 400]], cached: 300, new: 200 });
     expect([cache.textContent, cache.className]).toEqual(["60% cached", "cache warn"]);
     expect(row.dataset.tip).not.toContain("Sub-task");

@@ -350,7 +350,7 @@ export interface LiveContext {
   steps?: number; // the step limit
   cuts?: number;
   kept?: number; // results stored whole this task
-  sub?: { n: number; of: number }; // a for_each's item running now
+  sub?: { n: number; of: number }; // the sub-task running now: a for_each's item, or a delegate's (1 of 1)
   model?: string;
 }
 
