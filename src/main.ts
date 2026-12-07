@@ -21,10 +21,15 @@ import { type Snapshot, dayWords } from "./fold";
 import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
-import { type Item, type Photo, Store } from "./store";
+import { type Item, type Photo, Store, readLook } from "./store";
 import { reloadPrompt, versionPane } from "./version";
 
 const app = document.getElementById("app") as HTMLElement;
+
+// The look at once, from the copy kept in localStorage: this module runs before DOMContentLoaded, when Firefox
+// reads the web app manifest (themes.ts), and before the first paint. boot() applies the stored settings after.
+const look = readLook();
+applyTheme(look.theme, look.appearance);
 
 /** An image the chat shows: only these types, as the computer sends them (sha_local/items.py IMAGE_TYPES). */
 const isImage = (img: { mime?: string; b64?: string } | undefined): img is { mime: string; b64: string } =>

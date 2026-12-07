@@ -1,6 +1,7 @@
 {
   "name": "sha, a self-hosted assistant",
   "short_name": "sha",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

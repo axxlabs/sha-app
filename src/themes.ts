@@ -3,6 +3,8 @@
 //
 // Colour themes (SPEC §7.4). Each is one choice for the person; the full palette for it is fixed in style.css.
 
+import { saveLook } from "./store";
+
 export interface Theme {
   id: string;
   name: string;
@@ -33,7 +35,30 @@ export const APPEARANCES: { id: Appearance; name: string }[] = [
   { id: "dark", name: "Dark" },
 ];
 
-/** Apply a colour and an appearance: the CSS palette by attributes, and the browser's own bar colour. */
+// One web app manifest per colour and appearance (src/manifests), each the same but for background_color and
+// theme_color: Firefox on Android colours the installed app's bars only from the manifest's theme_color (it has no
+// <meta name="theme-color">). Firefox reads the manifest at each page load (DOMContentLoaded) and keeps it for the
+// installed app, so a change shows from the next launch. The files get a content hash in their names (assets/),
+// so no cache can serve an old one; id, start_url and scope are the same in all, so the installed app stays one app.
+const MANIFESTS = import.meta.glob<string>("./manifests/*.webmanifest", { query: "?url", import: "default", eager: true });
+
+/** The manifest for a colour and an appearance; "auto" follows the system's dark or light. */
+export function manifestUrl(id: string | undefined, mode: Appearance | undefined, systemDark: boolean): string {
+  const dark = mode === "dark" || (mode !== "light" && systemDark);
+  return MANIFESTS[`./manifests/${themeById(id).id}-${dark ? "dark" : "light"}.webmanifest`];
+}
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+let current: { id: string | undefined; mode: Appearance | undefined } = { id: undefined, mode: "auto" };
+let watching = false;
+
+function setManifest(): void {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  const href = manifestUrl(current.id, current.mode, matchMedia(DARK_QUERY).matches);
+  if (link && href && link.getAttribute("href") !== href) link.setAttribute("href", href);
+}
+
+/** Apply a colour and an appearance: the CSS palette by attributes, the browser's own bar colour and the manifest. */
 export function applyTheme(id: string | undefined, mode: Appearance | undefined = "auto"): void {
   const theme = themeById(id);
   const root = document.documentElement;
@@ -44,5 +69,12 @@ export function applyTheme(id: string | undefined, mode: Appearance | undefined 
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const dark = mode === "dark" || (mode !== "light" && meta.media.includes("dark"));
     meta.content = dark ? theme.dark : theme.light;
+  }
+  current = { id: theme.id, mode };
+  saveLook({ theme: theme.id, appearance: mode });
+  setManifest();
+  if (!watching) {
+    watching = true; // on Auto, the manifest follows the system while the app is open
+    matchMedia(DARK_QUERY).addEventListener("change", setManifest);
   }
 }

@@ -179,9 +179,44 @@ export class Store {
   /** Unpair: delete everything, including the storage key. */
   async wipe(): Promise<void> {
     this.db.close();
+    forgetLook();
     await new Promise<void>((resolve) => {
       const r = indexedDB.deleteDatabase(DB_NAME);
       r.onsuccess = r.onerror = r.onblocked = () => resolve();
     });
+  }
+}
+
+// The look (colour theme and appearance), also kept in plain localStorage: the one record read at once, before
+// the page's first paint and before the browser reads its web app manifest, which an IndexedDB read can't be.
+// It holds only these two choices, nothing private; the settings record in IndexedDB stays the source.
+const LOOK = "sha-look";
+export interface Look {
+  theme?: string;
+  appearance?: "auto" | "light" | "dark";
+}
+
+export function readLook(): Look {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOOK) ?? "{}") as Look;
+    return { theme: typeof v.theme === "string" ? v.theme : undefined, appearance: v.appearance };
+  } catch {
+    return {};
+  }
+}
+
+export function saveLook(look: Look): void {
+  try {
+    localStorage.setItem(LOOK, JSON.stringify({ theme: look.theme, appearance: look.appearance }));
+  } catch {
+    // no storage (private mode): the look comes from IndexedDB a moment later
+  }
+}
+
+function forgetLook(): void {
+  try {
+    localStorage.removeItem(LOOK);
+  } catch {
+    // nothing kept
   }
 }
