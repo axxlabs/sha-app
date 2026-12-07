@@ -221,6 +221,10 @@ describe("Details line (SPEC §7.4)", () => {
     expect(cut.querySelector("b")!.textContent).toBe("Prompt cut");
     expect(cut.querySelector("small")!.textContent).toBe("2 older results (r1, r2) · older messages of the topic · ~52,000 → ~21,000 tokens");
     expect(cut.querySelector("pre")!.textContent).toBe("Order 11: £11.50");
+    const bare = d.line(9, "t9");
+    bare.querySelector("button")!.click();
+    d.trace(9, [ev("3", "cut", { results: ["r3"], turns: false, notes: "", before: 33000, after: 18000 })]);
+    expect(bare.querySelector(".trace-row small")!.textContent).toBe("1 older result (r3) · ~33,000 → ~18,000 tokens · no notes");
   });
 
   it("an earlier request's line, opened later, shows what the computer kept", () => {

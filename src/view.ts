@@ -76,7 +76,7 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
   const speeds = [c.read !== undefined ? `reading ${c.read.toLocaleString()} tok/s` : "", c.write !== undefined ? `writing ${c.write.toLocaleString()} tok/s` : ""].filter(Boolean).join(", ");
   if (speeds) out.push(speeds[0].toUpperCase() + speeds.slice(1));
   if (c.step !== undefined) out.push(c.steps ? `Step ${c.step} of ${c.steps}` : `Step ${c.step}`);
-  if (c.cuts !== undefined) out.push(`Cuts: ${c.cuts}`);
+  if (c.cuts !== undefined) out.push(`Cuts: ${c.cuts}${c.unnoted ? ` (${c.unnoted} with no notes)` : ""}`);
   if (c.kept !== undefined) out.push(`Kept results: ${c.kept}`);
   if (c.sub) out.push(c.sub.of === 1 ? "Sub-task running" : `Sub-task ${c.sub.n} of ${c.sub.of} running`);
   if (c.model) out.push(`Model: ${c.model}`);

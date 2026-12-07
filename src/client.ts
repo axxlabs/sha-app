@@ -343,6 +343,7 @@ export interface LiveContext {
   step?: number;
   steps?: number; // the step limit
   cuts?: number;
+  unnoted?: number; // of them, cuts of results with no notes kept
   kept?: number; // results stored whole this task
   sub?: { n: number; of: number }; // the sub-task running now: a for_each's item, or a delegate's (1 of 1)
   model?: string;
@@ -356,7 +357,7 @@ export function liveContext(raw: unknown): LiveContext | null {
   if (!count(m.topic) || !m.topic || !count(m.tokens) || !count(m.window) || !m.window) return null;
   const out: LiveContext = { topic: m.topic, tokens: m.tokens, window: m.window };
   if (Array.isArray(m.parts)) out.parts = m.parts.filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === "string" && count(x[1]) && x[1] > 0);
-  for (const k of ["cached", "new", "read", "write", "step", "steps", "cuts", "kept"] as const) if (count(m[k])) out[k] = m[k] as number;
+  for (const k of ["cached", "new", "read", "write", "step", "steps", "cuts", "unnoted", "kept"] as const) if (count(m[k])) out[k] = m[k] as number;
   const sub = m.sub as { n?: unknown; of?: unknown } | undefined;
   if (sub && count(sub.n) && count(sub.of) && sub.of > 0) out.sub = { n: sub.n, of: sub.of };
   if (typeof m.model === "string" && m.model.length <= 128) out.model = m.model;

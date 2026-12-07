@@ -123,6 +123,7 @@ function traceRow(e: TraceEvent): HTMLElement {
       handles.length ? `${handles.length} older result${handles.length === 1 ? "" : "s"} (${handles.join(", ")})` : "",
       e.turns ? "older messages of the topic" : "",
       typeof e.before === "number" && typeof e.after === "number" ? `~${e.before.toLocaleString()} → ~${e.after.toLocaleString()} tokens` : "",
+      handles.length && typeof e.notes === "string" && !e.notes.trim() ? "no notes" : "", // cut anyway (SPEC §4.2)
     ]
       .filter(Boolean)
       .join(" · ");
