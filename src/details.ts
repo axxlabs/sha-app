@@ -173,23 +173,31 @@ export function addRow(body: HTMLElement, e: TraceEvent): void {
     body.append(group);
   }
   group.append(traceRow(e));
-  const steps = group.querySelectorAll(":scope > .trace-row").length;
+  const list = ((group as HTMLDetailsElement & { events?: TraceEvent[] }).events ??= []);
+  list.push(e);
   const title = item.name === "delegate" ? "Sub-task" : `Item ${item.n}${item.of ? ` of ${item.of}` : ""}`;
-  group.querySelector("summary")!.textContent = [title, item.item, `${steps} step${steps === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  group.querySelector("summary")!.textContent = [title, item.item, counts(list)].filter(Boolean).join(" · ");
 }
 
-const STEP_KINDS = new Set(["model", "tool", "check"]);
+/** Steps and calls (SPEC §1.1.14, §7.4.37): a step is one model call of the run, as the context bar counts it; the
+ * computer's own questions (`side`) are not steps; each tool record is one call. */
+function counts(events: TraceEvent[]): string {
+  const steps = events.filter((e) => e.kind === "model" && !e.side).length;
+  const calls = events.filter((e) => e.kind === "tool").length;
+  return [steps ? plural(steps, "step") : "", calls ? plural(calls, "call") : ""].filter(Boolean).join(" · ");
+}
+
 const same = (a: TraceEvent, b: TraceEvent) => a.ts === b.ts && a.kind === b.kind && a.name === b.name && a.text === b.text;
 
-/** What a Details line says while closed: the tools it used, in the person's words, and how many steps. */
+/** What a Details line says while closed: the tools it used, in the person's words, then its steps and calls. */
 export function stepsSummary(events: TraceEvent[]): string {
   const labels: string[] = [];
   for (const e of events) {
     const names = e.kind === "tool" ? [e.label] : e.kind === "model" && Array.isArray(e.calls) ? (e.calls as { label?: unknown }[]).map((c) => c.label) : [];
     for (const l of names) if (typeof l === "string" && l && !labels.includes(l)) labels.push(l);
   }
-  const n = events.filter((e) => STEP_KINDS.has(e.kind) && !itemOf(e)).length; // the request's own: an item's are under its call
-  return [labels.join(", "), n ? `${n} step${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+  const own = events.filter((e) => !itemOf(e)); // the request's own: an item's are under its call
+  return [labels.join(", "), counts(own)].filter(Boolean).join(" · ");
 }
 
 /** Each request's Details line (SPEC §7.4.37-39): one small expandable line where its work starts. Closed,

@@ -17,9 +17,25 @@ function fakeClient(online = true) {
 }
 
 describe("Details line (SPEC §7.4)", () => {
-  it("says what it used and how many steps, in the person's words", () => {
-    expect(stepsSummary([model("1", "web search"), tool("2", "web search"), model("3", "browser"), tool("4", "browser"), model("5")])).toBe("web search, browser · 5 steps");
+  it("says what it used, its steps and its calls, in the person's words", () => {
+    expect(stepsSummary([model("1", "web search"), tool("2", "web search"), model("3", "browser"), tool("4", "browser"), model("5")])).toBe("web search, browser · 3 steps · 2 calls");
     expect(stepsSummary([model("1")])).toBe("1 step");
+  });
+
+  it("counts steps as the context bar does: model calls, not the computer's own questions; tool records as calls (SPEC §7.4.37)", () => {
+    // A run of 14 steps and 76 calls, with 3 notes questions before cuts and 3 cuts
+    const events: TraceEvent[] = [ev("0", "user", { text: "check" })];
+    let calls = 76;
+    for (let i = 0; i < 14; i++) {
+      const n = i === 13 ? 0 : i === 12 ? calls : Math.min(calls, i === 1 ? 14 : 5);
+      events.push(model(`m${i}`, n ? "web search" : ""));
+      for (let k = 0; k < n; k++) events.push(tool(`t${i}.${k}`, "web search"));
+      calls -= n;
+      if (i % 4 === 3 && i < 12) events.push(ev(`s${i}`, "model", { model: "m", side: "notes", text: "kept" }), ev(`c${i}`, "cut", { results: ["r1"] }));
+    }
+    expect(events.filter((e) => e.kind === "tool").length).toBe(76);
+    expect(events.filter((e) => e.side).length).toBe(3);
+    expect(stepsSummary(events)).toBe("web search · 14 steps · 76 calls");
   });
 
   it("a failed call's row says so as the chat's line does, and names the address opened", () => {
@@ -133,13 +149,13 @@ describe("Details line (SPEC §7.4)", () => {
       tool("6", "items"),
       model("7"),
     ];
-    expect(stepsSummary(events)).toBe("items, browser · 3 steps"); // the tools the items used, the request's own steps
+    expect(stepsSummary(events)).toBe("items, browser · 2 steps · 1 call"); // the tools the items used, the request's own counts
     el.querySelector("button")!.click();
     d.trace(5, events.slice(0, 4));
     for (const e of events.slice(4)) d.step("t5", e); // the rest as it happens
     expect([...body.children].map((x) => x.className)).toEqual(["trace-row", "trace-item", "trace-item", "trace-row", "trace-row"]);
     const [first, second] = [...body.querySelectorAll<HTMLDetailsElement>(".trace-item")];
-    expect(first.querySelector("summary")!.textContent).toBe("Item 1 of 2 · order 11 · 3 steps");
+    expect(first.querySelector("summary")!.textContent).toBe("Item 1 of 2 · order 11 · 2 steps · 1 call");
     expect(second.querySelector("summary")!.textContent).toBe("Item 2 of 2 · order 12 · 1 step");
     expect(first.open).toBe(false); // collapsed: the request's own steps read first
     expect(first.querySelectorAll(".trace-row").length).toBe(3);
@@ -167,7 +183,7 @@ describe("Details line (SPEC §7.4)", () => {
     expect(summaries(rows[2])).toEqual(["Read result r1 again"]);
     expect(rows[2].querySelector("pre")!.textContent).toBe("Lines with \u201c£\u201d");
     expect(rows[3].querySelector("b")!.textContent).toBe("Result r1 read again");
-    expect(stepsSummary(events)).toBe("each item in turn, earlier results · 4 steps");
+    expect(stepsSummary(events)).toBe("each item in turn, earlier results · 2 steps · 2 calls");
   });
 
   it("a delegate reads as a sub-task: its call in words, its steps nested under it, its result once (SPEC §7.4)", () => {
@@ -186,12 +202,12 @@ describe("Details line (SPEC §7.4)", () => {
     d.trace(7, events);
     const body = el.querySelector(".steps-body") as HTMLElement;
     expect([...body.children].map((x) => x.className)).toEqual(["trace-row", "trace-item", "trace-row"]);
-    expect(body.querySelector(".trace-item > summary")!.textContent).toBe("Sub-task · Compare the two kettles. Reply: the cheaper one. · 2 steps");
+    expect(body.querySelector(".trace-item > summary")!.textContent).toBe("Sub-task · Compare the two kettles. Reply: the cheaper one. · 1 step · 1 call");
     const rows = [...body.querySelectorAll(":scope > .trace-row")];
     expect([...rows[0].querySelectorAll("summary")].map((x) => x.textContent)).toEqual(["Sub-task"]);
     expect(rows[0].querySelector("pre")!.textContent).toBe("Compare the two kettles. Reply: the cheaper one.");
     expect(rows[1].querySelector("b")!.textContent).toBe("Result of the sub-task");
-    expect(stepsSummary(events)).toBe("sub-task, browser · 2 steps");
+    expect(stepsSummary(events)).toBe("sub-task, browser · 1 step · 1 call");
   });
 
   it("says when the prompt was cut, what went and what was kept (SPEC §4)", () => {
@@ -214,7 +230,7 @@ describe("Details line (SPEC §7.4)", () => {
     el.querySelector("button")!.click();
     d.trace(3, [model("a", "web search"), tool("b", "web search")]);
     expect(el.querySelectorAll(".trace-row").length).toBe(2);
-    expect(el.textContent).toContain("web search · 2 steps");
+    expect(el.textContent).toContain("web search · 1 step · 1 call");
   });
 });
 
