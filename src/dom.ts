@@ -36,7 +36,9 @@ export const ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
-  photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-4-8 8"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
 };
 
 // A photo for sha (SPEC §7.4): at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
@@ -235,8 +237,44 @@ function listen(): void {
 }
 
 /** A small (i) button with its tip (SPEC §7.4): a card's "why". */
+/** A menu button (⋯) and its menu: the one framed surface (style.css .menu). A press on the button opens or closes
+ * it; an item, a press elsewhere, Escape or Tab closes it; ↑ ↓ move between the items. */
+export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLElement; items: HTMLButtonElement[]; show(on: boolean): void; isOpen(): boolean } {
+  const button = h("button", { class: "menu-btn", type: "button", "aria-label": "Menu", "aria-haspopup": "menu", "aria-expanded": "false" }, icon(ICONS.more));
+  const items = labels.map((label) => h("button", { type: "button", role: "menuitem" }, label));
+  const list = h("div", { class: "menu", role: "menu", "aria-label": "Menu", hidden: "" }, ...items);
+  const isOpen = () => !list.hidden;
+  const show = (on: boolean) => {
+    list.hidden = !on;
+    button.setAttribute("aria-expanded", String(on));
+    if (on) items[0]?.focus();
+  };
+  button.onclick = () => show(!isOpen());
+  list.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("[role=menuitem]")) show(false);
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (isOpen() && !list.contains(e.target as Node) && !button.contains(e.target as Node)) show(false);
+  });
+  list.addEventListener("keydown", (e) => {
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      show(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        button.focus();
+      }
+    }
+  });
+  return { button, list, items, show, isOpen };
+}
+
+/** A text button whose tip says why: a tap pins it (a card's "Why sha asks"). */
 export function infoPopup(content: string | Node, label: string): HTMLButtonElement {
-  const info = h("button", { class: "info", type: "button", "aria-label": label }, "i") as HTMLButtonElement;
+  const info = h("button", { class: "why", type: "button" }, label) as HTMLButtonElement;
   tip(info, content);
   return info;
 }

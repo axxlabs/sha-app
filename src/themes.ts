@@ -9,17 +9,17 @@ export interface Theme {
   id: string;
   name: string;
   swatch: string;
-  light: string; // background, for the browser's theme-color
+  light: string; // background, for the browser's theme-color: one set of neutrals for every colour (direction F)
   dark: string;
 }
 
 export const THEMES: Theme[] = [
-  { id: "saffron-hour", name: "Blaze Rod", swatch: "#E8A33D", light: "#FAF8F4", dark: "#151412" },
-  { id: "sea-glass", name: "Prismarine", swatch: "#2A9D8F", light: "#F4F8F7", dark: "#111615" },
-  { id: "lavender-haze", name: "Amethyst", swatch: "#7C68D9", light: "#F8F6FB", dark: "#141218" },
-  { id: "terracotta-sun", name: "Red Sandstone", swatch: "#C95F33", light: "#FBF6F3", dark: "#171211" },
-  { id: "fern-hollow", name: "Moss", swatch: "#4F8A3E", light: "#F6F8F3", dark: "#121510" },
-  { id: "midnight-ink", name: "Lapis", swatch: "#3563C9", light: "#F5F7FB", dark: "#101318" },
+  { id: "saffron-hour", name: "Blaze Rod", swatch: "#E8A33D", light: "#FFFFFF", dark: "#1C1C1E" },
+  { id: "sea-glass", name: "Prismarine", swatch: "#2A9D8F", light: "#FFFFFF", dark: "#1C1C1E" },
+  { id: "lavender-haze", name: "Amethyst", swatch: "#7C68D9", light: "#FFFFFF", dark: "#1C1C1E" },
+  { id: "terracotta-sun", name: "Red Sandstone", swatch: "#C95F33", light: "#FFFFFF", dark: "#1C1C1E" },
+  { id: "fern-hollow", name: "Moss", swatch: "#4F8A3E", light: "#FFFFFF", dark: "#1C1C1E" },
+  { id: "midnight-ink", name: "Lapis", swatch: "#3563C9", light: "#FFFFFF", dark: "#1C1C1E" },
 ];
 
 export const DEFAULT_THEME = THEMES[0].id;

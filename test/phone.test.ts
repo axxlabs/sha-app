@@ -14,29 +14,32 @@ const root = join(import.meta.dirname, "..");
 const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), ".cache", "ms-playwright");
 const installed = existsSync(cache) && readdirSync(cache).some((d) => d.startsWith("chromium"));
 
-// The header as main.ts makes it: the mark, then the status, the stats panel and three buttons.
+// The header as main.ts makes it: the wordmark, the page's title, the state of the computer and the menu.
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body><script type="module">
+<body><div id="app"></div><script type="module">
 import "/src/style.css";
-import { statsPanel } from "/src/stats.ts";
+import { statsChips } from "/src/stats.ts";
 import { stats } from "/src/client.ts";
-import { homeName } from "/src/dom.ts";
-const p = statsPanel();
-const btn = () => Object.assign(document.createElement("button"), { className: "icon-btn", type: "button" });
+import { homeName, menu, tip } from "/src/dom.ts";
+const app = document.getElementById("app");
+const m = menu(["Filter", "Security", "Memory", "Settings"]);
 const status = document.createElement("div");
 status.className = "status";
-status.innerHTML = '<span><span class="dot on"></span><b> · online</b></span><span class="lock">End-to-end encrypted</span>';
-status.querySelector("b").prepend(homeName("The Lighthouse Cottage"));
+status.innerHTML = '<span class="dot on"></span>';
+status.append(homeName("The Lighthouse Cottage"));
 const right = document.createElement("div");
 right.className = "right";
-right.append(status, p.el, btn(), btn(), btn());
+right.append(status, m.button);
+const title = Object.assign(document.createElement("button"), { className: "page-title", hidden: true });
+title.innerHTML = '<span class="elsewhere"></span><span class="t">Reply to Marta about Friday</span>';
 const header = document.createElement("header");
 header.className = "top";
-header.innerHTML = '<div class="mark">sha</div>';
-header.append(right);
-document.body.append(header);
-window.show = (m) => p.show(stats(m));
+header.innerHTML = '<div class="mark"><span class="mark-dot"></span><span class="word">sha</span></div>';
+header.append(title, right, m.list);
+app.append(header);
+window.show = (msg) => tip(status, ["The Lighthouse Cottage · online", ...statsChips(stats(msg)).map((c) => c.full)].join("\\n"));
 window.show({ t: "stats", cpu: { load: 23, temp: 54 }, mem: { used: 31.4, total: 125.7 }, gpu: { load: 91, temp: 78, mem: 14.1, mem_total: 15.9 } });
+window.topic = (on) => { app.classList.toggle("in-topic", on); title.hidden = !on; };
 window.ready = true;
 </script></body></html>`;
 
@@ -180,7 +183,7 @@ describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC
   }
 });
 
-describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.43)", () => {
+describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -205,19 +208,33 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.43)", () =>
   }
 
   for (const width of [390, 360]) {
-    it(`shows the bars, without temperatures, inside the header at ${width}px`, async () => {
+    it(`has the menu button at the top right, and its menu holds Filter, Security, Memory and Settings, at ${width}px`, async () => {
       const page = await phone(width);
-      const panel = page.locator(".stats");
-      await expect.poll(() => panel.isVisible()).toBe(true);
-      expect(await page.locator(".stats .bar").count()).toBe(3);
-      for (const bar of await page.locator(".stats .bar").all()) expect(await bar.isVisible()).toBe(true);
-      for (const temp of await page.locator(".stats .temp").all()) expect(await temp.isVisible()).toBe(false);
-      const box = (await panel.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(38); // the tap target
-      // nothing runs off the screen
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      const buttons = await page.locator(".icon-btn").last().boundingBox();
-      expect(buttons!.x + buttons!.width).toBeLessThanOrEqual(width);
+      for (const topic of [false, true]) {
+        await page.evaluate((on) => (window as unknown as { topic(on: boolean): void }).topic(on), topic);
+        const b = (await page.locator(".menu-btn").boundingBox())!;
+        expect(b.width).toBeGreaterThanOrEqual(44);
+        expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width).toBeLessThanOrEqual(width);
+        expect(b.x + b.width).toBeGreaterThan(width - 24);
+        expect(b.y).toBeLessThan(40);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+      // In a topic: the dot of the wordmark, the title in the middle, the menu; no name of the computer.
+      expect(await page.locator(".status").isVisible()).toBe(false);
+      expect(await page.locator(".mark .word").isVisible()).toBe(false);
+      const t = (await page.locator(".page-title").boundingBox())!;
+      expect(Math.abs(t.x + t.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+      expect(t.height).toBeGreaterThanOrEqual(44);
+      await page.locator(".menu-btn").tap();
+      const items = page.locator('.menu [role="menuitem"]');
+      expect(await items.allInnerTexts()).toEqual(["Filter", "Security", "Memory", "Settings"]);
+      for (const item of await items.all()) expect((await item.boundingBox())!.height).toBe(44);
+      const list = (await page.locator(".menu").boundingBox())!;
+      expect(list.width).toBe(200);
+      expect(list.x + list.width).toBeLessThanOrEqual(width);
+      await page.touchscreen.tap(width / 2, 600); // elsewhere: it closes
+      expect(await page.locator(".menu").isVisible()).toBe(false);
       await page.close();
     });
   }
@@ -234,12 +251,12 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.43)", () =>
         probe.remove();
         return { box: el.getBoundingClientRect().width, ch };
       });
-      expect(box).toBeLessThanOrEqual(ch + 0.5);
+      expect(box).toBeLessThanOrEqual(ch + 12 * 0.01 * 15 + 0.5); // 12ch; the probe is set 0.01em tighter
       expect(await home.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-      const buttons = await page.locator(".icon-btn").last().boundingBox();
+      const buttons = await page.locator(".menu-btn").boundingBox();
       expect(buttons!.x + buttons!.width).toBeLessThanOrEqual(width);
       const b = (await home.boundingBox())!;
-      await page.touchscreen.tap(b.x + 5, b.y + 5); // a tap does nothing
+      await page.touchscreen.tap(b.x + 5, b.y + 5); // a tap does not slide it
       expect(await home.evaluate((el) => el.classList.contains("reveal"))).toBe(false);
       const cdp = await page.context().newCDPSession(page);
       const point = [{ x: b.x + 5, y: b.y + 5 }];
@@ -252,14 +269,14 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.43)", () =>
     });
   }
 
-  it("a tap opens one tip with every line, and it follows new numbers", async () => {
+  it("a tap on the state of the computer opens one tip with the load, and it follows new numbers (SPEC §7.4.43)", async () => {
     const page = await phone(390);
-    await page.locator(".stats").tap();
+    await page.locator(".status .dot").tap();
     const popup = page.locator('[role="tooltip"]');
     await expect.poll(() => popup.isVisible()).toBe(true);
-    expect(await popup.innerText()).toBe("CPU 23% · 54°C\nRAM 31.4 of 126 GB\nGPU 91% · 78°C · VRAM 14.1 of 15.9 GB");
+    expect(await popup.innerText()).toBe("The Lighthouse Cottage · online\nCPU 23% · 54°C\nRAM 31.4 of 126 GB\nGPU 91% · 78°C · VRAM 14.1 of 15.9 GB");
     await page.evaluate(() => (window as unknown as { show: (m: unknown) => void }).show({ t: "stats", cpu: { load: 80, temp: 71 } }));
-    expect(await popup.innerText()).toBe("CPU 80% · 71°C");
+    expect(await popup.innerText()).toBe("The Lighthouse Cottage · online\nCPU 80% · 71°C");
     expect(await popup.isVisible()).toBe(true);
     await page.close();
   });
@@ -362,7 +379,7 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
 
 // An open topic as view.ts draws it, with its context bar fed mid-task (`context`, SPEC §7.4.40-42).
 const BAR = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body><main class="chat"><div class="col"></div></main><script type="module">
+<body><div id="app" class="in-topic"><main class="chat"><div class="col"></div></main></div><script type="module">
 import "/src/style.css";
 import { chatView } from "/src/view.ts";
 const col = document.querySelector(".col");
@@ -404,19 +421,21 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40
       await page.goto(`${base}/bar.html`);
       await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
       const row = page.locator(".prompt-line");
-      const cache = row.locator(".cache");
-      expect(await cache.innerText()).toBe("98% cached");
+      expect(await row.innerText()).toBe(""); // no label
       const box = (await row.boundingBox())!;
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
-      expect(box.height).toBeGreaterThanOrEqual(12); // a target a finger can find, the bar itself 4px
-      expect((await row.locator(".prompt-bar").boundingBox())!.height).toBe(4); // the bar's look, unchanged
+      expect(box.x).toBe(0);
+      expect(box.width).toBe(width); // across the window
+      expect(box.height).toBeGreaterThanOrEqual(12); // a target a finger can find, the bar itself 2px
+      const bar = (await row.locator(".prompt-bar").boundingBox())!;
+      expect(bar.height).toBe(2);
+      expect(bar.y + bar.height).toBe(800 - 20); // 20 px above the bottom edge of a phone
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await row.tap();
       const popup = page.locator('[role="tooltip"]');
       await expect.poll(() => popup.isVisible()).toBe(true);
       const text = await popup.innerText();
       expect(text).toContain("Context: 9,000 of 32,768 tokens (27%)");
-      expect(text).toContain("Last call: cached 8,800, new 200 (98% hit)");
+      expect(text).toContain("Last call: cached 8,800, new 200 (98% hit)"); // the cached part, in percent
       expect(text).toContain("Step 3 of 40");
       // the next call, a for_each's item running: the same tip, open, shows it
       await page.evaluate(() =>
@@ -424,7 +443,7 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40
       );
       expect(await popup.isVisible()).toBe(true);
       expect(await popup.innerText()).toContain("Sub-task 1 of 3 running");
-      expect(await cache.innerText()).toBe("13% cached");
+      expect(await popup.innerText()).toContain("(13% hit)");
       await page.close();
     });
   }

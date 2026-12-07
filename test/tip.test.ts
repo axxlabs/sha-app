@@ -199,11 +199,11 @@ describe("tips (SPEC §7.4)", () => {
     expect(icon.hasAttribute("aria-describedby")).toBe(false);
   });
 
-  it("the card's (i) is a tip too: a tap pins its why", () => {
+  it("the card's Why sha asks is a tip too: a tap pins its why", () => {
     const card = document.body.appendChild(document.createElement("article"));
-    const info = infoPopup("A message is a send: always asked.", "Why am I asked?");
+    const info = infoPopup("A message is a send: always asked.", "Why sha asks");
     card.append(info);
-    expect(info.getAttribute("aria-label")).toBe("Why am I asked?");
+    expect(info.textContent).toBe("Why sha asks");
     tap(info);
     expect(shown()).toBe("A message is a send: always asked.");
     expect(info.classList.contains("tip-on")).toBe(true);
