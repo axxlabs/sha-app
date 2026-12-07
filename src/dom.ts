@@ -240,17 +240,79 @@ function listen(): void {
 /** A small (i) button with its tip (SPEC §7.4): a card's "why". */
 /** A menu button (⋯) and its menu: the one framed surface (style.css .menu). A press on the button opens or closes
  * it; an item, a press elsewhere, Escape or Tab closes it; ↑ ↓ move between the items. */
-export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLElement; items: HTMLButtonElement[]; show(on: boolean): void; isOpen(): boolean } {
+/** Opens while a mouse or pen is over any of `zones`; closes `ms` after it has left them all, unless it comes back
+ * first (the ⋯ menu, the key hints). `later` starts the same countdown (the focus going); `cancel` stops it. */
+export function hoverHold(zones: HTMLElement[], open: () => void, close: () => void, ms: number): { later(): void; cancel(): void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  const later = () => {
+    cancel();
+    timer = setTimeout(() => {
+      timer = undefined;
+      close();
+    }, ms);
+  };
+  const pointer = (e: Event) => {
+    const t = (e as PointerEvent).pointerType;
+    return t === "mouse" || t === "pen";
+  };
+  for (const z of zones) {
+    z.addEventListener("pointerenter", (e) => {
+      if (!pointer(e)) return;
+      cancel();
+      open();
+    });
+    z.addEventListener("pointerleave", (e) => {
+      if (pointer(e) && !zones.some((o) => o.contains((e as PointerEvent).relatedTarget as Node | null))) later();
+    });
+  }
+  return { later, cancel };
+}
+
+/** How long the ⋯ menu stays after the pointer leaves it and its button. */
+export const MENU_GRACE_MS = 300;
+
+/** The ⋯ menu (SPEC §7.4.80): a mouse over its button opens it, and it closes a moment after the mouse leaves both;
+ * a tap toggles it; the focus or Enter opens it, Escape closes it. */
+export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLElement; items: HTMLButtonElement[]; show(on: boolean, focusFirst?: boolean): void; isOpen(): boolean } {
   const button = h("button", { class: "menu-btn", type: "button", "aria-label": "Menu", "aria-haspopup": "menu", "aria-expanded": "false" }, icon(ICONS.more));
   const items = labels.map((label) => h("button", { type: "button", role: "menuitem" }, label));
   const list = h("div", { class: "menu", role: "menu", "aria-label": "Menu", hidden: "" }, ...items);
   const isOpen = () => !list.hidden;
-  const show = (on: boolean) => {
-    list.hidden = !on;
-    button.setAttribute("aria-expanded", String(on));
-    if (on) items[0]?.focus();
+  let hold: { later(): void; cancel(): void } | null = null;
+  const show = (on: boolean, focusFirst = true) => {
+    hold?.cancel();
+    if (list.hidden === on) {
+      list.hidden = !on;
+      button.setAttribute("aria-expanded", String(on));
+    }
+    if (on && focusFirst) items[0]?.focus();
   };
-  button.onclick = () => show(!isOpen());
+  hold = hoverHold([button, list], () => show(true, false), () => show(false), MENU_GRACE_MS);
+  let tapped = false;
+  button.addEventListener("pointerdown", (e) => {
+    tapped = e.pointerType === "touch";
+  });
+  // A tap toggles; Enter opens, into its first item; a click with the mouse finds it open, and keeps it so.
+  button.onclick = (e) => {
+    if (tapped) show(!isOpen());
+    else if (e.detail === 0) show(true);
+    else show(true, false);
+    tapped = false;
+  };
+  button.addEventListener("focus", (e) => {
+    // The keyboard came to it; not back from the menu (Escape).
+    if (!tapped && !list.contains(e.relatedTarget as Node | null) && button.matches(":focus-visible")) show(true, false);
+  });
+  button.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) {
+      e.preventDefault();
+      show(false);
+    }
+  });
   list.addEventListener("click", (e) => {
     if ((e.target as Element).closest("[role=menuitem]")) show(false);
   });
