@@ -126,7 +126,7 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     view.open(1);
     type("CAFE");
     const marks = [...col.querySelectorAll("mark.hit")].map((m) => m.textContent);
-    expect(marks).toEqual(["Café", "Cafe", "cafe", "Cafe"]); // topic 1's messages, then topic 3's title
+    expect(marks).toEqual(["Café", "Cafe", "cafe"]); // topic 1's messages: the list does not show while it is open
     const a = col.querySelector("a")!;
     expect(a.getAttribute("href")).toBe("https://rouge.example/cafe");
     expect(a.textContent).toBe("Cafe Rouge");
@@ -141,20 +141,18 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     const { view, type, count, current, prev, next } = chat();
     view.open(1);
     type("cafe");
-    expect(count()).toBe("4");
+    expect(count()).toBe("3");
     expect(prev.disabled || next.disabled).toBe(false);
     next.click();
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     expect(current()!.textContent).toBe("Café");
     next.click();
     next.click();
+    expect(count()).toBe("3 of 3");
     next.click();
-    expect(count()).toBe("4 of 4");
-    expect(current()!.closest(".fold .title")).not.toBeNull(); // topic 3's title
-    next.click();
-    expect(count()).toBe("1 of 4"); // round to the first
+    expect(count()).toBe("1 of 3"); // round to the first
     prev.click();
-    expect(count()).toBe("4 of 4"); // and back round to the last
+    expect(count()).toBe("3 of 3"); // and back round to the last
     expect(current()!.classList.contains("hit")).toBe(true);
   });
 
@@ -175,12 +173,12 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     type("cafe");
     expect(count()).toBe("1"); // topic 3's title; topic 1's messages are folded away
     view.open(1);
-    expect(count()).toBe("4"); // its messages show: three more
+    expect(count()).toBe("3"); // its messages show, the list (topic 3's title) does not
     next.click();
     next.click();
-    expect(count()).toBe("2 of 4");
+    expect(count()).toBe("2 of 3");
     expect(current()!.textContent).toBe("Cafe"); // in topic 1's second message
-    view.open(null); // closed: its marks are gone, the next one shown is topic 3's title
+    view.open(null); // back to the list: its marks are gone, the next one shown is topic 3's title
     expect(count()).toBe("1 of 1");
     expect(current()!.closest(".fold .title")).not.toBeNull();
   });
@@ -210,10 +208,10 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     const { view, type, count, next, current } = chat();
     view.open(1);
     type("cafe");
-    for (let i = 0; i < 4; i++) next.click(); // topic 3's title: made anew at each draw
-    view.add([msg(2, T + 240, "parcel came", "sha")]); // something arrives: drawn again
-    expect(count()).toBe("4 of 4");
-    expect(current()!.closest(".fold .title")).not.toBeNull();
+    for (let i = 0; i < 3; i++) next.click(); // the last of topic 1's messages
+    view.add([msg(1, T + 240, "parcel came", "sha")]); // something arrives: drawn again
+    expect(count()).toBe("3 of 3");
+    expect(current()!.textContent).toBe("cafe");
   });
 
   it("keys in the field: ↓ and Enter next, ↑ and Shift+Enter back, Escape clears and leaves", () => {
@@ -222,13 +220,13 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     type("cafe");
     box.focus();
     expect(key(box, "ArrowDown").defaultPrevented).toBe(true);
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     key(box, "Enter");
-    expect(count()).toBe("2 of 4");
+    expect(count()).toBe("2 of 3");
     key(box, "ArrowUp");
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     key(box, "Enter", { shiftKey: true });
-    expect(count()).toBe("4 of 4");
+    expect(count()).toBe("3 of 3");
     key(box, "Escape");
     expect(cleared()).toBe(1);
     expect(box.value).toBe("");
@@ -248,16 +246,16 @@ describe("the filter inside a topic and ▲ ▼ (SPEC §7.4 Filter)", () => {
     box.blur();
     type("cafe");
     key(document.body, "g", { ctrlKey: true });
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     key(document.body, "g", { metaKey: true });
-    expect(count()).toBe("2 of 4");
+    expect(count()).toBe("2 of 3");
     key(document.body, "G", { ctrlKey: true, shiftKey: true });
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     for (const k of ["F3", "/", "Enter", "n"]) expect(key(document.body, k).defaultPrevented).toBe(false);
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     message.focus();
     expect(key(message, "g", { ctrlKey: true }).defaultPrevented).toBe(false); // typing a message: the browser's
-    expect(count()).toBe("1 of 4");
+    expect(count()).toBe("1 of 3");
     expect(key(message, "f", { ctrlKey: true }).defaultPrevented).toBe(true); // but Ctrl+F still goes to the filter
     expect(document.activeElement).toBe(box);
   });

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Client, TraceEvent } from "../src/client";
 import { stats } from "../src/client";
 import { detailsLines, stepsSummary } from "../src/details";
-import { loadLevel, statsChips, statsPanel, tempLevel } from "../src/stats";
+import { loadLevel, statsChips, tempLevel } from "../src/stats";
 
 const ev = (ts: string, kind: string, extra: Record<string, unknown> = {}) => ({ ts, kind, ...extra }) as TraceEvent;
 const model = (ts: string, label = "") => ev(ts, "model", { model: "m", text: "", calls: label ? [{ name: "x", args: "{}", label }] : [] });
@@ -280,25 +280,5 @@ describe("Live diagnostics (SPEC §7.4)", () => {
   it("colours by level", () => {
     expect([loadLevel(23), loadLevel(60), loadLevel(91)]).toEqual(["ok", "warn", "hot"]);
     expect([tempLevel(54), tempLevel(78), tempLevel(88)]).toEqual(["ok", "warn", "hot"]);
-    const p = statsPanel();
-    p.show(stats({ t: "stats", gpu: { load: 91, temp: 78, mem: 1, mem_total: 2 } }));
-    expect(p.el.querySelector(".bar")?.className).toBe("bar hot");
-    expect(p.el.querySelector(".temp")?.className).toBe("temp warn");
-    expect(p.el.textContent).toBe("GPU78°");
-    // one tip for the whole panel, every line in it
-    expect(p.el.dataset.tip).toBe("GPU 91% · 78°C · VRAM 1.0 of 2.0 GB");
-    expect(p.el.tabIndex).toBe(0);
-    expect(p.el.querySelector("[data-tip]")).toBeNull();
-  });
-
-  it("updates its rows in place, the tip with them", () => {
-    const p = statsPanel();
-    p.show(stats({ t: "stats", cpu: { load: 10, temp: 50 }, gpu: { load: 20, temp: 60, mem: 1, mem_total: 2 } }));
-    const [cpu, gpu] = [...p.el.children];
-    p.show(stats({ t: "stats", cpu: { load: 90, temp: 88 }, gpu: { load: 30, temp: 61, mem: 1, mem_total: 2 } }));
-    expect([...p.el.children]).toEqual([cpu, gpu]);
-    expect(p.el.querySelector(".bar")?.className).toBe("bar hot");
-    expect(p.el.querySelector<HTMLElement>(".bar i")?.style.width).toBe("90%");
-    expect(p.el.dataset.tip).toBe("CPU 90% · 88°C\nGPU 30% · 61°C · VRAM 1.0 of 2.0 GB");
   });
 });

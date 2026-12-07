@@ -10,9 +10,9 @@ import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { finder } from "./find";
-import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, tell, tip } from "./dom";
+import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, menu, tell, tip } from "./dom";
 import { detailsLines } from "./details";
-import { statsPanel } from "./stats";
+import { statsChips } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
 import { MODEL_ERRORS, downloadError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
@@ -52,8 +52,9 @@ async function shrinkPhoto(file: File): Promise<Photo> {
   throw new Error("photo too large");
 }
 
+/** The wordmark: an accent dot, then "sha". */
 function mark(): HTMLElement {
-  return h("div", { class: "mark", "aria-label": "sha" }, h("span", {}, "sh"), h("span", { class: "a" }, "a"));
+  return h("div", { class: "mark", "aria-label": "sha" }, h("span", { class: "mark-dot", "aria-hidden": "true" }), h("span", { class: "word" }, "sha"));
 }
 
 function screen(...children: (Node | string)[]): HTMLElement {
@@ -235,14 +236,28 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     }
   }
 
-  const statusText = h("b", {});
+  // The state of the computer (SPEC §7.4.48): a dot and its name. Its tip: online or not, the encryption, and the
+  // live load of the computer (SPEC §7.4.43), which has no chips in the header.
+  const statusText = h("span", {});
   const home = homeName(identity.home);
   const dot = h("span", { class: "dot" });
-  const statusBox = h("div", { class: "status" }, h("span", {}, dot, statusText), h("span", { class: "lock" }, icon(ICONS.lock), " End-to-end encrypted"));
-  const live = statsPanel(); // between "home · online" and the buttons (SPEC §7.4.43)
-  const menu = h("button", { class: "icon-btn", type: "button", "aria-label": "Settings" }, icon(ICONS.gear));
-  const memoryBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Memory" }, icon(ICONS.memory));
-  const securityBtn = h("button", { class: "icon-btn shield-btn", type: "button", "aria-label": "Security" }, icon(ICONS.shield));
+  const statusBox = h("div", { class: "status" }, dot, statusText);
+  let statusWords = "Connecting…";
+  let loadLines: string[] = [];
+  const statusTip = () => {
+    tip(statusBox, [statusWords, "End-to-end encrypted", ...loadLines].join("\n"));
+    statusBox.setAttribute("aria-label", [statusWords, ...loadLines].join("; "));
+  };
+  statusTip();
+  // One menu button, top right at each width (SPEC §7.4.48): Filter, Security, Memory, Settings.
+  const topMenu = menu(["Filter", "Security", "Memory", "Settings"]);
+  const [filterItem, securityBtn, memoryBtn, settingsBtn] = topMenu.items;
+  // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
+  // different topic needs input or has something new.
+  const pageTitleText = h("span", { class: "t" });
+  const elsewhereDot = h("span", { class: "elsewhere", hidden: "" });
+  const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, elsewhereDot, pageTitleText, icon(ICONS.down));
+  pageTitle.onclick = () => view.open(null);
   const banner = h("div", { class: "banner", hidden: "" });
   // The computer's release against the gateway's and this app's (version.ts): a banner, or, in wrong-version
   // mode (SPEC §3.9), a screen in the chat's place.
@@ -261,25 +276,28 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const scroller = h("main", { class: "chat" }, col);
   const workingText = h("span", {}, " sha is working…");
   const working = h("div", { class: "working", role: "status" }, h("i"), h("i"), h("i"), workingText);
-  const input = h("textarea", { rows: "1", placeholder: "New topic…", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
-  const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send" }, icon(ICONS.send));
+  const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
+  const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
   const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
   const fileInput = h("input", { type: "file", accept: "image/*", hidden: "" }) as HTMLInputElement;
   const attachment = h("div", { class: "attachment", hidden: "" });
   let photo: Photo | null = null;
-  const form = h("form", {}, photoBtn, fileInput, input, sendBtn);
+  // Which key sends, in the free space of the box (a desktop only, style.css).
+  const sendHint = h("span", { class: "send-hint", "aria-hidden": "true" });
+  const form = h("form", {}, input, sendHint, fileInput, photoBtn, sendBtn);
   // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1.23-24).
   const composer = h("div", { class: "composer-in" }, attachment, form);
   const footer = h("footer", { class: "composer" }, composer);
-  // At the very end of the chat while a topic is open: closes it, and the bar at the bottom starts a new topic.
-  // On a desktop (a fine pointer that hovers) Escape does it too, and the button says so.
+  // The page's title in the header goes back to the list; on a desktop (a fine pointer that hovers) Escape does too.
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const collapseAllBtn = h("button", { class: "cut collapse-all", type: "button" }, desktop ? "[collapse all (esc)]" : "[collapse all]");
-  tip(collapseAllBtn, "Close the open topic", { press: true });
-  collapseAllBtn.onclick = () => view.open(null);
   if (desktop) {
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (topMenu.isOpen()) {
+        e.preventDefault(); // the menu first
+        topMenu.show(false);
+        return;
+      }
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
       // Settings or Memories open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
@@ -353,11 +371,31 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // Its words marked where they show, and ▲ ▼ from one to the next, as a browser's find bar (find.ts).
   const find = finder(filterBox, col, () => clearFilter());
   if (desktop) tip(filterBox, "Enter or ↓ next match, Shift+Enter or ↑ previous; Ctrl+G, Ctrl+Shift+G anywhere; Esc clears");
-  const filterBar = h("div", { class: "filter-bar" }, h("div", { class: "filter-row" }, filterBox, find.el));
+  // Shown from the menu (Filter), Ctrl+F or Alt+F, and while it holds a phrase.
+  const filterBar = h("div", { class: "filter-bar", hidden: "" }, h("div", { class: "filter-row" }, filterBox, find.el));
+  const showFilter = () => {
+    filterBar.hidden = false;
+    filterBox.focus();
+    filterBox.select();
+  };
+  filterItem.onclick = showFilter;
+  filterBox.addEventListener("blur", () => {
+    if (!filterBox.value) filterBar.hidden = true;
+  });
+  // Before find.ts's own: a hidden field takes no focus.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      const ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f";
+      const altF = e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyF";
+      if ((ctrlF || altF) && !e.shiftKey) filterBar.hidden = false;
+    },
+    true,
+  );
   let searchId = 0; // only the answer to what's typed now counts
   let searchTimer = 0;
   app.replaceChildren(
-    h("header", { class: "top" }, mark(), h("div", { class: "right" }, statusBox, live.el, securityBtn, memoryBtn, menu)),
+    h("header", { class: "top" }, mark(), pageTitle, h("div", { class: "right" }, statusBox, topMenu.button), topMenu.list),
     filterBar,
     installHint,
     banner,
@@ -381,20 +419,27 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     composer,
     footer,
-    collapseAll: collapseAllBtn,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
     node,
     resolve: (_it, st, el) => applyState(el, st),
     dayLabel,
     behind: (n) => behind.get(n) ?? 0,
     strip: (n, sched, running) => scheduleStrip(client, n, sched, running),
+    page(title, elsewhere) {
+      // The page's title: the open topic's (SPEC §7.4); none on the list.
+      app.classList.toggle("in-topic", title !== null);
+      pageTitle.hidden = title === null;
+      if (pageTitleText.textContent !== (title ?? "")) pageTitleText.textContent = title ?? "";
+      pageTitle.setAttribute("aria-label", title === null ? "" : `${title}. Back to the topics${elsewhere ? ". A different topic needs a look" : ""}`);
+      elsewhereDot.hidden = !elsewhere;
+    },
     remove(n) {
-      void ask(`Delete topic #${n}? Its messages go from your computer and all your devices, and it stops anything it was checking on.`, "Delete topic").then((yes) => {
+      void ask(`Delete this topic? Its messages go from your computer and all your devices, and it stops anything it was checking on.`, "Delete topic").then((yes) => {
         if (yes) void client.send({ t: "topic_delete", topic: n });
       });
     },
     opened(n) {
-      input.placeholder = n ? `Reply in #${n}…` : "New topic…";
+      input.placeholder = n ? "Reply" : "New topic";
       switchDraft(n ?? 0);
       queueMicrotask(showStop); // Stop shows only in the topic sha works in
     },
@@ -504,14 +549,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const actions = h("div", { class: "actions" });
     // The computer sends each card's icon (SPEC §6.5); a card from an older computer has none.
     const icon = typeof it.icon === "string" && it.icon.length <= 8 ? it.icon : "✋";
-    const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, h("h3", {}, `${icon} ${String(it.title)}`));
-    // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): the (i)'s tip (dom.ts tip), shown
-    // on hover and kept open by a click or tap (phones have no hover); a click elsewhere or Escape closes it.
+    // No frame: a line above and a line below (SPEC §7.4). Its question as a small heading, "Why sha asks" beside it.
+    const head = h("div", { class: "card-head" }, h("h3", {}, `${icon} ${String(it.title)}`));
+    const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, head);
+    // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): the button's tip (dom.ts tip),
+    // shown on hover and kept open by a click or tap (phones have no hover); a click elsewhere or Escape closes it.
     const why = typeof it.why === "string" ? it.why.trim() : "";
-    if (why) {
-      card.classList.add("has-why");
-      card.append(infoPopup(why, "Why am I asked?"));
-    }
+    if (why) head.append(infoPopup(why, "Why sha asks"));
     const img = it.image as { mime?: string; b64?: string } | undefined;
     const shot = isImage(img) ? (h("img", { alt: "Screenshot of the page", src: `data:${img.mime};base64,${img.b64}` }) as HTMLImageElement) : null;
     // A check card (SPEC §3.4, §5.3): the person taps the screenshot where they'd click.
@@ -550,7 +594,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
     // `always_for`: what it covers, named on it (an open card's site: every address on it).
     const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
-    card.append(dl, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []), actions, stateEl);
+    card.append(dl, actions, stateEl);
     let editing = false;
     // A sign-in card's inputs are open from the start: the person types into them (SPEC §5.3). A check card's
     // only input is the screenshot.
@@ -587,7 +631,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
     const edit = buttons.length === 3 ? h("button", { type: "button" }, buttons[1]) : null;
     const decline = h("button", { type: "button" }, buttons[buttons.length - 1] ?? "Decline");
-    actions.append(approve, ...(edit ? [edit] : []), decline);
+    // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
+    actions.append(approve, ...(edit ? [edit] : []), decline, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
     showTaps();
     const disable = (text: string) => {
       for (const b of actions.querySelectorAll("button")) b.setAttribute("disabled", "");
@@ -652,7 +697,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   function setStatus(connected: boolean, computer: boolean): void {
     dot.className = `dot${computer ? " on" : ""}`;
     if (!connected) statusText.textContent = "Connecting…";
-    else statusText.replaceChildren(home, computer ? " · online" : " · offline");
+    else statusText.replaceChildren(home);
+    statusWords = !connected ? "Connecting…" : `${identity.home} · ${computer ? "online" : "offline"}`;
+    if (!computer) loadLines = [];
+    statusTip();
     banner.toggleAttribute("hidden", !connected || computer);
     banner.textContent = "Your sha computer is offline. What you write waits here and is sent when it's back.";
   }
@@ -670,6 +718,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     sendBtn.classList.toggle("stop", stop);
     sendBtn.replaceChildren(icon(stop ? ICONS.stop : ICONS.send));
     sendBtn.setAttribute("aria-label", stop ? "Stop" : "Send");
+    // No send button while the box is empty (2026-12-07, direction F): it shows with text or a photo, or as Stop.
+    const has = !!input.value.trim() || !!photo;
+    sendBtn.hidden = !stop && !has;
+    sendHint.textContent = client.settings.enterSends ? "Enter sends" : "Ctrl+Enter sends";
+    sendHint.hidden = !desktop || has;
   }
 
   function showPending(cid: string, text: string, sent: boolean, image?: Photo, topic = 0): void {
@@ -708,8 +761,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     release: reloadPrompt(APP_RELEASE, ask, () => location.reload()),
     status(s) {
       setStatus(s.connected, s.computer);
-      if (!s.computer) live.hide();
-      else watchStats(); // a reconnected computer has forgotten who's watching
+      if (s.computer) watchStats(); // a reconnected computer has forgotten who's watching
       if (s.computer && !askedAccounts) {
         askedAccounts = true;
         void client.send({ t: "connections_request" });
@@ -767,7 +819,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       details?.step(task, event);
     },
     stats(s) {
-      live.show(s);
+      loadLines = statsChips(s).map((c) => c.full);
+      statusTip();
     },
     context(c) {
       view.context(c);
@@ -971,7 +1024,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     memoryUi?.close();
     securityUi?.close();
   };
-  menu.onclick = () => {
+  settingsBtn.onclick = () => {
     if (settingsUi) return settingsUi.close();
     closePanes();
     settingsUi = openSettings(store, client, () => (settingsUi = null));
@@ -998,7 +1051,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // question is cancelled, Settings or Memory closes, the open topic collapses, and last the filter is cleared
   // (2026-12-02). With all that done it leaves the app, as Back does anywhere (2026-11-30). So a history entry of our own sits on top only while something is
   // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => view.opened() !== null || !!details?.anyOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!filterBox.value || !!document.querySelector("dialog[open]");
+  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!details?.anyOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!filterBox.value || !!document.querySelector("dialog[open]");
   let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
   let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
   const holdBack = () => {
@@ -1026,6 +1079,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const dialog = document.querySelector<HTMLDialogElement>("dialog.ask[open]");
     const other = document.querySelector<HTMLDialogElement>("dialog[open]:not(.sheet)");
     if (dialog) dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    else if (topMenu.isOpen()) topMenu.show(false);
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
     } else if (settingsUi || memoryUi || securityUi) closePanes();

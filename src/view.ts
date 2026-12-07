@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// The chat view (SPEC §4.1, §7.4). `items` is the only state; draw() derives everything shown from it: the topics,
-// oldest to newest by their last message, grouped by day, then Needs input; one topic open at a time, with the
-// composer inside it; the rest one line each. Each item's element is made once and kept, so a card keeps what's
+// The chat view (SPEC §4.1, §7.4). `items` is the only state; draw() derives everything shown from it: with no
+// topic open, the list of topics, oldest to newest by their last message, grouped by day, then Needs input, one
+// line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { longPress, reveal, tip } from "./dom";
@@ -24,9 +24,11 @@ export interface ViewDeps {
   behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
   strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
-  collapseAll?: HTMLElement; // [collapse all]: at the very end of the chat, while a topic is open
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
   opened?(n: number | null): void; // the open topic changed (the composer's placeholder)
+  /** Drawn: the open topic's title, the page's title (null: the list shows), and whether a different topic needs
+   * input or has something new, which the list would show but doesn't while a topic is open. */
+  page?(title: string | null, elsewhere: boolean): void;
   frame?: (fn: () => void) => void; // requestAnimationFrame (tests: run now)
   see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
@@ -49,9 +51,6 @@ export const PART_NAMES: Record<string, string> = {
   notes: "sha's notes on this topic",
   request: "This request",
 };
-
-/** How much of the last call's prompt came from the cache: green from 80%, amber from 40%, else red. */
-export const cacheLevel = (pct: number): "ok" | "warn" | "hot" => (pct >= 80 ? "ok" : pct >= 40 ? "warn" : "hot");
 
 /** The last call's share of its prompt found in the cache, in whole percent; null when the computer didn't say. */
 export function cacheHit(c: LiveContext | undefined): number | null {
@@ -155,7 +154,8 @@ export function chatView(d: ViewDeps) {
   let queued = false;
   let wantBottom = false;
   let scrollTo: number | null = null; // a topic just opened: its end comes to the bottom on the next draw
-  let collapsed: { n: number; top: number } | null = null; // a topic just collapsed: its line stays where it was
+  let listAt: { top: number; pinned: boolean } | null = null; // where the list was when a topic opened from it
+  let collapsed: { top: number; pinned: boolean } | null = null; // back to the list: where it goes on the next draw
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
@@ -193,10 +193,10 @@ export function chatView(d: ViewDeps) {
   const stick = bottomStick(d.scroller, d.col, { fit: "bottom" });
   const atBottom = () => stick.pinned();
   const toBottom = () => stick.toBottom();
-  /** The open topic is the last thing in the chat: only [collapse all] is under it. */
+  /** The open topic is the whole page: its end is the chat's end. */
   const lastInChat = () => {
     const box = open === null ? undefined : boxes.get(open);
-    return !!box?.isConnected && (!box.nextElementSibling || box.nextElementSibling === d.collapseAll);
+    return !!box?.isConnected && !box.nextElementSibling;
   };
 
   /** The open topic's unseen elements, in order. */
@@ -258,10 +258,10 @@ export function chatView(d: ViewDeps) {
 
   function setOpen(n: number | null): void {
     if (n === open) return;
-    // Collapsing keeps the topic's line where it is on screen, or at the top if it had scrolled above it
-    // (2026-11-29: collapsing jumped the chat to its end).
-    const was = open === null ? undefined : lines.get(open);
-    if (n === null && was) collapsed = { n: open as number, top: Math.max(8, was.getBoundingClientRect().top - d.scroller.getBoundingClientRect().top) };
+    // Back to the list: it is where it was when the topic opened (2026-11-29: closing a topic jumped the chat to
+    // its end). The list's place is kept when a topic opens from it.
+    if (open === null && n !== null) listAt = { top: d.scroller.scrollTop, pinned: stick.pinned() };
+    if (n === null && open !== null) collapsed = listAt ?? { top: 0, pinned: true };
     open = n;
     if (n !== null) scrollTo = n;
     d.opened?.(n);
@@ -286,9 +286,12 @@ export function chatView(d: ViewDeps) {
   function behindWords(t: Topic): { icon: string; line: string } | null {
     const a = d.behind?.(t.n) ?? 0;
     if (!a) return null;
-    return listed.find((x) => x.n === a)?.needsInput
-      ? { icon: `Waiting for your answer in #${a}`, line: `sha will answer once you reply in #${a}.` }
-      : { icon: `Waiting for #${a} to finish`, line: `sha will answer once #${a} is done.` };
+    // By its title: the list shows no numbers (SPEC §7.4.12).
+    const other = listed.find((x) => x.n === a);
+    const name = other?.title ? `“${other.title}”` : "another topic";
+    return other?.needsInput
+      ? { icon: `Waiting for an answer in ${name}`, line: `sha answers after a reply in ${name}.` }
+      : { icon: `Waiting for ${name} to finish`, line: `sha answers after ${name} is done.` };
   }
 
   const behindLines = new Map<number, HTMLElement>();
@@ -320,9 +323,15 @@ export function chatView(d: ViewDeps) {
     if (!scheduledNow(t) || !t.schedule) return null;
     const el = document.createElement("span");
     el.className = "state-icon scheduled";
-    el.textContent = `⏱ ${nextTime(t.schedule.next)}`;
-    el.setAttribute("aria-label", "Checks on its own");
-    return tip(el, "Checks on its own");
+    // A clock outline; the next wake in its tip (SPEC §7.4.13).
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'; // fixed markup, no data in it
+    el.append(svg);
+    const label = `Checks on its own · next ${nextTime(t.schedule.next)}`;
+    el.setAttribute("aria-label", label);
+    return tip(el, label);
   }
 
   /** The one icon for a topic's state. */
@@ -335,7 +344,7 @@ export function chatView(d: ViewDeps) {
       return tip(el, label);
     };
     // A card waiting on the person comes first: a wakeup's card leaves its dots on (SPEC §4.1).
-    if (t.needsInput) return span("waiting", "●", "Waiting on you");
+    if (t.needsInput) return span("waiting", "", "Waiting on you"); // an accent dot (style.css)
     if (works(t)) {
       const dots = span("running", "", "sha is working on it"); // the dots of "sha is working…", moving
       // On the clock: the line is drawn again often, and a fresh element would start its blink over each time.
@@ -358,7 +367,7 @@ export function chatView(d: ViewDeps) {
     }
     const clock = clockIcon(t);
     if (clock) return clock;
-    if (t.state === "done") return span("done", "✓", "Done");
+    if (t.state === "done") return span("done", "\u2713", "Done");
     if (t.state === "failed") return span("failed", "!", "Couldn't be done");
     return null;
   }
@@ -377,7 +386,7 @@ export function chatView(d: ViewDeps) {
       el.tabIndex = 0;
       const n = t.n;
       const toggle = () => {
-        setOpen(open === n ? null : n);
+        setOpen(n);
       };
       // A long press shows the whole title, scrolling it along (2026-12-01): the line stays one line, cut short.
       const line = el;
@@ -394,14 +403,12 @@ export function chatView(d: ViewDeps) {
       };
       lines.set(t.n, el);
     }
-    const isOpen = open === t.n;
-    const chevron = document.createElement("span");
-    chevron.className = "chevron";
-    chevron.setAttribute("aria-hidden", "true");
-    chevron.textContent = isOpen ? "▾" : "▸";
-    const num = document.createElement("span"); // its number, to ask sha about it ("topic 12")
-    num.className = "num";
-    num.textContent = t.n ? String(t.n) : "";
+    // One row (SPEC §7.4.12): the state in a slot of its own, the title, then the time. No number: the list is
+    // read by titles (2026-12-07, direction F).
+    const [first, ...more] = stateIcons(t);
+    const slot = document.createElement("span");
+    slot.className = "st";
+    if (first) slot.append(first);
     const title = document.createElement("span");
     title.className = "title";
     const titleText = document.createElement("span"); // what scrolls on a long press
@@ -409,24 +416,15 @@ export function chatView(d: ViewDeps) {
     title.append(titleText);
     const time = document.createElement("time");
     time.textContent = lineTime(t.last);
-    const icons = stateIcons(t);
-    // Open, its messages say when they came; closed, the line says when the last one did. How full the prompt got
-    // is the bar under its message box now (2026-12-03), not a number here.
-    const corner = isOpen ? [] : [time];
     // Something new in it the person hasn't seen (SPEC §4.1.25-28): a dot, no count.
-    const fresh = !isOpen && t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
+    const fresh = t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;
     const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
-    el.replaceChildren(chevron, ...(t.n ? [num] : []), title, ...count, ...icons, ...fresh, ...corner);
-    if (t.needsInput && t.question && !isOpen) {
-      const q = document.createElement("span");
-      q.className = "question";
-      q.textContent = t.question;
-      el.append(q);
-    }
-    el.classList.toggle("open", isOpen);
-    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}`);
-    el.setAttribute("aria-expanded", String(isOpen));
+    el.replaceChildren(slot, title, ...count, ...more, ...fresh, time);
+    el.classList.toggle("waiting", t.needsInput);
+    // The card's question is in the row's name; the row itself stays one line (2026-12-07).
+    const question = t.needsInput && t.question ? ` · ${t.question}` : "";
+    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${question}`);
     return el;
   }
 
@@ -461,8 +459,9 @@ export function chatView(d: ViewDeps) {
       el.className = "topic-box";
       boxes.set(t.n, el);
     }
-    const want: Node[] = [line(t)];
-    if (d.remove && t.n) want.push(remover(t.n)); // at its top, under its line
+    // The title is the page's title, in the header (SPEC §7.4): the page starts with Delete topic.
+    const want: Node[] = [];
+    if (d.remove && t.n) want.push(remover(t.n));
     // The strip is at the end, over the message box, always (2026-11-30: "move the scheduled poll stick to
     // bottom... let's be bottom centric"): an opened topic shows its end.
     const strip = stripFor(t);
@@ -505,11 +504,11 @@ export function chatView(d: ViewDeps) {
     return el;
   }
 
-  /** The prompt bar (SPEC §7.4): under the open topic's message box, its full width the model's window, filled by
-   * what the topic's latest model call held, one colour per part, and the share of that call's prompt found in the
-   * cache. Live while a task runs (`context`, each model call); else what its latest request held. One tip for it
-   * all, updated in place: every part, then the call's numbers. */
-  const bars = new Map<number, { el: HTMLElement; bar: HTMLElement; cache: HTMLElement }>();
+  /** The prompt bar (SPEC §7.4.40-42): 2 px on the window's bottom edge while the topic is open, its full width the
+   * model's window, filled by what the topic's latest model call held, one colour per part. No label: the numbers,
+   * the share of the call's prompt found in the cache among them, are its name and its tip. Live while a task runs
+   * (`context`, each model call); else what its latest request held. Updated in place, so an open tip follows. */
+  const bars = new Map<number, { el: HTMLElement; bar: HTMLElement }>();
   function promptBar(t: Topic): HTMLElement | null {
     const c = lives.get(t.n);
     const size = c?.window ?? t.prompt?.window ?? 0;
@@ -519,11 +518,11 @@ export function chatView(d: ViewDeps) {
     if (!b) {
       const bar = document.createElement("div");
       bar.className = "prompt-bar";
-      const cache = document.createElement("span");
       const el = document.createElement("div");
       el.className = "prompt-line";
-      el.append(bar, cache);
-      bars.set(t.n, (b = { el, bar, cache }));
+      el.setAttribute("role", "img");
+      el.append(bar);
+      bars.set(t.n, (b = { el, bar }));
     }
     const full = barLines(size, parts, c).join("\n");
     tip(b.el, full); // the whole list, wherever on the bar it's hovered or tapped
@@ -537,10 +536,6 @@ export function chatView(d: ViewDeps) {
         return seg;
       }),
     );
-    const hit = cacheHit(c);
-    b.cache.hidden = hit === null;
-    b.cache.className = hit === null ? "cache" : `cache ${cacheLevel(hit)}`;
-    b.cache.textContent = hit === null ? "" : `${hit}% cached`;
     return b.el;
   }
 
@@ -615,22 +610,23 @@ export function chatView(d: ViewDeps) {
     const want: Node[] = [];
     const shownGroups = groups(list, d.dayLabel);
     order = shownGroups.flatMap((g) => g.topics.map((x) => x.n)).filter((n) => n > 0);
-    for (const g of shownGroups) {
-      want.push(head(g.label));
-      for (const topic of g.topics) {
-        if (topic.n === open) {
-          want.push(box(topic, states, acts));
-          continue;
+    // One topic open: it alone, as a page (SPEC §7.4.6, §7.4.17); the list does not show.
+    const page = open === null ? undefined : every.find((x) => x.n === open);
+    if (page) want.push(box(page, states, acts));
+    else {
+      for (const g of shownGroups) {
+        want.push(head(g.label));
+        for (const topic of g.topics) {
+          // A message sent in it and not delivered yet stays in sight under its line.
+          want.push(line(topic), ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
         }
-        // A message sent in it and not delivered yet stays in sight under its line when it's collapsed.
-        want.push(line(topic), ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
       }
+      const fresh = [...pending.values()].filter((p) => !p.topic || !list.some((x) => x.n === p.topic));
+      want.push(...fresh.map((p) => p.el));
+      if (d.welcome && every.length === 0 && pending.size === 0) want.push(d.welcome);
     }
-    const fresh = [...pending.values()].filter((p) => !p.topic || !list.some((x) => x.n === p.topic));
-    want.push(...fresh.map((p) => p.el));
-    if (d.welcome && every.length === 0 && pending.size === 0) want.push(d.welcome);
-    if (open !== null && d.collapseAll) want.push(d.collapseAll); // after everything, where scrolling ends
     place(d.col, want);
+    d.page?.(page ? page.title : null, every.some((x) => x.n !== open && (x.needsInput || x.unseen.length > 0)) && !!page);
     if (query) {
       const phrase = phraseOf(query);
       for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, phrase); // made anew each draw
@@ -644,17 +640,19 @@ export function chatView(d: ViewDeps) {
     // message and the message box are.
     const opened = scrollTo === null ? undefined : boxes.get(scrollTo);
     scrollTo = null;
-    const shut = collapsed && lines.get(collapsed.n);
-    const shutTop = collapsed?.top ?? 0;
+    const back = collapsed;
     collapsed = null;
-    if (shut && d.col.contains(shut)) {
-      d.scroller.scrollTop += shut.getBoundingClientRect().top - d.scroller.getBoundingClientRect().top - shutTop;
-      stick.moved();
-    } else if (opened?.isConnected && lastInChat()) toBottom(); // its end and [collapse all]: the chat's end
-    else if (opened?.isConnected) {
-      d.scroller.scrollTop += opened.getBoundingClientRect().bottom - d.scroller.getBoundingClientRect().bottom + 8;
-      stick.moved();
-    } else if (sent) toBottom();
+    if (back && open === null) {
+      if (back.pinned) toBottom();
+      else {
+        d.scroller.scrollTop = back.top; // the list where it was
+        stick.moved();
+      }
+    } else if (opened && d.col.contains(opened)) {
+      d.scroller.scrollTop = d.scroller.scrollHeight; // the page shows its end, however long the list was
+      toBottom();
+    }
+    else if (sent) toBottom();
     else stick.check();
     d.news?.(list.some((x) => x.unseen.length > 0 && x.n !== open) || unseenEls().length > 0);
     seeSoon();

@@ -20,12 +20,11 @@ function setup(behind: Record<number, number> = {}) {
   const composer = document.createElement("form");
   composer.className = "composer-in";
   const footer = document.createElement("footer");
-  const collapseAll = document.createElement("button");
-  collapseAll.className = "collapse-all";
   const welcome = document.createElement("p");
   welcome.className = "welcome-note";
   const opened: (number | null)[] = [];
   const replied: [number, string][] = [];
+  const pages: [string | null, boolean][] = [];
   let made = 0;
   const view = chatView({
     col,
@@ -33,7 +32,6 @@ function setup(behind: Record<number, number> = {}) {
     working,
     composer,
     footer,
-    collapseAll,
     welcome,
     node: (it) => {
       if (it.t === "act") return actNode(it);
@@ -51,14 +49,15 @@ function setup(behind: Record<number, number> = {}) {
     behind: (x) => behind[x] ?? 0,
     opened: (x) => opened.push(x),
     reply: (x, text) => replied.push([x, text]),
+    page: (title, elsewhere) => pages.push([title, elsewhere]),
     frame: (fn) => fn(), // draw at once
   });
-  /** What the chat shows: ▸title for a collapsed topic, ▾title for the open one, then its messages. */
+  /** What the chat shows: ▸title for a topic's row in the list, then an open topic's messages. */
   const shown = () =>
     [...col.querySelectorAll(".fold, .me, .sha, .card, .strip, .composer-in")].map((el) =>
-      el.classList.contains("fold") ? `${el.classList.contains("open") ? "▾" : "▸"}${el.querySelector(".title")?.textContent}` : el.classList.contains("composer-in") ? "[composer]" : (el.textContent ?? ""),
+      el.classList.contains("fold") ? `▸${el.querySelector(".title")?.textContent}` : el.classList.contains("composer-in") ? "[composer]" : (el.textContent ?? ""),
     );
-  return { col, scroller, view, shown, footer, composer, collapseAll, opened, replied, made: () => made };
+  return { col, scroller, view, shown, footer, composer, opened, replied, pages, made: () => made };
 }
 
 describe("the chat view (SPEC §4.1, §7.4)", () => {
@@ -93,13 +92,29 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(composer.parentElement).toBe(footer);
   });
 
-  it("an opened topic has the composer inside it; the bar at the bottom hides", () => {
-    const { view, shown, footer } = setup();
+  it("an opened topic is the whole page, the composer at its end; the list and the bar at the bottom hide", () => {
+    const { view, shown, footer, pages } = setup();
     view.add([me(1, T - 3 * 3600, "old one"), sha(1, T - 3 * 3600 + 60, "done"), me(2, T, "order rice"), sha(2, T + 5, "ordered")]);
+    view.seen(1, 99); // nothing new in topic 1
     view.open(2);
-    expect(shown()).toEqual(["▸old one", "▾order rice", "order rice", "ordered", "[composer]"]);
+    expect(shown()).toEqual(["order rice", "ordered", "[composer]"]);
     expect(view.opened()).toBe(2);
     expect(footer.hidden).toBe(true);
+    expect(pages.at(-1)).toEqual(["order rice", false]); // its title is the page's title
+    view.open(null);
+    expect(shown()).toEqual(["▸old one", "▸order rice"]);
+    expect(pages.at(-1)).toEqual([null, false]);
+  });
+
+  it("while a topic is open, a different topic that needs input or has news shows on the page's title", () => {
+    const { view, pages } = setup();
+    view.add([me(1, T, "dinner"), me(2, T + 60, "weather")]);
+    view.seen(1, 99);
+    view.seen(2, 99);
+    view.open(2);
+    expect(pages.at(-1)).toEqual(["weather", false]);
+    view.add([{ seq: ++n, ts: T + 130, t: "approval", id: "c9", topic: 1, title: "OK?" } as Item]);
+    expect(pages.at(-1)).toEqual(["weather", true]);
   });
 
   it("after a break nothing is open: the composer is at the bottom, for a new topic", () => {
@@ -111,25 +126,17 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(composer.parentElement).toBe(footer);
   });
 
-  it("[collapse all] is last in the chat while a topic is open, and only then", () => {
-    const { view, col, collapseAll } = setup();
-    view.add([me(1, T - 60, "first"), me(2, T, "second")]);
-    view.open(2);
-    expect(col.lastElementChild).toBe(collapseAll);
-    view.open(null);
-    expect(col.contains(collapseAll)).toBe(false);
-  });
-
-  it("one topic open at a time: opening one closes the other, and its line closes it", () => {
+  it("one topic open at a time: a row opens its topic, and the list comes back without one", () => {
     const { view, shown, col } = setup();
     view.add([me(1, T - 60, "first"), me(2, T, "second")]);
-    view.open(2);
-    expect(view.opened()).toBe(2);
-    (col.querySelector(".fold") as HTMLElement).click(); // topic 1's line
+    (col.querySelector(".fold") as HTMLElement).click(); // topic 1's row
     expect(view.opened()).toBe(1);
-    expect(shown()).toEqual(["▾first", "first", "[composer]", "▸second"]);
-    (col.querySelector(".fold.open") as HTMLElement).click();
-    expect(view.opened()).toBe(null);
+    expect(shown()).toEqual(["first", "[composer]"]);
+    expect(col.querySelector(".fold")).toBeNull();
+    view.open(2);
+    expect(shown()).toEqual(["second", "[composer]"]);
+    view.open(null);
+    expect(shown()).toEqual(["▸first", "▸second"]);
   });
 
   it("a message sent with every topic collapsed opens the topic it started, once echoed", () => {
@@ -142,7 +149,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(opened.at(-1)).toBe(2);
   });
 
-  it("a topic with an open card is under Needs input, at the bottom, with the card's question", () => {
+  it("a topic with an open card is under Needs input, at the bottom, the card's question in its name", () => {
     const { view, col } = setup();
     view.add([me(1, T, "dinner with Natalia"), me(2, T + 60, "weather")]);
     view.add([{ seq: ++n, ts: T + 120, t: "topic", topic: 1, title: "Dinner", state: "waiting", question: "Which day?" } as Item]);
@@ -151,8 +158,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(heads.at(-1)).toBe("Needs input");
     const last = [...col.querySelectorAll(".fold")].at(-1) as HTMLElement;
     expect(last.querySelector(".title")?.textContent).toBe("Dinner");
-    expect(last.querySelector(".question")?.textContent).toBe("She offered 17:00. OK?");
-    expect(last.querySelector(".state-icon.waiting")).not.toBeNull();
+    expect(last.getAttribute("aria-label")).toContain("She offered 17:00. OK?");
+    expect(last.classList.contains("waiting")).toBe(true); // in bold (style.css)
+    expect(last.querySelector(".st > .state-icon.waiting")).not.toBeNull();
   });
 
   it("a for_each line comes first, its progress and end on that line, its items' lines nested under it", () => {
@@ -190,17 +198,18 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(lines[3].querySelector(".act-subs > .act")?.textContent).toBe("\u2717Opened order 7");
   });
 
-  it("a topic whose message waits for another topic says which, and why, on its line and at its end", () => {
+  it("a topic whose message waits for another topic says which, by its title, and why, on its line and at its end", () => {
     const { view, col } = setup({ 2: 1 });
     view.add([me(1, T, "book a table"), { seq: ++n, ts: T + 5, t: "approval", id: "c1", topic: 1 } as Item, me(2, T + 60, "weather?")]);
-    view.open(2);
     const icon = (k: number) => [...col.querySelectorAll(".fold")].find((el) => el.querySelector(".title")?.textContent?.startsWith(k === 1 ? "book" : "weather"))?.querySelector(".state-icon");
     expect(icon(1)?.classList.contains("waiting")).toBe(true); // its card waits on you
-    expect(icon(2)?.getAttribute("aria-label")).toBe("Waiting for your answer in #1");
-    expect(col.querySelector(".working.behind")?.textContent).toBe("sha will answer once you reply in #1.");
+    expect(icon(2)?.getAttribute("aria-label")).toBe("Waiting for an answer in “book a table”");
+    view.open(2);
+    expect(col.querySelector(".working.behind")?.textContent).toBe("sha answers after a reply in “book a table”.");
     view.add([{ seq: ++n, ts: T + 70, t: "approval_state", id: "c1", state: "approved" } as Item]);
-    expect(icon(2)?.getAttribute("aria-label")).toBe("Waiting for #1 to finish");
-    expect(col.querySelector(".working.behind")?.textContent).toBe("sha will answer once #1 is done.");
+    expect(col.querySelector(".working.behind")?.textContent).toBe("sha answers after “book a table” is done.");
+    view.open(null);
+    expect(icon(2)?.getAttribute("aria-label")).toBe("Waiting for “book a table” to finish");
   });
 
   it("the filter shows only matching topics, each with its count, and the device answers at once", () => {
@@ -230,7 +239,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     const { view, col } = setup();
     view.add([me(1, T, "parcel")]);
     view.topics([{ topic: 1, title: "Parcel", state: "", schedule: { waiting_for: "Parcel", prompt: "x", done_when: "delivered", every: 1800, next: T + 5 * 3600, checks: 2, paused: false } }]);
-    expect(col.querySelector(".state-icon.scheduled")?.textContent).toMatch(/^⏱ \d/);
+    const clock = col.querySelector(".state-icon.scheduled");
+    expect(clock?.querySelector("svg")).not.toBeNull(); // a clock outline
+    expect(clock?.getAttribute("aria-label")).toMatch(/^Checks on its own · next \d/);
   });
 
   it("draws the clock from the schedule alone, whatever the state (SPEC §4.1)", () => {
@@ -304,11 +315,11 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.add([me(1, T, "parcel"), me(2, T + 60, "weather"), { seq: ++n, ts: T + 90, t: "note", text: "no topic" } as Item]);
     const run = { task: "t1", by: "user", since: 1, waits: "card" };
     view.topics([{ topic: 1, title: "parcel", state: "", open_card: null, run } as never, { topic: 2, title: "weather", state: "", open_card: null } as never]);
-    view.open(1);
     expect(col.querySelector(".state-icon.running")).toBeNull();
+    expect([...col.querySelectorAll(".fold .title")].map((x) => x.textContent)).toEqual(["parcel", "weather"]); // no "Untitled"
+    view.open(1);
     expect(col.querySelector(".topic-box .working")).toBeNull();
     expect(view.runOf(1)?.waits).toBe("card"); // Stop still shows: the run is there
-    expect([...col.querySelectorAll(".fold .title")].map((x) => x.textContent)).toEqual(["parcel", "weather"]); // no "Untitled"
   });
 
   it("a scheduled topic's strip is at the end, over the message box", () => {
@@ -317,7 +328,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.add([me(1, T, "message her"), sha(1, T + 5, "sent"), me(1, T + 60, "monitor it"), { seq: ++n, ts: T + 61, t: "approval", id: "s1", kind: "task", topic: 1 } as Item, sha(1, T + 62, "watching")]);
     view.topics([{ topic: 1, title: "Natalia", state: "", schedule: sched }]);
     view.open(1);
-    expect(shown()).toEqual(["▾Natalia", "message her", "sent", "monitor it", "s1", "watching", "[strip]", "[composer]"]);
+    expect(shown()).toEqual(["message her", "sent", "monitor it", "s1", "watching", "[strip]", "[composer]"]);
   });
 
   it("a scheduled topic whose card isn't kept has its strip at the end too", () => {
@@ -326,10 +337,10 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.add([me(1, T, "watching")]);
     view.topics([{ topic: 1, title: "Natalia", state: "", schedule: sched }]);
     view.open(1);
-    expect(shown()).toEqual(["▾Natalia", "watching", "[strip]", "[composer]"]);
+    expect(shown()).toEqual(["watching", "[strip]", "[composer]"]);
   });
 
-  it("an open topic shows its prompt bar under the message box, no percentage; a closed one its time", () => {
+  it("an open topic shows its prompt bar after the message box, no label; a row in the list its time", () => {
     const { view, col, composer } = setup();
     view.add([me(1, T, "hi")]);
     const prompt = { window: 1000, parts: [["system", 100], ["tools", 50], ["context", 50], ["topic", 200], ["request", 100]] };
@@ -337,10 +348,9 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(col.querySelector(".prompt-bar")).toBeNull(); // closed: no bar
     expect(col.querySelector(".fold time")).not.toBeNull();
     view.open(1);
-    const line = col.querySelector(".fold.open") as HTMLElement;
-    expect(line.querySelector("time")).toBeNull();
-    expect(line.textContent).not.toMatch(/%/);
+    expect(col.querySelector(".fold")).toBeNull();
     const row = col.querySelector(".prompt-line") as HTMLElement;
+    expect(row.textContent).toBe(""); // no label: the numbers are its name and its tip
     expect(row.previousElementSibling).toBe(composer); // under the message box, inside the topic
     const bar = row.querySelector(".prompt-bar") as HTMLElement;
     const parts = [...bar.querySelectorAll(".part")] as HTMLElement[];
@@ -363,11 +373,11 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
       ].join("\n"),
     );
     expect(row.tabIndex).toBe(0);
-    expect((row.querySelector(".cache") as HTMLElement).hidden).toBe(true); // no call's numbers yet
+    expect(row.getAttribute("aria-label")).toBe(row.dataset.tip!.replaceAll("\n", "; "));
     expect(parts.every((p) => !p.hasAttribute("data-tip"))).toBe(true);
   });
 
-  it("the bar follows each model call mid-task, with the cache share and the call's numbers in its tip", () => {
+  it("the bar follows each model call mid-task, the cache share and the call's numbers in its tip", () => {
     const { view, col } = setup();
     view.add([me(1, T, "read the pages")]);
     view.topics([{ topic: 1, title: "Pages", state: "", prompt: { window: 1000, parts: [["system", 100]] } } as never]);
@@ -377,8 +387,6 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], cached: 380, new: 20, read: 875, write: 32, step: 2, steps: 40, cuts: 0, kept: 1, model: "qwen" });
     expect(col.querySelector(".prompt-line")).toBe(row); // the same element, updated in place: an open tip follows
     expect(widths()).toEqual([["part system", "10%"], ["part request", "30%"]]);
-    const cache = row.querySelector(".cache") as HTMLElement;
-    expect([cache.hidden, cache.textContent, cache.className]).toEqual([false, "95% cached", "cache ok"]);
     expect(row.dataset.tip!.split("\n")).toEqual([
       "Context: 400 of 1,000 tokens (40%)",
       "System prompt: 100 (10%)",
@@ -392,7 +400,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     ]);
     // a for_each's item: the parent's prompt, the item's own call, and which one runs
     view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], cached: 10, new: 790, step: 2, steps: 40, cuts: 1, kept: 2, sub: { n: 2, of: 5 } });
-    expect([cache.textContent, cache.className]).toEqual(["1% cached", "cache hot"]);
+    expect(row.dataset.tip).toContain("(1% hit)");
     expect(row.dataset.tip).toContain("Sub-task 2 of 5 running");
     expect(row.dataset.tip).toContain("Cuts: 1");
     view.context({ topic: 1, tokens: 400, window: 1000, cuts: 3, unnoted: 1 }); // cut anyway: the model kept no notes
@@ -401,7 +409,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(row.dataset.tip).toContain("Sub-task running");
     expect(row.dataset.tip).not.toContain("1 of 1");
     view.context({ topic: 1, tokens: 500, window: 1000, parts: [["system", 100], ["request", 400]], cached: 300, new: 200 });
-    expect([cache.textContent, cache.className]).toEqual(["60% cached", "cache warn"]);
+    expect(row.dataset.tip).toContain("(60% hit)");
     expect(row.dataset.tip).not.toContain("Sub-task");
   });
 
@@ -412,7 +420,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.context({ topic: 2, tokens: 300, window: 1000, parts: [["request", 300]], cached: 0, new: 300 });
     expect(col.querySelector(".prompt-line")).toBeNull(); // topic 1 has none
     view.open(2);
-    expect(col.querySelector(".prompt-line .cache")!.textContent).toBe("0% cached");
+    expect((col.querySelector(".prompt-line") as HTMLElement).dataset.tip).toContain("(0% hit)");
   });
 
   it("drops what's before the history's start", () => {
@@ -478,15 +486,16 @@ describe("scrolling (2026-11-29: a message in a collapsed topic pulled the chat 
     expect(rowOf("▸topic 4") * 100 - s.top()).toBe(0); // still at the top of the screen
   });
 
-  it("keeps a topic's line where it was when it collapses (2026-11-29: it jumped to the end)", () => {
+  it("puts the list back where it was when the topic opened from it (2026-11-29: it jumped to the end)", () => {
     const { col, scroller, view, shown } = setup();
     view.add([1, 2, 3, 4, 5, 6, 7, 8].map((t) => me(t, T + t, `topic ${t}`)));
     view.add([2, 3, 4].map((k) => sha(3, T + 3 + k / 10, `reply ${k}`)));
     view.draw();
     const s = layout(col, scroller);
+    const row = () => shown().indexOf("▸topic 3");
+    s.at(row() * 100 - 100); // its row a row from the top, the list's end out of sight
     view.open(3);
-    const row = () => shown().indexOf("▾topic 3") >= 0 ? shown().indexOf("▾topic 3") : shown().indexOf("▸topic 3");
-    s.at(row() * 100 - 100); // its line a row from the top, the chat's end out of sight
+    expect(s.top()).toBe(s.end()); // the page shows its end
     view.open(null);
     expect(row() * 100 - s.top()).toBe(100);
   });
@@ -500,7 +509,7 @@ describe("scrolling (2026-11-29: a message in a collapsed topic pulled the chat 
     view.add([sha(1, T + 50, "news")]); // topic 1's line goes to the end
     expect(s.top()).toBe(s.end());
     view.open(1);
-    expect(s.top()).toBe(s.end()); // the last topic opens at the chat's end
+    expect(s.top()).toBe(s.end()); // a topic opens at its end
     view.add([sha(1, T + 60, "more"), { seq: 900, ts: T + 61, t: "act", text: "Read it", topic: 1 } as Item]);
     expect(s.top()).toBe(s.end());
   });
@@ -544,7 +553,7 @@ describe("scrolling (2026-11-29: a message in a collapsed topic pulled the chat 
   });
 });
 
-it("keeps a message not delivered yet in sight under its topic's line when the topic is collapsed", () => {
+it("keeps a message not delivered yet in sight under its topic's line in the list", () => {
   const { view, shown } = setup();
   view.add([me(1, T, "one"), me(2, T + 1, "two")]);
   view.open(1);
