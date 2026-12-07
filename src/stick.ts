@@ -8,7 +8,7 @@
 // Where the person is is known before each change: their own scrolling sets it, a change never does. The
 // browser's scroll anchoring is off (style.css `overflow-anchor: none`): it would move the view a second time.
 //
-// What the person opens grows down from where they pressed (SPEC §7.4.104, 2026-12-07: "if user interacted with an
+// What the person opens grows down from where they pressed (SPEC §7.4.103, 2026-12-07: "if user interacted with an
 // element, the scroll shouldn't be locked"): for a short time after a press on a control in the content (Details,
 // "N more", a card's buttons), what changes keeps that control where it was on screen, even at the bottom. Then the
 // view is at the bottom only if the growth left it there; a scroll back to the bottom sticks again.
