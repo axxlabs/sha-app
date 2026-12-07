@@ -14,17 +14,15 @@ import type { LiveContext } from "./client";
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
   scroller: HTMLElement; // what scrolls
-  working: HTMLElement; // "sha is working…", in the topic it works in
+  working: HTMLElement; // "sha is working…", in the topic that has a run working (SPEC §3.3)
+  workingWords?(queued: boolean): void; // its words: working, or behind another person's request
   composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
   dayLabel(ts: number): string;
-  busy(): boolean; // a request or wakeup is running
-  busyTopic(): number | null; // the topic it works in (null: not known; never matches a topic)
-  waking?(): number | null; // a topic that woke up on its own and works now (null: none): its line shows it, nothing else
   behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
-  strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: its Stop works
+  strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
   collapseAll?: HTMLElement; // [collapse all]: at the very end of the chat, while a topic is open
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
@@ -306,10 +304,8 @@ export function chatView(d: ViewDeps) {
     return el;
   }
 
-  /** sha works in topic n: only a known topic number (SPEC §7.4.10-25); an unknown one is none of them. */
-  const known = (x: number | null | undefined, n: number) => typeof x === "number" && x > 0 && x === n;
-  const busyIn = (n: number) => d.busy() && known(d.busyTopic(), n);
-  const worksIn = (n: number) => busyIn(n) || known(d.waking?.(), n);
+  /** sha works in topic t: it has a run that doesn't wait for the person (SPEC §3.3: the computer says so). */
+  const works = (t: Topic) => !!t.run && t.run.waits !== "card";
 
   /** A topic's state, as icons on its line (SPEC §7.4.10-25): one, and the clock beside a card waiting on the
    * person while its schedule goes on. */
@@ -340,7 +336,7 @@ export function chatView(d: ViewDeps) {
     };
     // A card waiting on the person comes first: a wakeup's card leaves its dots on (SPEC §4.1).
     if (t.needsInput) return span("waiting", "●", "Waiting on you");
-    if (worksIn(t.n)) {
+    if (works(t)) {
       const dots = span("running", "", "sha is working on it"); // the dots of "sha is working…", moving
       // On the clock: the line is drawn again often, and a fresh element would start its blink over each time.
       const at = Date.now() % 1200;
@@ -436,7 +432,7 @@ export function chatView(d: ViewDeps) {
 
   function stripFor(t: Topic): HTMLElement | null {
     if (!t.schedule || !d.strip) return null;
-    const running = worksIn(t.n); // its Stop works only then
+    const running = !!t.run; // its Stop works only then
     const key = JSON.stringify(t.schedule) + running;
     let s = strips.get(t.n);
     if (!s || s.key !== key) {
@@ -493,7 +489,8 @@ export function chatView(d: ViewDeps) {
       }
     }
     const sent = [...pending.values()].filter((p) => p.topic === t.n);
-    const working = busyIn(t.n);
+    const working = works(t);
+    if (working) d.workingWords?.(t.run?.waits === "model");
     const quick = sent.length || working || t.needsInput ? null : repliesFor(t);
     if (quick) want.push(quick);
     want.push(...sent.map((p) => p.el));
@@ -631,11 +628,7 @@ export function chatView(d: ViewDeps) {
     }
     const fresh = [...pending.values()].filter((p) => !p.topic || !list.some((x) => x.n === p.topic));
     want.push(...fresh.map((p) => p.el));
-    if (d.welcome && every.length === 0 && pending.size === 0 && !d.busy()) want.push(d.welcome);
-    const at = d.busyTopic();
-    if (d.busy() && (at === null || (at !== open && !list.some((x) => x.n === at)))) {
-      want.push(d.working); // working on something not drawn yet (a new topic)
-    }
+    if (d.welcome && every.length === 0 && pending.size === 0) want.push(d.welcome);
     if (open !== null && d.collapseAll) want.push(d.collapseAll); // after everything, where scrolling ends
     place(d.col, want);
     if (query) {
@@ -683,6 +676,10 @@ export function chatView(d: ViewDeps) {
     atBottom,
     /** The topics' numbers in the order on screen (Alt+↑/↓). */
     order: () => order,
+    /** Topic n's run, as the computer said it (SPEC §3.3); undefined: nothing runs there. */
+    runOf: (n: number | null) => (n === null ? undefined : listed.find((x) => x.n === n)?.run),
+    /** Whether any topic has a run. */
+    anyRun: () => listed.some((x) => !!x.run),
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
     opened: () => open,
     /** Open topic n (or collapse every topic, null). */

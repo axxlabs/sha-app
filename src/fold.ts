@@ -18,6 +18,32 @@ export interface TopicMeta {
   seen?: number; // the person saw it up to this item, on any of their devices (SPEC §4.1.25-28)
   news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1.25-28)
   open_card?: string | null; // the card waiting on the person; the key is there only from a computer that owns it (SPEC §6.6)
+  run?: RunState; // what runs in it now, as the computer says (SPEC §3.3 "Run state")
+}
+
+/** A topic's run (SPEC §3.3): who started it, what it waits for ("": it works; a card; the model, behind another
+ * person's request), the sub-task it started. The computer is its only source: the app never works it out. */
+export interface RunState {
+  task: string;
+  by: "user" | "schedule";
+  since: number;
+  waits: "" | "card" | "model";
+  sub?: { name: string; of?: number };
+}
+
+/** A topic's `run`, keeping only a well-formed one. */
+export function runOf(raw: unknown): RunState | undefined {
+  const r = raw as Record<string, unknown> | undefined;
+  if (!r || typeof r !== "object" || typeof r.task !== "string") return undefined;
+  const waits = r.waits === "card" || r.waits === "model" ? r.waits : "";
+  const sub = r.sub as { name?: unknown; of?: unknown } | undefined;
+  return {
+    task: r.task,
+    by: r.by === "schedule" ? "schedule" : "user",
+    since: typeof r.since === "number" ? r.since : 0,
+    waits,
+    ...(sub && typeof sub.name === "string" ? { sub: { name: sub.name, ...(typeof sub.of === "number" ? { of: sub.of } : {}) } } : {}),
+  };
 }
 
 /** The sync's list of topics and the last item number it was made at (SPEC §6.6): the computer's record. */
@@ -59,6 +85,7 @@ export interface Topic {
   prompt?: PromptMix; // what its latest request held, for the bar under the message box
   last: number; // when its last message was
   needsInput: boolean; // it waits on the person: a card not answered yet
+  run?: RunState; // what runs in it now (SPEC §3.3)
   unseen: number[]; // what it has that the person hasn't seen yet: sha's messages and cards, never ✓ lines
 }
 
@@ -149,6 +176,7 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
       prompt: promptMix(m?.prompt),
       last,
       needsInput: own ? !!m?.open_card : !!open,
+      run: runOf(m?.run),
       unseen,
     });
   }

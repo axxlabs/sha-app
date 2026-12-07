@@ -44,7 +44,7 @@ const view = chatView({
     if (it.img) { const img = document.createElement("img"); img.className = "grow"; img.style.display = "block"; img.style.height = "0px"; el.append(img); }
     return el;
   },
-  resolve: () => {}, dayLabel: () => "Today", busy: () => false, busyTopic: () => null,
+  resolve: () => {}, dayLabel: () => "Today",
   looking: () => true, drawn: () => find.refresh(),
 });
 const T = 1796000000;

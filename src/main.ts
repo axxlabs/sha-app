@@ -260,7 +260,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   });
   const scroller = h("main", { class: "chat" }, col);
   const workingText = h("span", {}, " sha is working…");
-  const working = h("div", { class: "working", hidden: "", role: "status" }, h("i"), h("i"), h("i"), workingText);
+  const working = h("div", { class: "working", role: "status" }, h("i"), h("i"), h("i"), workingText);
   const input = h("textarea", { rows: "1", placeholder: "New topic…", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send" }, icon(ICONS.send));
   const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
@@ -367,17 +367,18 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     keysHint,
   );
 
-  let busy = false;
   const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (SPEC §6.6: sent again at each sync)
-  let busyTopic: number | null = null; // the topic sha works in (SPEC §4.1); null: not known
   let behind = new Map<number, number>(); // topic → the topic its message waits for (SPEC §4.1)
-  let wakingTopic: number | null = null; // a topic that woke up on its own and works now: only its line shows it
   let historyStart = 1; // the first message the computer still holds (SPEC §3.8.10-15)
   // The chat view (src/view.ts): the items are its only state, and it draws everything from them.
   const view = chatView({
     col,
     scroller,
     working,
+    // The model answers one request at a time for the household (SPEC §3.3): say when it's someone else's turn.
+    workingWords: (queued) => {
+      workingText.textContent = queued ? " sha is finishing someone else's request first…" : " sha is working…";
+    },
     composer,
     footer,
     collapseAll: collapseAllBtn,
@@ -385,9 +386,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     node,
     resolve: (_it, st, el) => applyState(el, st),
     dayLabel,
-    busy: () => busy,
-    busyTopic: () => busyTopic,
-    waking: () => wakingTopic,
     behind: (n) => behind.get(n) ?? 0,
     strip: (n, sched, running) => scheduleStrip(client, n, sched, running),
     remove(n) {
@@ -412,7 +410,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     news(any) {
       tabDot(any);
     },
-    drawn: () => find.refresh(),
+    // Each topic's run, as the computer says it (SPEC §3.3): Stop follows it; Details stop being live with it.
+    drawn: () => {
+      find.refresh();
+      showStop();
+      if (!view.anyRun()) details?.idle();
+    },
   });
 
   const toBottom = view.toBottom;
@@ -659,15 +662,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // or a second tap on Send never cancels the message just sent (SPEC §7.4).
   const STOP_GRACE = 1500;
   let lastSend = 0;
-  const stopMode = () => busy && busyTopic !== null && view.opened() === busyTopic && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE;
-  /** sha started or stopped working: "sha is working…" shows in its topic, drawn by the view (which follows only
-   * when the chat is at its end), and the send button may turn into Stop. */
-  function setBusy(on: boolean): void {
-    if (on !== busy) view.invalidate();
-    busy = on;
-    working.toggleAttribute("hidden", !on);
-    showStop();
-  }
+  const stopMode = () => !!view.runOf(view.opened()) && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE;
 
   /** The send button: Stop or Send (what's typed, the photo, the open topic, the grace after a send). */
   function showStop(): void {
@@ -686,26 +681,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const client = new Client(store, identity, ratchet, settings, {
     item(it) {
       // Drawn on the next frame; it follows only if the chat is at its end (view.ts draw): reading up, or another
-      // topic, nothing moves (2026-11-29). "Working" comes only from the computer (typing frames and the sync),
+      // topic, nothing moves (2026-11-29). "Working" comes only from the computer (each topic's run state),
       // never guessed from what arrives (SPEC §3.3).
       view.add([it]);
     },
     waiting(list) {
       behind = new Map(list.map((w) => [w.topic, w.behind]));
       view.invalidate();
-    },
-    typing(on, queued, topic, wake) {
-      if (wake) {
-        // A wakeup (SPEC §4.1): moving dots on its topic's line; no "working…", no Stop.
-        wakingTopic = on ? (topic && topic > 0 ? topic : wakingTopic) : null;
-        view.invalidate();
-        return;
-      }
-      // The model answers one request at a time for the household (SPEC §3.3): say when it's someone else's turn.
-      workingText.textContent = queued ? " sha is finishing someone else's request first…" : " sha is working…";
-      busyTopic = on ? (topic && topic > 0 ? topic : busyTopic) : null;
-      setBusy(on);
-      if (!on) details?.idle();
     },
     alert(a) {
       // A pop-up, never a chat item (SPEC §7.4): shown once while open, gone for this device when closed.
@@ -965,7 +947,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     e.preventDefault();
     const text = input.value.trim();
     if (!text && !photo) {
-      if (stopMode()) await client.send({ t: "stop", topic: busyTopic ?? 0 });
+      if (stopMode()) await client.send({ t: "stop", topic: view.opened() ?? 0 });
       return;
     }
     const image = photo ?? undefined;

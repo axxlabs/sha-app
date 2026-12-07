@@ -159,11 +159,11 @@ describe("the sync's list of topics (SPEC §6.6)", () => {
     const got: unknown[] = [];
     const store = { put: async (k: string, v: unknown) => void (put[k] = v), putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
-    const on = { item: () => undefined, topics: (list: unknown, at: unknown) => got.push([list, at]), typing: () => undefined, historyStart: () => undefined };
+    const on = { item: () => undefined, topics: (list: unknown, at: unknown) => got.push([list, at]), historyStart: () => undefined };
     const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
     const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
     const list = [{ topic: 1, title: "A", state: "", last: 5, open_card: "c1" }];
-    await (client as unknown as { receive(b: string): Promise<void> }).receive(box({ t: "sync", items: [], last: 42, start: 1, working: false, topics: [...list, { title: "no number" }] }));
+    await (client as unknown as { receive(b: string): Promise<void> }).receive(box({ t: "sync", items: [], last: 42, start: 1, topics: [...list, { title: "no number" }] }));
     expect(put.topics).toEqual({ at: 42, list });
     expect(got).toEqual([[list, 42]]);
   });
@@ -174,7 +174,7 @@ describe("the context bar, live (SPEC §7.4 \"The prompt bar\", §6.5 `context`)
     const got: unknown[] = [];
     const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
-    const on = { item: () => undefined, topics: () => undefined, typing: () => undefined, historyStart: () => undefined, context: (x: unknown) => got.push(x) };
+    const on = { item: () => undefined, topics: () => undefined, historyStart: () => undefined, context: (x: unknown) => got.push(x) };
     const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
     const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
     const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(box(m));
@@ -191,13 +191,13 @@ describe("the context bar, live (SPEC §7.4 \"The prompt bar\", §6.5 `context`)
 
   it("takes each topic's latest from the sync, for an app that reconnects mid-task", async () => {
     const { got, receive } = harness();
-    await receive({ t: "sync", items: [], last: 1, start: 1, working: true, topics: [], context: [{ topic: 2, tokens: 10, window: 100 }, { topic: 0 }] });
+    await receive({ t: "sync", items: [], last: 1, start: 1, topics: [], context: [{ topic: 2, tokens: 10, window: 100 }, { topic: 0 }] });
     expect(got).toEqual([{ topic: 2, tokens: 10, window: 100 }]);
   });
 
   it("a sync from a computer before it has none, and nothing breaks", async () => {
     const { got, receive } = harness();
-    await receive({ t: "sync", items: [], last: 1, start: 1, working: false, topics: [] });
+    await receive({ t: "sync", items: [], last: 1, start: 1, topics: [] });
     expect(got).toEqual([]);
   });
 });

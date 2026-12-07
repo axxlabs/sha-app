@@ -372,7 +372,7 @@ composer.append(el("textarea", ""));
 const view = chatView({
   col, scroller: document.querySelector("main"), working: el("div", "working"), composer, footer: el("footer", ""),
   node: (it) => Object.assign(el("div", it.role), { textContent: it.text }), resolve: () => {},
-  dayLabel: () => "Today", busy: () => true, busyTopic: () => 1, frame: (fn) => fn(), looking: () => true,
+  dayLabel: () => "Today", frame: (fn) => fn(), looking: () => true,
 });
 view.add([{ seq: 1, ts: 1796380000, t: "msg", role: "me", text: "Read the three pages", topic: 1 }]);
 view.open(1);

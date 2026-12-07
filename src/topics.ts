@@ -93,7 +93,7 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
   };
   stop.onclick = async () => {
     stop.setAttribute("disabled", "");
-    if (!(await client.send({ t: "topic_halt", topic: n }))) stop.removeAttribute("disabled");
+    if (!(await client.send({ t: "stop", topic: n }))) stop.removeAttribute("disabled");
   };
   del.onclick = async () => {
     if (!(await ask(`Delete topic ${n}'s schedule? The topic stays; it just won't check on its own.`, "Delete schedule"))) return;

@@ -99,7 +99,7 @@ describe("the client (SPEC §6.5)", () => {
     const errors: string[] = [];
     const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
-    const on = { version: (s: VersionState) => states.push(s), error: (code: string) => errors.push(code), typing: () => undefined, topics: () => undefined, historyStart: () => undefined };
+    const on = { version: (s: VersionState) => states.push(s), error: (code: string) => errors.push(code), topics: () => undefined, historyStart: () => undefined };
     const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
     const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(c.b64e(new TextEncoder().encode(JSON.stringify(m))));
     return { states, errors, receive };
@@ -110,13 +110,13 @@ describe("the client (SPEC §6.5)", () => {
     await receive({ t: "error", code: "wrong_version", computer: 8, gateway: 9, update: "asked" });
     expect(states).toEqual([{ kind: "wrong", computer: 8, gateway: 9, update: "asked", next: 0 }]);
     expect(errors).toEqual([]);
-    await receive({ t: "sync", items: [], last: 0, start: 0, working: false, topics: [], release: 9 });
+    await receive({ t: "sync", items: [], last: 0, start: 0, topics: [], release: 9 });
     expect(states[1]).toEqual({ kind: "ok" });
   });
 
   it("an older computer never says the mode: its sync alone decides, and other errors stay errors", async () => {
     const { states, errors, receive } = rig();
-    await receive({ t: "sync", items: [], last: 0, start: 0, working: false, topics: [] }); // no release: before it, or hot-staging
+    await receive({ t: "sync", items: [], last: 0, start: 0, topics: [] }); // no release: before it, or hot-staging
     await receive({ t: "error", code: "unknown_type" });
     await receive({ t: "error", code: "wrong_version" }); // without the releases it isn't the mode
     expect(states).toEqual([{ kind: "ok" }]);
@@ -186,10 +186,10 @@ describe("this app behind the computer: a pop-up to reload", () => {
     const got: (number | null)[] = [];
     const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
-    const on = { release: (n: number | null) => got.push(n), version: () => undefined, error: () => undefined, typing: () => undefined, topics: () => undefined, historyStart: () => undefined };
+    const on = { release: (n: number | null) => got.push(n), version: () => undefined, error: () => undefined, topics: () => undefined, historyStart: () => undefined };
     const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
     const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(c.b64e(new TextEncoder().encode(JSON.stringify(m))));
-    const sync = { t: "sync", items: [], last: 0, start: 0, working: false, topics: [] };
+    const sync = { t: "sync", items: [], last: 0, start: 0, topics: [] };
     await receive({ ...sync, release: 10 });
     await receive(sync);
     await receive({ ...sync, release: "10" });

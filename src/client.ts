@@ -388,7 +388,6 @@ const behinds = (list: unknown): Behind[] =>
 
 export interface Events {
   item(it: Item, live: boolean): void;
-  typing(on: boolean, queued?: boolean, topic?: number, wake?: boolean): void; // queued: waiting while someone else's request runs; topic: where; wake: a topic woke up on its own
   status(s: { connected: boolean; computer: boolean }): void;
   history(items: Item[]): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
@@ -555,9 +554,6 @@ export class Client {
       return;
     }
     switch (msg.t) {
-      case "typing":
-        this.on.typing(!!msg.on, msg.queued === true, typeof msg.topic === "number" ? msg.topic : 0, msg.wake === true);
-        break;
       case "sync":
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
         await this.accept((msg.items ?? []) as Item[], false);
@@ -567,8 +563,6 @@ export class Client {
           await this.store.put("topics", snap);
           this.on.topics(snap.list, snap.at);
         }
-        // Whether a reply is owed now: the `typing` messages sent while this device was offline never came.
-        if (typeof msg.working === "boolean") this.on.typing(msg.working);
         if (Array.isArray(msg.waiting)) this.on.waiting?.(behinds(msg.waiting));
         // Each topic's latest model call: the context bar of a task that runs now (SPEC §7.4)
         for (const v of Array.isArray(msg.context) ? msg.context : []) {

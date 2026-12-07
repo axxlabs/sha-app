@@ -11,7 +11,7 @@ let n = 0;
 const me = (topic: number, ts: number, text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts, t: "msg", role: "me", text, topic, ...extra }) as Item;
 const sha = (topic: number, ts: number, text: string) => ({ seq: ++n, ts, t: "msg", role: "sha", text, topic }) as Item;
 
-function setup(busyTopic: number | null = null, waking: number | null = null, behind: Record<number, number> = {}, busy = busyTopic !== null) {
+function setup(behind: Record<number, number> = {}) {
   n = 0;
   const col = document.createElement("div");
   const scroller = document.createElement("main");
@@ -48,9 +48,6 @@ function setup(busyTopic: number | null = null, waking: number | null = null, be
     resolve: () => undefined,
     strip: () => Object.assign(document.createElement("div"), { className: "strip", textContent: "[strip]" }),
     dayLabel: (ts) => new Date(ts * 1000).toDateString(),
-    busy: () => busy,
-    busyTopic: () => busyTopic,
-    waking: () => waking,
     behind: (x) => behind[x] ?? 0,
     opened: (x) => opened.push(x),
     reply: (x, text) => replied.push([x, text]),
@@ -194,7 +191,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
   });
 
   it("a topic whose message waits for another topic says which, and why, on its line and at its end", () => {
-    const { view, col } = setup(null, null, { 2: 1 });
+    const { view, col } = setup({ 2: 1 });
     view.add([me(1, T, "book a table"), { seq: ++n, ts: T + 5, t: "approval", id: "c1", topic: 1 } as Item, me(2, T + 60, "weather?")]);
     view.open(2);
     const icon = (k: number) => [...col.querySelectorAll(".fold")].find((el) => el.querySelector(".title")?.textContent?.startsWith(k === 1 ? "book" : "weather"))?.querySelector(".state-icon");
@@ -287,22 +284,30 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(view.opened()).toBe(null);
   });
 
-  it("a topic that woke up on its own shows moving dots on its line, and nothing else changes", () => {
-    const { view, col, footer } = setup(null, 1);
+  it("a topic with a run shows moving dots on its line; open, working and its strip's Stop (SPEC §3.3, §7.4)", () => {
+    const { view, col, footer } = setup();
+    const run = { task: "t1", by: "schedule", since: 1, waits: "", sub: { name: "wakeup" } };
     view.add([me(1, T, "parcel"), me(2, T + 60, "weather")]);
+    view.topics([{ topic: 1, title: "parcel", state: "", open_card: null, run } as never, { topic: 2, title: "weather", state: "", open_card: null } as never]);
     const line = [...col.querySelectorAll(".fold")].find((l) => l.querySelector(".title")?.textContent === "parcel");
     expect(line?.querySelector(".state-icon.running")).not.toBeNull();
-    expect(col.querySelector(".working")).toBeNull();
+    expect(col.querySelector(".working")).toBeNull(); // collapsed: only its line shows it
     expect(footer.hidden).toBe(false);
+    expect(view.runOf(1)?.by).toBe("schedule");
+    expect(view.runOf(2)).toBeUndefined();
+    view.open(1);
+    expect(col.querySelector(".topic-box .working")).not.toBeNull();
   });
 
-  it("busy in a topic not known, and no wakeup: no line shows dots, no topic shows working or Stop", () => {
-    const { view, col } = setup(null, null, {}, true);
+  it("a run waiting on a card shows no dots and no working line; one with no run shows neither (SPEC §3.3)", () => {
+    const { view, col } = setup();
     view.add([me(1, T, "parcel"), me(2, T + 60, "weather"), { seq: ++n, ts: T + 90, t: "note", text: "no topic" } as Item]);
-    view.topics([{ topic: 1, title: "parcel", state: "" }, { topic: 2, title: "weather", state: "" }]);
+    const run = { task: "t1", by: "user", since: 1, waits: "card" };
+    view.topics([{ topic: 1, title: "parcel", state: "", open_card: null, run } as never, { topic: 2, title: "weather", state: "", open_card: null } as never]);
     view.open(1);
     expect(col.querySelector(".state-icon.running")).toBeNull();
     expect(col.querySelector(".topic-box .working")).toBeNull();
+    expect(view.runOf(1)?.waits).toBe("card"); // Stop still shows: the run is there
     expect([...col.querySelectorAll(".fold .title")].map((x) => x.textContent)).toEqual(["parcel", "weather"]); // no "Untitled"
   });
 
@@ -363,7 +368,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
   });
 
   it("the bar follows each model call mid-task, with the cache share and the call's numbers in its tip", () => {
-    const { view, col } = setup(1);
+    const { view, col } = setup();
     view.add([me(1, T, "read the pages")]);
     view.topics([{ topic: 1, title: "Pages", state: "", prompt: { window: 1000, parts: [["system", 100]] } } as never]);
     view.open(1);
