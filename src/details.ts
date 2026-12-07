@@ -151,33 +151,46 @@ function traceRow(e: TraceEvent): HTMLElement {
   );
 }
 
-/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a `delegate`'s
- * (`name`), with its instruction's first words as the item. */
-function itemOf(e: TraceEvent): { n: number; of: number; item: string; name: string } | null {
-  const sub = e.sub as { n?: unknown; of?: unknown; item?: unknown; name?: unknown } | undefined;
+type Sub = { n: number; of: number; item: string; name: string; sub: unknown };
+
+/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a `delegate`'s or a
+ * wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, two deep at most. */
+function subOf(raw: unknown): Sub | null {
+  const sub = raw as { n?: unknown; of?: unknown; item?: unknown; name?: unknown; sub?: unknown } | undefined;
   if (!sub || typeof sub !== "object" || typeof sub.n !== "number") return null;
-  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "", name: typeof sub.name === "string" ? sub.name : "" };
+  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "", name: typeof sub.name === "string" ? sub.name : "", sub: sub.sub };
+}
+
+function itemOf(e: TraceEvent): Sub | null {
+  return subOf(e.sub);
+}
+
+const SUB_TITLES: Record<string, string> = { delegate: "Sub-task", wakeup: "Wakeup" };
+
+/** The collapsed group of one sub-task in `where`: the last one if it's the same, else a new one. */
+function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?: TraceEvent[] } {
+  const key = `${item.name}:${item.n}`;
+  const last = where.lastElementChild as HTMLElement | null;
+  if (last?.classList.contains("trace-item") && last.dataset.item === key) return last as HTMLDetailsElement;
+  const group = h("details", { class: "trace-item", "data-item": key }, h("summary", {})) as HTMLDetailsElement;
+  where.append(group);
+  return group;
 }
 
 /** Add a record to an open Details line. A sub-task's records go under it, one collapsed group each (an item of a
- * `for_each`, a `delegate`), where the call is: its steps nested, not mixed with the request's own. */
+ * `for_each`, a `delegate`, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
+ * sub-task's own sub-tasks in groups inside its group (two levels). */
 export function addRow(body: HTMLElement, e: TraceEvent): void {
-  const item = itemOf(e);
-  if (!item) {
-    body.append(traceRow(e));
-    return;
+  let where = body;
+  for (let item = itemOf(e); item; item = subOf(item.sub)) {
+    const group = groupIn(where, item);
+    const list = (group.events ??= []); // its own records: a nested sub-task counts in its own group
+    if (!subOf(item.sub)) list.push(e);
+    const title = SUB_TITLES[item.name] ?? `Item ${item.n}${item.of ? ` of ${item.of}` : ""}`;
+    group.querySelector("summary")!.textContent = [title, item.item, counts(list)].filter(Boolean).join(" · ");
+    where = group;
   }
-  const last = body.lastElementChild as HTMLElement | null;
-  let group = last?.classList.contains("trace-item") && last.dataset.item === String(item.n) ? (last as HTMLDetailsElement) : null;
-  if (!group) {
-    group = h("details", { class: "trace-item", "data-item": String(item.n) }, h("summary", {})) as HTMLDetailsElement;
-    body.append(group);
-  }
-  group.append(traceRow(e));
-  const list = ((group as HTMLDetailsElement & { events?: TraceEvent[] }).events ??= []);
-  list.push(e);
-  const title = item.name === "delegate" ? "Sub-task" : `Item ${item.n}${item.of ? ` of ${item.of}` : ""}`;
-  group.querySelector("summary")!.textContent = [title, item.item, counts(list)].filter(Boolean).join(" · ");
+  where.append(traceRow(e));
 }
 
 /** Steps and calls (SPEC §1.1.14, §7.4.37): a step is one model call of the run, as the context bar counts it; the

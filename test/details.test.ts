@@ -210,6 +210,34 @@ describe("Details line (SPEC §7.4)", () => {
     expect(stepsSummary(events)).toBe("sub-task, browser · 1 step · 1 call");
   });
 
+  it("a scheduled run's wakeup and its for_each items nest two levels deep (SPEC §3.3.41)", () => {
+    const { client } = fakeClient();
+    const d = detailsLines(client);
+    const el = d.line(10, "t10", true);
+    const wakeup = { n: 1, of: 1, item: "Holdings prices", name: "wakeup" };
+    const item = (n: number) => ({ sub: { ...wakeup, sub: { n, of: 2, item: `holding ${n}` } } });
+    const events = [
+      { ...model("1", "items"), sub: wakeup },
+      { ...model("2", "web search"), ...item(1) },
+      { ...tool("3", "web search"), ...item(1) },
+      { ...model("4"), ...item(1) },
+      { ...model("5"), ...item(2) },
+      { ...tool("6", "items"), sub: wakeup },
+      { ...model("7"), sub: wakeup },
+      model("8", "check result"),
+      tool("9", "check result"),
+    ];
+    el.querySelector("button")!.click();
+    d.trace(10, events);
+    const body = el.querySelector(".steps-body") as HTMLElement;
+    expect([...body.children].map((x) => x.className)).toEqual(["trace-item", "trace-row", "trace-row"]);
+    const outer = body.querySelector(":scope > .trace-item") as HTMLDetailsElement;
+    expect(outer.querySelector(":scope > summary")!.textContent).toBe("Wakeup · Holdings prices · 2 steps · 1 call");
+    const inner = [...outer.querySelectorAll(":scope > .trace-item > summary")].map((x) => x.textContent);
+    expect(inner).toEqual(["Item 1 of 2 · holding 1 · 2 steps · 1 call", "Item 2 of 2 · holding 2 · 1 step"]);
+    expect(stepsSummary(events)).toBe("items, web search, check result · 1 step · 1 call"); // the scheduled run's own
+  });
+
   it("says when the prompt was cut, what went and what was kept (SPEC §4)", () => {
     const { client } = fakeClient();
     const d = detailsLines(client);
