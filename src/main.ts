@@ -11,12 +11,13 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { watchMotion } from "./motion";
 import { finder } from "./find";
-import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, menu, tell, tip } from "./dom";
+import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
 import { detailsLines } from "./details";
 import { statsChips } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
 import { MODEL_ERRORS, downloadError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
+import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
 import { type Snapshot, dayWords } from "./fold";
 import { scheduleStrip, setIdleAfter } from "./topics";
@@ -254,9 +255,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     statusBox.setAttribute("aria-label", [statusWords, ...loadLines].join("; "));
   };
   statusTip();
-  // One menu button, top right at each width (SPEC §7.4.48): Filter, Security, Memory, Settings.
-  const topMenu = menu(["Filter", "Security", "Memory", "Settings"]);
-  const [filterItem, securityBtn, memoryBtn, settingsBtn] = topMenu.items;
+  // One menu button, top right at each width (SPEC §7.4.48): Filter, Security, Memory, Feedback, Settings.
+  // Feedback only while the gateway takes problem reports, which each sync says (SPEC §7.7.11).
+  const topMenu = makeTopMenu();
+  const { filter: filterItem, security: securityBtn, memory: memoryBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
   // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
@@ -306,7 +308,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
       // Settings or Memories open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
-      if (settingsUi || memoryUi || securityUi) {
+      if (settingsUi || memoryUi || securityUi || reportUi) {
         e.preventDefault();
         if (!securityUi?.clearFilter()) closePanes(); // Security's filter first, then the pane (2026-12-03)
         return;
@@ -832,7 +834,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       view.seen(n, seq);
     },
     report(msg) {
-      settingsUi?.onReport(msg);
+      reportUi?.onReport(msg);
+    },
+    reports(on) {
+      topMenu.reports(on);
+      if (!on) reportUi?.close();
     },
     error(code) {
       if (code === "unknown_type" && settingsUi?.connectUnknown()) return; // a computer from before Connect in the app
@@ -1015,14 +1021,16 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     showPending(cid, text, client.computer, image, topic);
   });
 
-  // Settings, Memory and Security share the side pane: each button toggles its own, and opening one closes the other.
+  // Settings, Memory, Security and Feedback share the side pane: each button toggles its own, and opening one closes the other.
   let settingsUi: SettingsUi | null = null;
   let memoryUi: MemoryUi | null = null;
   let securityUi: SecurityUi | null = null;
+  let reportUi: ReportUi | null = null;
   const closePanes = () => {
     settingsUi?.close();
     memoryUi?.close();
     securityUi?.close();
+    reportUi?.close();
   };
   settingsBtn.onclick = () => {
     if (settingsUi) return settingsUi.close();
@@ -1041,6 +1049,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     closePanes();
     memoryUi = openMemory(client, () => (memoryUi = null));
   };
+  feedbackBtn.onclick = () => {
+    if (reportUi) return reportUi.close();
+    closePanes();
+    reportUi = openReport(client, () => (reportUi = null));
+  };
   securityBtn.onclick = () => {
     if (securityUi) return securityUi.close();
     closePanes();
@@ -1051,7 +1064,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // question is cancelled, Settings or Memory closes, the open topic collapses, and last the filter is cleared
   // (2026-12-02). With all that done it leaves the app, as Back does anywhere (2026-11-30). So a history entry of our own sits on top only while something is
   // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!details?.anyOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!filterBox.value || !!document.querySelector("dialog[open]");
+  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!details?.anyOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!reportUi || !!filterBox.value || !!document.querySelector("dialog[open]");
   let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
   let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
   const holdBack = () => {
@@ -1082,7 +1095,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else if (topMenu.isOpen()) topMenu.show(false);
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
-    } else if (settingsUi || memoryUi || securityUi) closePanes();
+    } else if (settingsUi || memoryUi || securityUi || reportUi) closePanes();
     else if (other) {
       if (other.dispatchEvent(new Event("cancel", { cancelable: true }))) other.close();
     } else if (details?.closeOpen()) {

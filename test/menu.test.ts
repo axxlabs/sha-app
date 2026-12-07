@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MENU_GRACE_MS, menu } from "../src/dom";
+import { MENU_GRACE_MS, menu, topMenu } from "../src/dom";
 
 const pointer = (el: Element, type: string, pointerType: string, relatedTarget: Element | null = null) => {
   const e = new MouseEvent(type, { bubbles: type === "pointerdown", relatedTarget });
@@ -61,5 +61,32 @@ describe("the ⋯ menu (SPEC §7.4.80)", () => {
     expect(document.activeElement).toBe(m.items[0]);
     m.items[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(m.isOpen()).toBe(false);
+  });
+});
+
+describe("Feedback in the ⋯ menu (SPEC §7.4.80, §7.7.11)", () => {
+  afterEach(() => document.body.replaceChildren());
+  const shown = (m: ReturnType<typeof topMenu>) => m.items.filter((i) => !i.hidden).map((i) => i.textContent);
+
+  it("is absent until the gateway is known to take reports, then between Memory and Settings", () => {
+    const m = topMenu();
+    expect(shown(m)).toEqual(["Filter", "Security", "Memory", "Settings"]);
+    m.reports(true);
+    expect(shown(m)).toEqual(["Filter", "Security", "Memory", "Feedback", "Settings"]);
+    m.reports(false);
+    expect(shown(m)).toEqual(["Filter", "Security", "Memory", "Settings"]);
+  });
+
+  it("the arrow keys skip it while it is off", () => {
+    const m = topMenu();
+    document.body.append(m.button, m.list);
+    m.show(true);
+    m.memory.focus();
+    m.memory.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(m.settings);
+    m.reports(true);
+    m.memory.focus();
+    m.memory.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(m.feedback);
   });
 });

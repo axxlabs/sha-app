@@ -201,3 +201,24 @@ describe("the context bar, live (SPEC §7.4 \"The prompt bar\", §6.5 `context`)
     expect(got).toEqual([]);
   });
 });
+
+describe("Feedback in the menu (SPEC §7.7.11)", () => {
+  const harness = () => {
+    const got: boolean[] = [];
+    const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
+    const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
+    const on = { item: () => undefined, topics: () => undefined, historyStart: () => undefined, reports: (x: boolean) => got.push(x) };
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
+    const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(box(m));
+    return { got, receive };
+  };
+
+  it("is on only when the sync says the gateway takes reports; off when it says nothing (an older computer or gateway)", async () => {
+    const { got, receive } = harness();
+    await receive({ t: "sync", items: [], last: 1, start: 1, topics: [], reports: true });
+    await receive({ t: "sync", items: [], last: 1, start: 1, topics: [] });
+    await receive({ t: "sync", items: [], last: 1, start: 1, topics: [], reports: "yes" });
+    expect(got).toEqual([true, false, false]);
+  });
+});

@@ -320,10 +320,11 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
     if (isOpen() && !list.contains(e.target as Node) && !button.contains(e.target as Node)) show(false);
   });
   list.addEventListener("keydown", (e) => {
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const shown = items.filter((i) => !i.hidden); // an item can be off (Feedback, while the gateway takes no reports)
+    const at = shown.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      shown[(at + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length]?.focus();
     } else if (e.key === "Escape" || e.key === "Tab") {
       show(false);
       if (e.key === "Escape") {
@@ -333,6 +334,18 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
     }
   });
   return { button, list, items, show, isOpen };
+}
+
+/** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
+ * says; until one does (or with an older computer or gateway, which never says), it stays off (SPEC §7.7.11). */
+export function topMenu() {
+  const m = menu(["Filter", "Security", "Memory", "Feedback", "Settings"]);
+  const [filter, security, memory, feedback, settings] = m.items as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+  feedback.hidden = true;
+  const reports = (on: boolean) => {
+    feedback.hidden = !on;
+  };
+  return { ...m, filter, security, memory, feedback, settings, reports };
 }
 
 /** A text button whose tip says why: a tap pins it (a card's "Why sha asks"). */
