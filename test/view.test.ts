@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "../src/store";
 import type { TopicMeta } from "../src/fold";
-import { actNode, chatView, SWITCH_MS, SWITCH_MS_REDUCED } from "../src/view";
+import { actNode, chatView } from "../src/view";
+import { FADE_MS, FADE_MS_REDUCED } from "../src/motion";
 
 const T = new Date(2026, 10, 24, 10, 0).getTime() / 1000;
 let n = 0;
@@ -596,8 +597,8 @@ describe("the switch between the list and a topic (SPEC §7.4.90, §7.4.92)", ()
     expect(runs).toHaveLength(1);
     expect(runs[0]!.el).toBe(col);
     expect(runs[0]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]); // no transform: nothing moves or scales
-    expect(runs[0]!.opts.duration).toBe(SWITCH_MS);
-    expect(SWITCH_MS).toBeLessThanOrEqual(180);
+    expect(runs[0]!.opts.duration).toBe(FADE_MS);
+    expect(FADE_MS).toBeLessThanOrEqual(180);
     view.add([sha(1, T + 2, "answer")]);
     view.open(2); // a topic to another: still a page
     expect(runs).toHaveLength(1);
@@ -612,7 +613,7 @@ describe("the switch between the list and a topic (SPEC §7.4.90, §7.4.92)", ()
     view.add([me(1, T, "one")]);
     view.open(1);
     expect(runs[0]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-    expect(runs[0]!.opts.duration).toBe(SWITCH_MS_REDUCED);
+    expect(runs[0]!.opts.duration).toBe(FADE_MS_REDUCED);
   });
 
   it("without the Web Animations API, switches at once", () => {

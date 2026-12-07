@@ -5,7 +5,7 @@
    the phone's list). An 8 px unit; 44 px controls; 48 px rows; 1 px hairlines; one pill radius, on the one filled
    button. The accent is a fill only, never the colour of text. */
 :root {
-  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --line: #E3E3E6; --fill: #EFEFF2; --soft: #F5F5F7; --card: #FFFFFF;
+  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --line: #E3E3E6; --fill: #EFEFF2; --soft: #F5F5F7; --card: #FFFFFF; --faint: #8E8E93;
   --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
   --accent: #E8A33D; --accent-soft: #FBEBD0; --on-accent: #1D1D1B;
   --base: 18px; --lh: 1.55; --block: 24px; --gutter: 24px; --col: 600px;
@@ -13,7 +13,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E;
-    --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; }
+    --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; }
 }
 @media (max-width: 640px) { :root { --base: 17px; --lh: 1.5; --block: 20px; } }
 * { box-sizing: border-box; }
@@ -119,7 +119,9 @@ svg { flex: none; }
 .topic-box > .act + :not(.act) { margin-top: 8px; }
 .topic-box > .remove { align-self: flex-end; }
 .topic-box > .remove + * { margin-top: 0; }
-.me { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The person's words: on the right, on a faint tint (SPEC §7.4.94); sha's stay on the page, left. */
+.me { align-self: flex-end; max-width: 85%; padding: 8px 14px; border-radius: 14px; background: var(--soft);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
 .me.pending { color: var(--muted); }
 .me .note { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 4px; }
 .me .note::before, .me .note::after { content: none; }
@@ -254,7 +256,8 @@ svg { flex: none; }
   padding: calc((44px - var(--base) * var(--lh)) / 2) 0; outline: none; line-height: var(--lh); scrollbar-width: none; }
 .composer-in textarea::-webkit-scrollbar { display: none; }
 .composer-in textarea::placeholder { color: var(--muted); opacity: 1; }
-.send-hint { flex: none; align-self: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+/* Key hints recede: lighter than muted (SPEC §7.4.95). */
+.send-hint { flex: none; align-self: center; font-size: 13px; color: var(--faint); white-space: nowrap; }
 .send-hint[hidden] { display: none; }
 .attach, .send { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: none; padding: 0; color: var(--muted); }
@@ -299,8 +302,8 @@ svg { flex: none; }
 
 /* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
 .keys-hint { position: fixed; left: 24px; bottom: calc(var(--composer-h, 76px) + 16px); width: 200px; display: none; flex-direction: column; gap: 4px;
-  font-size: 13px; line-height: 1.4; color: var(--muted); pointer-events: none; user-select: none; }
-.keys-hint kbd { font: inherit; font-weight: 600; }
+  font-size: 13px; line-height: 1.4; color: var(--faint); pointer-events: none; user-select: none; }
+.keys-hint kbd { font: inherit; font-weight: 500; }
 @media (min-width: 1280px) { .keys-hint:not([hidden]) { display: flex; } body.with-pane .keys-hint { display: none; } }
 
 /* The schedule strip (SPEC §7.4.23-24): muted text between hairlines, no box. */
@@ -508,7 +511,7 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 }
 /* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
-:root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E;
+:root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E; --faint: #7C7C80;
   --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; color-scheme: dark; }
 :root[data-mode="dark"][data-theme="sea-glass"] { --accent: #38B2A3; --on-accent: #111; --accent-soft: #16302C; }
 :root[data-mode="dark"][data-theme="lavender-haze"] { --accent: #9584EC; --on-accent: #111; --accent-soft: #2A2442; }

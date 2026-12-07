@@ -9,6 +9,7 @@ import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
+import { watchMotion } from "./motion";
 import { finder } from "./find";
 import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, menu, tell, tip } from "./dom";
 import { detailsLines } from "./details";
@@ -30,6 +31,8 @@ const app = document.getElementById("app") as HTMLElement;
 // reads the web app manifest (themes.ts), and before the first paint. boot() applies the stored settings after.
 const look = readLook();
 applyTheme(look.theme, look.appearance);
+// What opens or closes fades in, shortly (motion.ts).
+watchMotion(document.body);
 
 /** An image the chat shows: only these types, as the computer sends them (sha_local/items.py IMAGE_TYPES). */
 const isImage = (img: { mime?: string; b64?: string } | undefined): img is { mime: string; b64: string } =>
