@@ -280,10 +280,10 @@ svg { flex: none; }
   padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink); font-size: 15px; cursor: pointer; }
 .new-below[hidden] { display: none; }
 
-/* The context bar (SPEC §7.4.40-42): 2 px across the window on its bottom edge (a phone: 20 px above it), no label;
+/* The context bar (SPEC §7.4.40-42): 2 px across the window, 2 px above its bottom edge (a phone: 20 px above it), no label;
    its numbers are its name and its tip. The target is taller than the bar. */
-.prompt-line { position: fixed; z-index: 4; left: 0; right: 0; bottom: env(safe-area-inset-bottom); height: 14px;
-  display: flex; align-items: flex-end; cursor: default; }
+.prompt-line { position: fixed; z-index: 4; left: 0; right: 0; bottom: env(safe-area-inset-bottom); height: 16px; padding-bottom: 2px;
+  box-sizing: border-box; display: flex; align-items: flex-end; cursor: default; }
 .prompt-line:focus-visible, .prompt-line.tip-on { outline: none; }
 .prompt-line:focus-visible .prompt-bar, .prompt-line.tip-on .prompt-bar { height: 4px; }
 .prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
@@ -294,9 +294,9 @@ svg { flex: none; }
 .prompt-bar .topic { background: #4C8BD8; }
 .prompt-bar .notes { background: #9B6BD3; }
 .prompt-bar .request { background: #3FA36B; }
-#app.in-topic .chat { padding-bottom: 14px; }
+#app.in-topic .chat { padding-bottom: 16px; }
 @media (max-width: 640px) {
-  .prompt-line { bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .prompt-line { bottom: calc(20px + env(safe-area-inset-bottom)); height: 14px; padding-bottom: 0; }
   #app.in-topic .chat { padding-bottom: calc(36px + env(safe-area-inset-bottom)); }
 }
 

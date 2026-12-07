@@ -414,6 +414,17 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40
     await server?.close();
   });
 
+  it("on a wide window, the bar is 2 px above the bottom edge", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.route(`${base}/bar.html`, (r) => r.fulfill({ contentType: "text/html", body: BAR }));
+    await page.goto(`${base}/bar.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const bar = (await page.locator(".prompt-line .prompt-bar").boundingBox())!;
+    expect(bar.height).toBe(2);
+    expect(bar.y + bar.height).toBe(800 - 2);
+    await page.close();
+  });
+
   for (const width of [390, 360]) {
     it(`a tap opens its tip, which follows each model call, at ${width}px`, async () => {
       const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
