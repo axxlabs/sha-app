@@ -135,6 +135,18 @@ export function actTexts(all: Item[]): Map<string, ActState> {
   return out;
 }
 
+/** The switch between the list and a topic: a short fade, no movement (SPEC §7.4.90, §7.4.92). The page takes
+ * input at once; a second switch while it runs ends it and starts its own. Opacity only, so nothing moves under
+ * stick.ts's measures. */
+export const SWITCH_MS = 140;
+export const SWITCH_MS_REDUCED = 80;
+export function fadeIn(el: HTMLElement, last: Animation | null): Animation | null {
+  last?.cancel(); // jump to the end
+  if (typeof el.animate !== "function") return null;
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduced ? SWITCH_MS_REDUCED : SWITCH_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+}
+
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
   const els = new Map<number, HTMLElement>();
@@ -156,6 +168,8 @@ export function chatView(d: ViewDeps) {
   let scrollTo: number | null = null; // a topic just opened: its end comes to the bottom on the next draw
   let listAt: { top: number; pinned: boolean } | null = null; // where the list was when a topic opened from it
   let collapsed: { top: number; pinned: boolean } | null = null; // back to the list: where it goes on the next draw
+  let shownPage: boolean | null = null; // what the last draw showed: a topic (true) or the list (false)
+  let fading: Animation | null = null;
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
@@ -654,6 +668,8 @@ export function chatView(d: ViewDeps) {
     }
     else if (sent) toBottom();
     else stick.check();
+    if (shownPage !== null && shownPage !== !!page) fading = fadeIn(d.col, fading); // after the scroll: it moves nothing
+    shownPage = !!page;
     d.news?.(list.some((x) => x.unseen.length > 0 && x.n !== open) || unseenEls().length > 0);
     seeSoon();
   }

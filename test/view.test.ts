@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Item } from "../src/store";
 import type { TopicMeta } from "../src/fold";
-import { actNode, chatView } from "../src/view";
+import { actNode, chatView, SWITCH_MS, SWITCH_MS_REDUCED } from "../src/view";
 
 const T = new Date(2026, 10, 24, 10, 0).getTime() / 1000;
 let n = 0;
@@ -569,4 +569,56 @@ it("puts a dot on a collapsed topic with something new, and takes it off once se
   expect(dots()).toEqual([true, false]);
   view.seen(1, 2); // seen on the phone
   expect(dots()).toEqual([false, false]);
+});
+
+describe("the switch between the list and a topic (SPEC §7.4.90, §7.4.92)", () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    vi.unstubAllGlobals();
+  });
+  function fades(reduced = false) {
+    const runs: { el: Element; frames: Keyframe[]; opts: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn> }[] = [];
+    (HTMLElement.prototype as { animate?: unknown }).animate = function (this: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) {
+      const run = { el: this, frames, opts, cancel: vi.fn() };
+      runs.push(run);
+      return run as unknown as Animation;
+    };
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: reduced && q.includes("reduce") }));
+    return runs;
+  }
+
+  it("fades the column in on open and on close, opacity only, short; not on the first draw or a redraw", () => {
+    const runs = fades();
+    const { view, col } = setup();
+    view.add([me(1, T, "one"), me(2, T + 1, "two")]);
+    expect(runs).toHaveLength(0);
+    view.open(1);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.el).toBe(col);
+    expect(runs[0]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]); // no transform: nothing moves or scales
+    expect(runs[0]!.opts.duration).toBe(SWITCH_MS);
+    expect(SWITCH_MS).toBeLessThanOrEqual(180);
+    view.add([sha(1, T + 2, "answer")]);
+    view.open(2); // a topic to another: still a page
+    expect(runs).toHaveLength(1);
+    view.open(null);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]!.cancel).toHaveBeenCalled(); // a second switch ends the first at once
+  });
+
+  it("with reduced motion, a shorter fade only", () => {
+    const runs = fades(true);
+    const { view } = setup();
+    view.add([me(1, T, "one")]);
+    view.open(1);
+    expect(runs[0]!.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(runs[0]!.opts.duration).toBe(SWITCH_MS_REDUCED);
+  });
+
+  it("without the Web Animations API, switches at once", () => {
+    const { view, shown } = setup();
+    view.add([me(1, T, "one")]);
+    view.open(1);
+    expect(shown()).toEqual(["one", "[composer]"]);
+  });
 });
