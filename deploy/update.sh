@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Axxlabs Limited
 # Build and publish the app for one channel (SPEC §7.4, §10.2), from the public repo:
-#   sha-app-update release [--force]         the newest signed release-N tag → /srv/sha-app (app.sha.axxlabs.ai),
+#   sha-app-update release                   the newest signed release-N tag above the published one → /srv/sha-app,
 #                                            once the gateway (SHA_GATEWAY) runs it; no signed tag, nothing built
 #   sha-app-update main <commit> [--force]   that commit of main → /srv/sha-app-staging (staging.app.sha.axxlabs.ai)
 # release runs from sha-app-update@release.timer every 30 seconds and does nothing when its tag hasn't moved;
@@ -45,21 +45,18 @@ if [[ $channel == main ]]; then
   ref="$commit_arg"
 fi
 if [[ $channel == release ]]; then
-  # The newest release-N tag signed by a release key (SPEC §10.2), checked against the keys this server was given,
-  # never against anything from the repo. No verified tag, nothing built: never main.
+  # The newest release-N tag above the published release, signed by a release key as this repo's release N
+  # (SPEC §10.2), checked against the keys this server was given, never against anything from the repo, by the
+  # operator's copy of deploy/pick-release.sh. Nothing newer verifies: nothing built, never main. The published
+  # release's number is the -rN at the end of the name `current` points at.
   SIGNERS="${SHA_RELEASE_SIGNERS:-/etc/sha/release-signers}"
-  tags="$(git tag -l 'release-*' | sort -V -r)"
-  [[ -n $tags ]] || { echo "update.sh: no release tag; nothing built" >&2; exit 1; }
-  if [[ -n $tags ]]; then
-    [[ -s $SIGNERS ]] || { echo "update.sh: no release keys at $SIGNERS; nothing built" >&2; exit 1; }
-    for tag in $tags; do
-      if git -c gpg.ssh.allowedSignersFile="$SIGNERS" verify-tag "$tag" >/dev/null 2>&1; then
-        ref="refs/tags/$tag"; number="${tag#release-}"; break
-      fi
-      echo "update.sh: refused $tag: not signed by a release key" >&2
-    done
-    [[ -n $number ]] || { echo "update.sh: no release tag verifies; nothing built" >&2; exit 1; }
-  fi
+  PICK="${SHA_PICK_RELEASE:-/usr/local/bin/sha-pick-release}"
+  [[ -s $SIGNERS ]] || { echo "update.sh: no release keys at $SIGNERS; nothing built" >&2; exit 1; }
+  [[ -x $PICK ]] || { echo "update.sh: no $PICK; nothing built" >&2; exit 1; }
+  published="$(readlink "$SITE/current" 2>/dev/null | sed -n 's/.*-r\([0-9]\{1,9\}\)$/\1/p' || true)"
+  read -r number commit_picked < <("$PICK" "$SIGNERS" sha-app "${published:-0}" || true) || true
+  [[ -n ${number:-} ]] || exit 0
+  ref="$commit_picked"
 fi
 # Deploy order (§10.2): a release's app goes live only once the gateway runs that release or a newer one.
 if [[ -n $number ]]; then
