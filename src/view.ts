@@ -15,7 +15,7 @@ import type { LiveContext } from "./client";
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
   scroller: HTMLElement; // what scrolls
-  working: HTMLElement; // "sha is working…", in the topic that has a run working (SPEC §3.3)
+  working: HTMLElement; // the working line ("Pondering…", working.ts), in the topic that has a run working (SPEC §3.3)
   workingWords?(queued: boolean): void; // its words: working, or behind another person's request
   composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed

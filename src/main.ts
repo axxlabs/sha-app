@@ -25,6 +25,7 @@ import { externalUrl, platform, standalone } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
 import { reloadPrompt, versionPane } from "./version";
 import { keysHint as keysHintBox } from "./keys";
+import { workingLine } from "./working";
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -278,8 +279,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     location.href = url;
   });
   const scroller = h("main", { class: "chat" }, col);
-  const workingText = h("span", {}, " sha is working…");
-  const working = h("div", { class: "working", role: "status" }, h("i"), h("i"), h("i"), workingText);
+  const workingBox = workingLine(); // "Pondering…": one quiet word per run (working.ts)
+  const working = workingBox.el;
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
   const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
@@ -415,9 +416,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     scroller,
     working,
     // The model answers one request at a time for the household (SPEC §3.3): say when it's someone else's turn.
-    workingWords: (queued) => {
-      workingText.textContent = queued ? " sha is finishing someone else's request first…" : " sha is working…";
-    },
+    workingWords: (queued) => workingBox.words(queued),
     composer,
     footer,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
