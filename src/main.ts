@@ -24,6 +24,7 @@ import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
 import { reloadPrompt, versionPane } from "./version";
+import { keysHint as keysHintBox } from "./keys";
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -259,7 +260,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
   const elsewhereDot = h("span", { class: "elsewhere", hidden: "" });
-  const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, elsewhereDot, pageTitleText, icon(ICONS.down));
+  const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, icon(ICONS.back), elsewhereDot, pageTitleText);
   pageTitle.onclick = () => view.open(null);
   const banner = h("div", { class: "banner", hidden: "" });
   // The computer's release against the gateway's and this app's (version.ts): a banner, or, in wrong-version
@@ -346,19 +347,16 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       }
     });
   }
-  // The keys, greyed in the empty margin of a wide window: no room, no hint (style.css .keys-hint).
-  const key = (k: string, what: string) => h("div", {}, h("kbd", {}, k), ` ${what}`);
-  const keysHint = h(
-    "aside",
-    { class: "keys-hint", "aria-hidden": "true" },
-    key("Alt ↑ ↓", "previous / next topic"),
-    key("Alt N", "new topic"),
-    key("Alt M", "type a message"),
-    key("Ctrl F  Alt F", "filter topics"),
-    key("Ctrl G  Ctrl ⇧ G", "next / previous match"),
-    key("Ctrl Enter", "send"),
-    key("Esc", "close Settings, then the topic"),
-  );
+  // The keys, behind a glyph in the empty margin of a wide window: no room, no hint (keys.ts, style.css .keys-hint).
+  const keysHint = keysHintBox([
+    ["Alt ↑ ↓", "previous / next topic"],
+    ["Alt N", "new topic"],
+    ["Alt M", "type a message"],
+    ["Ctrl F / Alt F", "filter topics"],
+    ["Ctrl G / Ctrl ⇧ G", "next / previous match"],
+    ["Ctrl Enter", "send"],
+    ["Esc", "close Settings, then the topic"],
+  ]);
   keysHint.hidden = !desktop;
   // Above the message box's line, however tall the box grows (2026-12-01: the line crossed the hint).
   if (typeof ResizeObserver !== "undefined")

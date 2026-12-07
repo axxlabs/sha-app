@@ -38,12 +38,13 @@ export const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-4-8 8"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
-  down: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>', // the page's title: back to the list
+  keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 };
 
 // A photo for sha (SPEC §7.4): at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
 
-const PANE_MEDIA = "(min-width: 1400px)"; // 30% of it is at least the sheet's 420px; keep in step with style.css
+const PANE_MEDIA = "(min-width: 1400px)"; // the pane is 30% of it, 420 to 520 px; keep in step with style.css
 
 // Tips (SPEC §7.4.44-45): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
 // shows at a time. With a mouse, hovering shows it; with the keyboard, focusing does. A tap pins it on something

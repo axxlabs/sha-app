@@ -136,6 +136,9 @@ export function actTexts(all: Item[]): Map<string, ActState> {
   return out;
 }
 
+/** A group of action lines longer than this folds to its newest line (SPEC §7.4.34). */
+export const FOLD_OVER = 3;
+
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
   const els = new Map<number, HTMLElement>();
@@ -184,6 +187,7 @@ export function chatView(d: ViewDeps) {
     newBelow.hidden = !fresh && toEnd() < 80;
     if (newBelow.hidden) return;
     newBelow.textContent = fresh ? "↓ new" : "↓";
+    newBelow.classList.toggle("only-arrow", !fresh); // a disc while it shows only the arrow
     newBelow.setAttribute("aria-label", open === null ? "Go to the end" : "Go to the end of this topic");
     // Just above the chat's bottom edge: over the message box at the bottom, never on it.
     newBelow.style.bottom = `${Math.max(0, window.innerHeight - d.scroller.getBoundingClientRect().bottom) + 14}px`;
@@ -502,8 +506,61 @@ export function chatView(d: ViewDeps) {
     want.push(d.composer);
     const bar = promptBar(t);
     if (bar) want.push(bar);
-    place(el, want);
+    place(el, foldActs(want));
     return el;
+  }
+
+  // A group of more than 3 action lines folds (SPEC §7.4.34): "N more", then the group's newest line, which follows
+  // the run as it goes on. A press shows the other lines, with the fade of what opens (motion.ts); a second press
+  // folds them again. Each group keeps its choice, by its first line.
+  const unfolded = new WeakSet<HTMLElement>();
+  const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement }>();
+  function foldActs(want: Node[]): Node[] {
+    const isAct = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("act");
+    const out: Node[] = [];
+    for (let i = 0; i < want.length; ) {
+      if (!isAct(want[i])) {
+        out.push(want[i++]);
+        continue;
+      }
+      let j = i;
+      while (isAct(want[j])) j++;
+      const group = want.slice(i, j) as HTMLElement[];
+      i = j;
+      if (group.length <= FOLD_OVER) {
+        for (const g of group) g.hidden = false;
+        out.push(...group);
+        continue;
+      }
+      const first = group[0];
+      let f = folders.get(first);
+      if (!f) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "act-more";
+        const chev = document.createElement("span");
+        chev.className = "chev";
+        chev.setAttribute("aria-hidden", "true");
+        chev.textContent = "\u203a";
+        const words = document.createElement("span");
+        words.className = "words";
+        button.append(chev, words);
+        button.onclick = () => {
+          if (unfolded.has(first)) unfolded.delete(first);
+          else unfolded.add(first);
+          invalidate();
+        };
+        folders.set(first, (f = { button, words }));
+      }
+      const shown = unfolded.has(first);
+      const rest = group.length - 1;
+      f.button.setAttribute("aria-expanded", String(shown));
+      f.words.textContent = shown ? "Fewer" : `${rest} more`;
+      f.button.setAttribute("aria-label", shown ? "Show only the newest action line" : `Show ${rest} more action lines`);
+      group.forEach((g, k) => (g.hidden = !shown && k < group.length - 1));
+      out.push(f.button, ...group);
+    }
+    return out;
   }
 
   /** The prompt bar (SPEC §7.4.40-42): 2 px on the window's bottom edge while the topic is open, its full width the

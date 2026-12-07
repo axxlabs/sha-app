@@ -9,19 +9,31 @@
   --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
   --accent: #E8A33D; --accent-soft: #FBEBD0; --on-accent: #1D1D1B;
   --base: 18px; --lh: 1.55; --block: 24px; --gutter: 24px; --col: 600px;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  /* The width a pane takes from the page (0 without one), and the part of it the page's column moves for. */
+  --pane: 0px; --app-right: 0px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E;
-    --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; }
+    --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17;
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
 @media (max-width: 640px) { :root { --base: 17px; --lh: 1.5; --block: 20px; } }
+/* The column grows with a wide window, to 900 px, only while there is room: beside the key hints, and beside an
+   open pane (520 px) with the column still (1,640 px or more): 100vw - 2 x 520 - 2 x 24. 900 px from 1,988 px. */
+@media (min-width: 1689px) { :root { --col: clamp(600px, calc(100vw - 1088px), 900px); } }
+/* At the widest steps, the text a little larger and more open, so a line keeps to about 90 characters. */
+@media (min-width: 1840px) { :root { --base: 19px; --lh: 1.6; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
   font: var(--base)/var(--lh) -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   letter-spacing: -0.01em; -webkit-text-size-adjust: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width: 18px; height: 18px; margin: 0; flex: none; }
+/* One focus ring; outline: none only where another state shows the focus. */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 a { color: inherit; text-underline-offset: 3px; }
 #app { height: 100%; display: flex; flex-direction: column; }
 svg { flex: none; }
@@ -36,9 +48,10 @@ svg { flex: none; }
   background: none; font-size: 15px; font-weight: 600; color: var(--muted); }
 .page-title .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-title svg { width: 14px; height: 14px; stroke-width: 1.7; }
+.page-title:hover, .page-title:focus-visible { color: var(--ink); outline: none; }
 /* A different topic needs input or has something new, while the list is hidden. */
 .page-title .elsewhere { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-.right { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.right { margin-left: auto; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .status { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); min-width: 0; cursor: default; }
 /* The computer's name: at most 12 characters show; a long press slides the rest along (main.ts). */
 .status .home { display: inline-block; max-width: 12ch; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -47,13 +60,17 @@ svg { flex: none; }
 .status:focus-visible, .status.tip-on { outline: none; color: var(--ink); }
 .menu-btn, .icon-btn { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: none; color: var(--ink); padding: 0; }
+.menu-btn { color: var(--muted); }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { color: var(--ink); }
 .menu-btn svg, .icon-btn svg { width: 18px; height: 18px; stroke-width: 1.7; }
 /* The menu: the one surface with a frame and a shadow. */
-.menu { position: absolute; z-index: 20; top: calc(100% + 4px); right: 16px; width: 200px; display: flex; flex-direction: column;
-  padding: 4px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
-.menu [role="menuitem"] { height: 44px; padding: 0 16px; border: 0; background: none; text-align: left; font-size: var(--base); }
+.menu { position: absolute; z-index: 20; top: calc(100% - 4px); right: 12px; width: 184px; display: flex; flex-direction: column;
+  padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); }
+.menu [role="menuitem"] { height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 15px; }
 .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--soft); outline: none; }
 @media (max-width: 640px) {
+  .menu [role="menuitem"] { height: 44px; }
   .top { height: calc(48px + env(safe-area-inset-top)); }
   .page-title { margin-top: 2px; max-width: calc(100% - 128px); }
   /* The phone's list: the wordmark large; in a topic, only its dot. */
@@ -73,7 +90,9 @@ svg { flex: none; }
 #app.wrong-version > :not(header):not(.version) { display: none; }
 
 /* ---- The page: one column, bottom first (stick.ts); overflow-anchor: none, as stick.ts keeps the view */
-.chat { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; display: flex; flex-direction: column; }
+.chat { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; display: flex; flex-direction: column;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
 .col { margin: auto auto 0; width: 100%; max-width: calc(var(--col) + 2 * var(--gutter)); padding: 0 var(--gutter) var(--block);
   display: flex; flex-direction: column; }
 
@@ -82,7 +101,6 @@ svg { flex: none; }
 .col > .fold { display: flex; align-items: center; gap: 12px; height: 48px; flex: none; width: 100%; padding: 0; cursor: pointer;
   text-align: left; color: var(--ink); }
 .col > .fold:hover .title, .col > .fold:focus-visible .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
-.col > .fold:focus-visible { outline: 2px solid var(--line); outline-offset: 2px; }
 .col > .fold.waiting { font-weight: 600; }
 .fold .st { flex: none; width: 18px; display: flex; justify-content: center; align-items: center; }
 /* One line, however long the title: it shrinks first (basis 0), so its icons never wrap below it. */
@@ -116,20 +134,27 @@ svg { flex: none; }
 .topic-box { display: flex; flex-direction: column; padding-top: var(--block); }
 .topic-box > * + * { margin-top: var(--block); }
 .topic-box > .act + .act { margin-top: 0; }
+/* A group of action lines, folded (view.ts): "N more", then its newest line, as one block. */
+.topic-box > .act-more + .act { margin-top: 0; }
 .topic-box > .act + :not(.act) { margin-top: 8px; }
 .topic-box > .remove { align-self: flex-end; }
 .topic-box > .remove + * { margin-top: 0; }
 /* The person's words: on the right, on a faint tint (SPEC §7.4.94); sha's stay on the page, left. */
-.me { align-self: flex-end; max-width: 85%; padding: 8px 14px; border-radius: 14px; background: var(--soft);
+.me { align-self: flex-end; max-width: 85%; padding: 8px 16px; border-radius: 22px; background: var(--soft);
   white-space: pre-wrap; overflow-wrap: anywhere; }
 .me.pending { color: var(--muted); }
 .me .note { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 4px; }
 .me .note::before, .me .note::after { content: none; }
-.me img.photo { display: block; max-width: min(260px, 100%); border: 1px solid var(--line); margin-bottom: 8px; }
+.me img.photo { display: block; max-width: min(260px, 100%); border: 0; border-radius: 8px; margin-bottom: 8px; }
 .sha { overflow-wrap: anywhere; }
 .sha-turn { display: flex; flex-direction: column; gap: 8px; }
-.sha p { margin: 0 0 .6em; } .sha p:last-child { margin-bottom: 0; }
-.sha ul, .sha ol { margin: .2em 0 .6em; padding-left: 1.3em; }
+.sha p { margin: 0 0 12px; } .sha p:last-child { margin-bottom: 0; }
+.sha ul, .sha ol { margin: 4px 0 12px; padding-left: 24px; }
+.sha li + li { margin-top: 4px; }
+.sha p, .sha li { text-wrap: pretty; }
+/* 600 is the strong weight; 700 is the wordmark's only. */
+.sha strong, .sha b { font-weight: 600; }
+.sha h1, .sha h2, .sha h3, .sha h4 { margin: 16px 0 4px; font-size: var(--base); font-weight: 600; line-height: var(--lh); }
 .sha code { background: var(--soft); padding: 1px 4px; font-size: .9em; }
 .sha pre { background: var(--soft); padding: 8px 12px; overflow-x: auto; }
 .sha table { border-collapse: collapse; font-size: 15px; display: block; overflow-x: auto; }
@@ -142,11 +167,22 @@ svg { flex: none; }
 .older { align-self: center; font-size: 13px; color: var(--muted); background: none; border: 0; text-decoration: underline; }
 
 /* What sha did (SPEC §7.4.34-36): one muted line each, the computer's words, a glyph. */
-.act { align-self: flex-start; max-width: 100%; margin: 0; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
-.act .tick { color: var(--ok); margin-right: 8px; }
+/* The glyph in a slot of 18 px (as the list's); a wrapped line hangs under its words. ✓ is the normal case: faint. */
+.act { align-self: stretch; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px;
+  font-size: 15px; line-height: 24px; color: var(--muted); overflow-wrap: anywhere; }
+.act .tick { margin: 0; text-align: center; font-size: 13px; color: var(--faint); }
 .act.failed > .tick { color: var(--warn); }
+/* The control of a folded group: as quiet as the lines, 24 px in the text, a 44 px target. */
+.act-more { align-self: flex-start; display: grid; grid-template-columns: 18px auto; column-gap: 8px; align-items: center;
+  min-height: 44px; margin-bottom: -10px; padding: 0; border: 0; background: none; font-size: 15px; line-height: 24px;
+  color: var(--muted); text-align: left; cursor: pointer; }
+.topic-box > * + .act-more { margin-top: calc(var(--block) - 10px); }
+.act-more .chev { text-align: center; font-size: 13px; color: var(--faint); transition: transform .15s; }
+.act-more[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.act-more:hover .words, .act-more:focus-visible .words { text-decoration: underline; text-decoration-color: var(--line); }
+@media (prefers-reduced-motion: reduce) { .act-more .chev { transition: none; } }
 /* A for_each's items' lines, under its line: indented, a hairline on their left. */
-.act-subs { display: flex; flex-direction: column; margin: 4px 0 4px 4px; padding-left: 12px; border-left: 1px solid var(--line); }
+.act > .act-subs { grid-column: 2; display: flex; flex-direction: column; margin: 4px 0; padding-left: 12px; border-left: 1px solid var(--line); }
 .act-subs > .act { align-self: stretch; }
 /* The harness telling the person something about the topic (SPEC §4.1): a muted line across the column. */
 .note { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
@@ -190,18 +226,16 @@ svg { flex: none; }
 /* A tick's row: the mark first, its words beside it (dense flow puts the dd back on the dt's row). */
 .card dt.tick { grid-column: 2; color: var(--ink); line-height: inherit; } .card dd.tick { grid-column: 1; justify-self: end; color: var(--ok); font-weight: 600; }
 .card dd.long { white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
-.card dd input[type="checkbox"] { width: 18px; height: 18px; margin: 0; }
 .card textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); color: inherit; padding: 8px; font: inherit; resize: vertical; min-height: 8em; }
 .card input { width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; outline: none; }
 .card input:focus { border-bottom-color: var(--ink); }
-.card input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--accent); }
+.card input[type="checkbox"] { width: 18px; min-height: 0; padding: 0; }
 .card .actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .card .actions button { min-height: 44px; padding: 0 12px; border: 0; background: none; font-size: 17px; color: var(--muted); }
 .card .actions button:hover:not(:disabled) { color: var(--ink); }
 .card .actions button.primary { padding: 0 24px; margin-right: 8px; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .card .actions button:disabled { opacity: .5; cursor: default; }
 .card .always { margin-left: auto; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--muted); cursor: pointer; }
-.card .always input { width: 18px; height: 18px; margin: 0; }
 .card .state { font-size: 13px; font-weight: 600; color: var(--muted); }
 .card .state:empty { display: none; }
 .card > .btn { align-self: flex-start; }
@@ -218,7 +252,7 @@ svg { flex: none; }
 /* The tip (dom.ts tip): one popup for the whole app, under what it's about, or above it (.up) with no room below. */
 .tip { position: fixed; z-index: 30; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0;
   font-size: 13px; line-height: 1.4; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
-  border-radius: 14px; padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
+  border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
 .tip[hidden] { display: none; }
 /* A long press shows a tip or the whole title (dom.ts longPress): no text selection or callout menu meanwhile. */
 [data-press] { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
@@ -276,13 +310,16 @@ svg { flex: none; }
 .attachment button svg { width: 16px; height: 16px; }
 
 /* ↓ / ↓ new (SPEC §7.4.21-22): over the bottom of the page while its end is below the screen. */
-.new-below { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 15; min-width: 44px; min-height: 44px;
-  padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink); font-size: 15px; cursor: pointer; }
+/* Over the middle of the column, whatever a pane takes. */
+.new-below { position: fixed; left: calc((100% - var(--app-right)) / 2); transform: translateX(-50%); bottom: 24px; z-index: 15; min-width: 44px; min-height: 44px;
+  padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--muted); font-size: 15px; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.08); }
+.new-below.only-arrow { width: 44px; padding: 0; }
 .new-below[hidden] { display: none; }
 
 /* The context bar (SPEC §7.4.40-42): 2 px across the window, 2 px above its bottom edge (a phone: 20 px above it), no label;
    its numbers are its name and its tip. The target is taller than the bar. */
-.prompt-line { position: fixed; z-index: 4; left: 0; right: 0; bottom: env(safe-area-inset-bottom); height: 16px; padding-bottom: 2px;
+.prompt-line { position: fixed; z-index: 4; left: 0; right: var(--pane); bottom: env(safe-area-inset-bottom); height: 16px; padding-bottom: 2px;
   box-sizing: border-box; display: flex; align-items: flex-end; cursor: default; }
 .prompt-line:focus-visible, .prompt-line.tip-on { outline: none; }
 .prompt-line:focus-visible .prompt-bar, .prompt-line.tip-on .prompt-bar { height: 4px; }
@@ -301,10 +338,19 @@ svg { flex: none; }
 }
 
 /* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
-.keys-hint { position: fixed; left: 24px; bottom: calc(var(--composer-h, 76px) + 16px); width: 200px; display: none; flex-direction: column; gap: 4px;
-  font-size: 13px; line-height: 1.4; color: var(--faint); pointer-events: none; user-select: none; }
-.keys-hint kbd { font: inherit; font-weight: 500; }
-@media (min-width: 1280px) { .keys-hint:not([hidden]) { display: flex; } body.with-pane .keys-hint { display: none; } }
+/* The keys (keys.ts): a quiet glyph in the margin; over it, or focused, the list in two columns, keys then words.
+   From 1,440 px: the open list (about 300 px) never touches the column. */
+.keys-hint { position: fixed; left: 12px; bottom: calc(var(--composer-h, 76px) + 8px); z-index: 3; display: none;
+  flex-direction: column; align-items: flex-start; gap: 4px; }
+.keys-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0;
+  background: none; color: var(--faint); }
+.keys-btn svg { width: 18px; height: 18px; stroke-width: 1.5; }
+.keys-btn:hover, .keys-btn[aria-expanded="true"] { color: var(--muted); }
+.keys-list { display: grid; grid-template-columns: max-content max-content; column-gap: 12px; row-gap: 4px; padding: 0 12px;
+  font-size: 13px; line-height: 20px; color: var(--faint); white-space: nowrap; user-select: none; }
+.keys-list > div { display: contents; }
+.keys-list kbd { font: inherit; font-weight: 400; color: var(--muted); }
+@media (min-width: 1440px) { .keys-hint:not([hidden]) { display: flex; } body.with-pane .keys-hint { display: none; } }
 
 /* The schedule strip (SPEC §7.4.23-24): muted text between hairlines, no box. */
 .strip { border-top: 1px solid var(--line); color: var(--muted); padding: 8px 0 0; font-size: 15px; }
@@ -366,15 +412,24 @@ dialog.ask::backdrop { background: rgba(0,0,0,.3); }
 dialog.ask p { margin: 0 0 16px; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 @media (min-width: 1400px) {
-  body.with-pane #app { margin-right: 30vw; }
-  body.with-pane dialog.sheet { position: fixed; inset: 0 0 0 auto; margin: 0; width: 30vw; max-height: none;
+  body.with-pane { --pane: clamp(420px, 30vw, 520px); --app-right: var(--pane); }
+  body.with-pane #app { margin-right: var(--app-right); }
+  body.with-pane dialog.sheet { position: fixed; inset: 0 0 0 auto; margin: 0; width: var(--pane); max-height: none;
     height: 100%; border: 0; border-left: 1px solid var(--line); border-radius: 0; overflow-y: auto; z-index: 5; }
   body.with-pane .sheet-in > header { padding-top: calc(24px + env(safe-area-inset-top)); }
 }
-.sheet-in { padding: 0 24px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 24px; }
+/* From 1,640 px the column (648 px) and the pane fit side by side: the column stays still; only the header's right
+   part moves off the pane. */
+@media (min-width: 1640px) {
+  body.with-pane { --app-right: 0px; }
+  body.with-pane .top { padding-right: calc(var(--pane) + 12px); }
+  body.with-pane .menu { right: calc(var(--pane) + 12px); }
+}
+.sheet-in { padding: 0 24px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.sheet-in p { margin: 0; }
 .sheet-in header { display: flex; justify-content: space-between; align-items: center; }
 /* The panel's title and its close button stay at the top while it scrolls, so it closes from anywhere. */
-.sheet-in > header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 16px 0 8px; }
+.sheet-in > header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0 4px; }
 .sheet-in h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .sheet-in section { display: flex; flex-direction: column; gap: 8px; }
 .sheet-in h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -393,7 +448,10 @@ dialog.ask p { margin: 0 0 16px; }
 .btn.danger { color: var(--warn); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger-fill { background: var(--warn); border-color: var(--warn); color: var(--bg); }
-select { min-height: 36px; border: 1px solid var(--line); background: var(--bg); border-radius: 0; padding: 0 8px; font-size: 15px; }
+/* A choice: its text and a small chevron, no frame. */
+select { appearance: none; -webkit-appearance: none; min-height: 44px; border: 0; border-radius: 0; padding: 0 20px 0 0; font-size: 15px;
+  color: var(--ink); cursor: pointer; background: var(--chev) no-repeat right 0 center / 14px; }
+select option { background: var(--bg); color: var(--ink); }
 .fine { font-size: 13px; color: var(--muted); }
 .report-draft { white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--soft); border: 0; padding: 12px; max-height: 40vh; overflow: auto; margin: 0; }
@@ -416,12 +474,10 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .site-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .site-actions input[type="text"] { width: 11em; min-height: 36px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; padding: 0; }
 .trust { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
-.trust input { width: 18px; height: 18px; accent-color: var(--accent); }
 /* Open links: the choice under its label */
 .row.col-row { flex-direction: column; align-items: stretch; }
 /* Settings → Model: a row per model, its radio, Download, or progress and Cancel on the right */
 .model-row > span:first-child { flex: 1; min-width: 0; }
-.model-row input[type="radio"] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 .model-row .btn { flex: none; white-space: nowrap; }
 .model-progress { display: flex; align-items: center; gap: 8px; flex: none; }
 .model-progress > span { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
@@ -451,16 +507,20 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 /* Security (SPEC §5.7): one row per place: who, how often it asked, the trust */
 .security .places { display: flex; flex-direction: column; }
 /* Four fixed columns, so the counts and dropdowns line up: who, asked, trust, ⋯ */
-.security .place { display: grid; grid-template-columns: minmax(0, 1fr) 72px 140px 24px; align-items: center; gap: 8px; min-height: 44px;
-  border-bottom: 1px solid var(--line); font-size: 15px; }
+.security .place { display: grid; grid-template-columns: minmax(0, 1fr) 56px 148px 24px; align-items: center; column-gap: 16px; min-height: 44px;
+  font-size: 15px; }
+@media (max-width: 640px) { .security .place { grid-template-columns: minmax(0, 1fr) 40px 128px 24px; column-gap: 8px; } }
 .security .place .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .security .place .who small { color: var(--muted); margin-left: 8px; font-size: 13px; }
-.security .place .asked { color: var(--muted); font-size: 13px; white-space: nowrap; text-align: right; }
-.security .place select { width: 100%; min-width: 0; font-size: 13px; padding: 0 4px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
-.security .place select.on { color: var(--ink); border-color: var(--ink); }
-.security .link-btn { flex: none; border: 0; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; padding: 0; min-height: 36px; cursor: pointer; }
+.security .place .asked { color: var(--muted); font-size: 13px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.security .place select { width: 100%; min-width: 0; color: var(--muted); }
+.security .place select.on { color: var(--ink); }
+.security .link-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent;
+  color: var(--muted); padding: 0; min-height: 36px; cursor: pointer; }
+.security .link-btn svg { width: 16px; height: 16px; }
+.security .link-btn:hover, .security .link-btn[aria-expanded="true"] { color: var(--ink); }
 .security .place-links { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 8px 12px; font-size: 13px; }
-.security .place-links select { padding: 0 4px; border: 1px solid var(--line); background: transparent; color: var(--ink); align-self: flex-start; }
+.security .place-links select { align-self: flex-start; }
 .security .member { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .security .member small { color: var(--muted); margin-left: 8px; }
 .security .member .btn { font-size: 13px; min-height: 32px; padding: 0 12px; }
@@ -470,10 +530,12 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .security .place.heads .sort:nth-child(2) { text-align: right; }
 .security .place.heads .sort.on { color: var(--ink); }
 /* Security's one switch (SPEC §5.7): the box first, then what it does. */
-.row.open-any { justify-content: flex-start; cursor: pointer; }
+.row.open-any { justify-content: flex-start; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 0; cursor: pointer; }
+.row.open-any input { margin-top: 3px; }
 /* Security's filter: narrows the rows as the person types. */
-.security .filter { display: block; width: 100%; min-height: 44px; margin: 8px 0 4px; padding: 0;
-  font-size: 15px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; }
+/* No line of its own: the heads' line is under it, the table's one line. */
+.security .filter { display: block; width: 100%; min-height: 44px; margin: 0; padding: 0;
+  font-size: 15px; border: 0; background: none; color: var(--ink); outline: none; }
 /* Settings → Connections: a row per account, its address cut short so Disconnect stays on screen; then Add */
 .row.account > span:first-child { flex: 1; min-width: 0; }
 .row.account .address { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -512,7 +574,8 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 /* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
 :root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E; --faint: #7C7C80;
-  --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; color-scheme: dark; }
+  --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; color-scheme: dark;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 :root[data-mode="dark"][data-theme="sea-glass"] { --accent: #38B2A3; --on-accent: #111; --accent-soft: #16302C; }
 :root[data-mode="dark"][data-theme="lavender-haze"] { --accent: #9584EC; --on-accent: #111; --accent-soft: #2A2442; }
 :root[data-mode="dark"][data-theme="terracotta-sun"] { --accent: #E07A4C; --on-accent: #111; --accent-soft: #3D2218; }

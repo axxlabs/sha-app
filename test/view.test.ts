@@ -199,6 +199,32 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(lines[3].querySelector(".act-subs > .act")?.textContent).toBe("\u2717Opened order 7");
   });
 
+  it("a group of more than 3 action lines folds to its newest line and 'N more'; a press shows them all, a second folds them", () => {
+    const { view, col } = setup();
+    const act = (text: string) => ({ seq: ++n, ts: T + n, t: "act", text, topic: 1 }) as Item;
+    view.add([me(1, T, "news"), act("Line 1"), act("Line 2"), act("Line 3")]);
+    view.open(1);
+    const lines = () => [...col.querySelectorAll(".topic-box > .act")] as HTMLElement[];
+    const shownLines = () => lines().filter((el) => !el.hidden).map((el) => el.querySelector(".act-text")?.textContent);
+    const more = () => col.querySelector(".topic-box > .act-more") as HTMLButtonElement | null;
+    expect(more()).toBeNull(); // 3 lines: no fold
+    expect(shownLines()).toEqual(["Line 1", "Line 2", "Line 3"]);
+    view.add([act("Line 4")]);
+    expect(shownLines()).toEqual(["Line 4"]);
+    expect(more()?.textContent).toBe("›3 more");
+    expect(more()?.nextElementSibling).toBe(lines()[0]); // above the group's lines
+    view.add([act("Line 5")]); // the newest line follows the run
+    expect(shownLines()).toEqual(["Line 5"]);
+    expect(more()?.textContent).toBe("›4 more");
+    more()!.click();
+    expect(shownLines()).toEqual(["Line 1", "Line 2", "Line 3", "Line 4", "Line 5"]);
+    expect(more()?.getAttribute("aria-expanded")).toBe("true");
+    view.add([sha(1, T + 99, "done"), act("Other group 1"), act("Other group 2")]);
+    expect(shownLines()).toEqual(["Line 1", "Line 2", "Line 3", "Line 4", "Line 5", "Other group 1", "Other group 2"]); // each group its own
+    more()!.click();
+    expect(shownLines()).toEqual(["Line 5", "Other group 1", "Other group 2"]);
+  });
+
   it("a topic whose message waits for another topic says which, by its title, and why, on its line and at its end", () => {
     const { view, col } = setup({ 2: 1 });
     view.add([me(1, T, "book a table"), { seq: ++n, ts: T + 5, t: "approval", id: "c1", topic: 1 } as Item, me(2, T + 60, "weather?")]);

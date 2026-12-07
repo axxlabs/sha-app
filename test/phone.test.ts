@@ -231,7 +231,7 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
       expect(await items.allInnerTexts()).toEqual(["Filter", "Security", "Memory", "Settings"]);
       for (const item of await items.all()) expect((await item.boundingBox())!.height).toBe(44);
       const list = (await page.locator(".menu").boundingBox())!;
-      expect(list.width).toBe(200);
+      expect(list.width).toBe(184);
       expect(list.x + list.width).toBeLessThanOrEqual(width);
       await page.touchscreen.tap(width / 2, 600); // elsewhere: it closes
       expect(await page.locator(".menu").isVisible()).toBe(false);

@@ -109,7 +109,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     "div",
     { class: "sheet-in security" },
     h("header", {}, h("h2", {}, "Security"), close),
-    h("p", { class: "fine" }, "Where sha asked you first, and how often. Choose how far it may go there without asking."),
+    h("p", { class: "fine" }, "Where sha asked first, and how often. How far it may go there without asking."),
     openAnyRow,
     filterBox,
     list,
@@ -185,7 +185,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
                 "div",
                 { class: "place" },
                 tip(h("span", { class: "who" }, p.name, p.how && p.how !== "site" ? h("small", {}, p.how) : ""), p.dest),
-                h("small", { class: "asked" }, `asked ${p.count}×`),
+                h("small", { class: "asked" }, `${p.count}×`),
                 pick,
               );
               if (!p.person) {
@@ -193,7 +193,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
                 return row;
               }
               // A person: "Same person as…" links this row to another; each linked chat or address can be split off.
-              const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, "aria-expanded": "false" }, "⋯");
+              const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, "aria-expanded": "false" }, icon(ICONS.more));
               row.append(more);
               const panel = h("div", { class: "place-links", hidden: "" });
               const send = async (msg: Record<string, unknown>) => {
@@ -217,7 +217,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
               };
               return h("div", {}, row, panel);
             })
-          : [h("p", { class: "fine" }, "Nothing yet. Each time sha asks you before doing something, it shows here.")]),
+          : [h("p", { class: "fine" }, "Nothing yet. Each place sha asks about shows here.")]),
         ...(items.length && !rows.length ? [h("p", { class: "fine" }, "Nothing matches.")] : []),
       );
     },
