@@ -62,6 +62,34 @@ describe("bottom first (SPEC §7.4 \"Scrolling\")", () => {
     expect(stick.pinned()).toBe(false);
   });
 
+  it("at the bottom, what the person opens grows down from what they pressed; what comes by itself still sticks", () => {
+    const b = box([200, 200, 200, 200]);
+    const stick = bottomStick(b.scroller, b.content);
+    b.scroll(b.end()); // 500: the last row's top at 100 on screen
+    b.hs.push(100); // a new message comes: at the end
+    b.content.append(document.createElement("p"));
+    stick.check();
+    expect(b.top()).toBe(b.end());
+    expect(stick.pinned()).toBe(true);
+    // A press on Details in the row now at the screen's top; its records open under it.
+    const row = b.content.children[3] as HTMLElement;
+    const details = row.appendChild(document.createElement("button"));
+    details.getBoundingClientRect = () => row.getBoundingClientRect();
+    const before = row.getBoundingClientRect().top;
+    details.addEventListener("click", () => (b.hs[3] = 500));
+    details.click();
+    stick.check();
+    expect(row.getBoundingClientRect().top).toBe(before); // still where it was pressed
+    expect(b.top()).toBeLessThan(b.end()); // grew downwards, past the screen's end
+    expect(stick.pinned()).toBe(false);
+    // Back at the bottom, it sticks again.
+    b.scroll(b.end());
+    b.hs.push(100);
+    b.content.append(document.createElement("p"));
+    stick.check();
+    expect(b.top()).toBe(b.end());
+  });
+
   it("a sheet read from its top doesn't follow what grows under it", () => {
     const b = box([100, 100]);
     const stick = bottomStick(b.scroller, b.content, { fit: "top" });
