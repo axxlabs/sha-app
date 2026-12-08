@@ -198,6 +198,36 @@ describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC
       await page.close();
     });
 
+    it(`in dark, the colour slider's track is dark: the stops as the accent shows in dark, at ${width}px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true, colorScheme: "dark" });
+      await page.route(`${base}/settings.html`, (r) => r.fulfill({ contentType: "text/html", body: SETTINGS.replace('appearance: "light"', 'appearance: "auto"') }));
+      await page.goto(`${base}/settings.html`);
+      await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+      const slider = page.locator("input.hue");
+      expect(await slider.getAttribute("data-mode")).toBe("dark");
+      // the rendered track, sampled along its middle: no pixel near white
+      await slider.scrollIntoViewIfNeeded();
+      const shot = await slider.screenshot();
+      const brightest = await page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height });
+        const g = c.getContext("2d")!;
+        g.drawImage(img, 0, 0);
+        const y = Math.floor(img.height / 2);
+        let max = 0;
+        // past the thumb at the left: the track's own colours
+        for (let x = Math.floor(img.width * 0.15); x < img.width - 8; x++) {
+          const [r, gg, bb] = g.getImageData(x, y, 1, 1).data;
+          max = Math.max(max, (r + gg + bb) / 3);
+        }
+        return max;
+      }, shot.toString("base64"));
+      expect(brightest).toBeLessThan(215); // white is 255
+      await page.close();
+    });
+
     it(`the buttons in rows: one size, on one line, on the right; text size above one colour slider, at ${width}px`, async () => {
       const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
       await page.route(`${base}/settings.html`, (r) => r.fulfill({ contentType: "text/html", body: SETTINGS }));
@@ -218,6 +248,7 @@ describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC
       expect(await sheet.locator('[aria-label="Text size"] [aria-checked="true"]').innerText()).toBe("Large");
       const slider = sheet.locator('input.hue[type="range"]');
       expect(await slider.getAttribute("max")).toBe("72");
+      expect(await slider.getAttribute("data-mode")).toBe("light");
       const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
       await slider.fill("0");
       expect(await accent()).toMatch(/^#(\w\w)\1\1$/); // grey

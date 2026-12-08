@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../src/client";
-import { INK, MUTED, STOPS, contrast, palette, stopOf } from "../src/hue";
+import { INK, MUTED, STOPS, contrast, luminance, palette, stopOf, track } from "../src/hue";
 import { DEFAULT_THEME, stopFor } from "../src/themes";
 
 describe("the colour slider (SPEC §7.4)", () => {
@@ -32,6 +32,17 @@ describe("the colour slider (SPEC §7.4)", () => {
         expect(contrast(q.line, bg), at).toBeLessThan(2); // a hairline stays a hairline
       }
     }
+  });
+
+  it("in dark, the track is each stop's dark accent, and none of them is near white", () => {
+    const dark = track("dark");
+    for (let p = 0; p < STOPS; p++) {
+      expect(dark).toContain(palette(p, "dark").accent);
+      expect(luminance(palette(p, "dark").accent), `stop ${p}`).toBeLessThan(0.5); // white is 1
+    }
+    expect(track("light")).toContain(palette(1, "light").accent);
+    expect(css).toMatch(/input\.hue::-webkit-slider-runnable-track \{[^}]*background: var\(--track/);
+    expect(css).toMatch(/input\.hue::-moz-range-track \{[^}]*background: var\(--track/);
   });
 
   it("an old named colour moves to the nearest stop; the default is the old default's", () => {

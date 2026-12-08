@@ -104,7 +104,7 @@ const SPEC: Record<"light" | "dark", Record<Band, Record<keyof Omit<Palette, "on
   },
   dark: {
     grey: { accent: [0.66, 0], accentSoft: [0.32, 0], soft: [0.3, 0], fill: [0.31, 0], line: [0.37, 0] },
-    pastel: { accent: [0.84, 0.07], accentSoft: [0.32, 0.03], soft: [0.3, 0.014], fill: [0.31, 0.016], line: [0.37, 0.02] },
+    pastel: { accent: [0.72, 0.075], accentSoft: [0.32, 0.03], soft: [0.3, 0.014], fill: [0.31, 0.016], line: [0.37, 0.02] },
     vivid: { accent: [0.72, 0.15], accentSoft: [0.33, 0.05], soft: [0.31, 0.024], fill: [0.32, 0.028], line: [0.38, 0.035] },
   },
 };
@@ -118,6 +118,12 @@ export function palette(pos: number, mode: "light" | "dark"): Palette {
   // The text on the accent: near-black or white, whichever reads better.
   const onAccent = contrast(accent, "#111111") >= contrast(accent, "#FFFFFF") ? "#111111" : "#FFFFFF";
   return { accent, onAccent, accentSoft: c("accentSoft"), soft: c("soft"), fill: c("fill"), line: c("line") };
+}
+
+/** The slider's track: each stop's accent as it shows in that appearance, left to right. */
+export function track(mode: "light" | "dark"): string {
+  const stops = Array.from({ length: STOPS }, (_, p) => palette(p, mode).accent);
+  return `linear-gradient(to right, ${stops.map((c, p) => `${c} ${((100 * p) / (STOPS - 1)).toFixed(2)}%`).join(", ")})`;
 }
 
 /** The slider position nearest to a colour: the vivid stop of its hue. */

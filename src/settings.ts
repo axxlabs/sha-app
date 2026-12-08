@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Settings (SPEC §7.4).
 import { APPEARANCES, SIZES, applyTheme, stopFor } from "./themes";
-import { STOPS, palette } from "./hue";
+import { STOPS, track } from "./hue";
 import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, shortFingerprint } from "./client";
 import { BUILD, ICONS, ask, h, icon, longPress, openSheet, reveal, tell } from "./dom";
 import { b64urlDecode } from "./crypto";
@@ -98,10 +98,11 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   const paintSlider = () => {
     const set = document.documentElement.dataset.mode;
     const mode = set === "dark" || (set !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
-    const stops = Array.from({ length: STOPS }, (_, p) => palette(p, mode).accent);
-    slider.style.background = `linear-gradient(to right, ${stops.map((c, p) => `${c} ${((100 * p) / (STOPS - 1)).toFixed(2)}%`).join(", ")})`; // CSSOM, which the CSP allows
+    slider.dataset.mode = mode;
+    slider.style.setProperty("--track", track(mode)); // the stops as they show in this appearance; CSSOM, which the CSP allows
   };
   paintSlider();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", paintSlider); // Auto: the system turned
   slider.oninput = () => applyTheme(slider.value, client.settings.appearance, client.settings.size);
   slider.onchange = async () => {
     client.settings = { ...client.settings, theme: slider.value };
