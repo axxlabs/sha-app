@@ -687,3 +687,91 @@ describe.skipIf(!installed)("a card's Why sha asks on a phone, real CSS (SPEC §
     await page.close();
   });
 });
+
+// A topic's action lines as view.ts draws them: one that didn't work, with its why, and one from an older computer.
+const ACTS = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><div id="app" class="in-topic"><main class="chat"><div class="col"></div></main></div><script type="module">
+import "/src/style.css";
+import { actNode, chatView } from "/src/view.ts";
+const col = document.querySelector(".col");
+const el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
+const composer = el("form", "composer-in");
+composer.append(el("textarea", ""));
+const view = chatView({
+  col, scroller: document.querySelector("main"), working: el("div", "working"), composer, footer: el("footer", ""),
+  node: (it) => it.t === "act" ? actNode(it) : Object.assign(el("div", it.role), { textContent: it.text }),
+  resolve: () => {}, dayLabel: () => "Today", frame: (fn) => fn(), looking: () => true,
+});
+view.add([{ seq: 1, ts: 1796380000, t: "msg", role: "me", text: "Pay the bill", topic: 1 },
+  { seq: 2, ts: 1796380001, t: "act", text: "Read shop.example (didn't work)", failed: true, why: "HTTP 402", topic: 1 },
+  { seq: 3, ts: 1796380002, t: "act", text: "Used old (didn't work)", failed: true, topic: 1 },
+  { seq: 4, ts: 1796380003, t: "msg", role: "sha", text: "The shop asks for payment.", topic: 1 }]);
+view.open(1);
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("a failed action line's why, real CSS (SPEC §7.4.122-124)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  async function open(opts: Parameters<Browser["newPage"]>[0]): Promise<Page> {
+    const page = await browser.newPage(opts);
+    await page.route(`${base}/acts.html`, (r) => r.fulfill({ contentType: "text/html", body: ACTS }));
+    await page.goto(`${base}/acts.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    return page;
+  }
+
+  it("a tap on the ✗ line shows why at 360px; a second tap or a tap elsewhere closes it; a line without a why has no tip", async () => {
+    const page = await open({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    const [failed, old] = await page.locator(".act .act-text").all();
+    const popup = page.locator('[role="tooltip"]');
+    expect(await failed.innerText()).toBe("Read shop.example"); // the line as before
+    await failed.tap();
+    expect(await popup.isVisible()).toBe(true);
+    expect(await popup.innerText()).toBe("HTTP 402");
+    const p = (await popup.boundingBox())!;
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x + p.width).toBeLessThanOrEqual(360);
+    await failed.tap(); // a second tap
+    expect(await popup.isVisible()).toBe(false);
+    await failed.tap();
+    await page.touchscreen.tap(180, 20); // elsewhere
+    expect(await popup.isVisible()).toBe(false);
+    await old.tap(); // from an older computer: no why, no tip
+    expect(await popup.isVisible()).toBe(false);
+    expect(await old.getAttribute("data-tip")).toBeNull();
+    await page.close();
+  });
+
+  it("on a computer, hovering the ✗ line shows why and a click pins it; Escape closes it", async () => {
+    const page = await open({ viewport: { width: 1280, height: 800 } });
+    const [failed, old] = await page.locator(".act .act-text").all();
+    const popup = page.locator('[role="tooltip"]');
+    await old.hover();
+    expect(await popup.count()).toBe(0); // no tip shown yet
+    await failed.hover();
+    expect(await popup.isVisible()).toBe(true);
+    expect(await popup.innerText()).toBe("HTTP 402");
+    await page.mouse.move(640, 20); // away: a hover's tip goes
+    expect(await popup.isVisible()).toBe(false);
+    await failed.click();
+    await page.mouse.move(640, 20);
+    expect(await popup.isVisible()).toBe(true); // pinned
+    await page.keyboard.press("Escape");
+    expect(await popup.isVisible()).toBe(false);
+    await page.close();
+  });
+});

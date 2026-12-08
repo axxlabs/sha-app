@@ -81,6 +81,15 @@ export function tip(el: HTMLElement, content: string | Node, opts: { press?: boo
   return el;
 }
 
+/** Takes `el`'s tip away (one `tip` gave it): it shows no more, and `el` leaves the tab order again. */
+export function untip(el: HTMLElement): void {
+  if (!el.hasAttribute("data-tip")) return;
+  if (anchor === el) hide();
+  delete el.dataset.tip;
+  tipNodes.delete(el);
+  if (el.tabIndex === 0 && !el.matches("button, a[href], input, select, textarea")) el.removeAttribute("tabindex");
+}
+
 /** A long press (450 ms, held still) on `el` runs `action`; when it returns anything but false, the click that
  * follows is dropped and the long touch's menu doesn't open. */
 export function longPress(el: HTMLElement, action: () => boolean | void): void {

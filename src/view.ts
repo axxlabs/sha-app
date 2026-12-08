@@ -5,7 +5,7 @@
 // line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
-import { longPress, reveal, tip } from "./dom";
+import { longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { fadeIn } from "./motion";
@@ -92,24 +92,30 @@ export function itemText(it: Item): string {
 }
 
 /** What a line says and whether its call worked: `failed` from the computer. Its words end in " (didn't work)"
- * for apps from before the flag; with the flag, the glyph says it and the words don't. */
-export type ActState = { text: string; failed: boolean };
+ * for apps from before the flag; with the flag, the glyph says it and the words don't. `why`: why it didn't work,
+ * in a few words (SPEC §7.4.122-124); "" from a computer before it. */
+export type ActState = { text: string; failed: boolean; why: string };
 const DIDNT_WORK = " (didn't work)";
 
 function actState(it: Item): ActState {
   const failed = it.failed === true;
   const text = String(it.text);
-  return { text: failed && text.endsWith(DIDNT_WORK) ? text.slice(0, -DIDNT_WORK.length) : text, failed };
+  const why = failed && typeof it.why === "string" ? it.why.trim() : "";
+  return { text: failed && text.endsWith(DIDNT_WORK) ? text.slice(0, -DIDNT_WORK.length) : text, failed, why };
 }
 
-/** A line's glyph and words: ✓ when its call worked, ✗ when it didn't. */
+/** A line's glyph and words: ✓ when its call worked, ✗ when it didn't, and then its words' tip says why. */
 function showAct(el: HTMLElement, s: ActState): void {
   el.classList.toggle("failed", s.failed);
   el.setAttribute("aria-label", s.failed ? "sha tried, didn't work" : "sha did");
   const tick = el.querySelector(":scope > .tick");
-  const words = el.querySelector(":scope > .act-text");
+  const words = el.querySelector<HTMLElement>(":scope > .act-text");
   if (tick) tick.textContent = s.failed ? "\u2717" : "\u2713";
-  if (words && words.textContent !== s.text) words.textContent = s.text;
+  if (!words) return;
+  if (words.textContent !== s.text) words.textContent = s.text;
+  if (s.why) {
+    if (words.dataset.tip !== s.why) tip(words, s.why);
+  } else untip(words);
 }
 
 /** One thing a request did (SPEC §7.4.34-36): the computer's line, a glyph and its words. A line with an

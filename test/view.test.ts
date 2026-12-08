@@ -200,6 +200,21 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(lines[3].querySelector(".act-subs > .act")?.textContent).toBe("\u2717Opened order 7");
   });
 
+  it("a failed line's words have a tip with why it didn't work; a line without a why has none (SPEC §7.4.122-124)", () => {
+    const { view, col } = setup();
+    const act = (text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts: T + n, t: "act", text, topic: 1, ...extra }) as Item;
+    const state = (text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts: T + n, t: "act_state", id: "sub-1", text, topic: 1, ...extra }) as Item;
+    view.add([me(1, T, "pay"), act("Read shop.example (didn't work)", { failed: true, why: "HTTP 402" }), act("Used old (didn't work)", { failed: true }), act("Read a page", { why: "ignored" })]);
+    view.add([act("Working on a sub-task: Read the orders", { id: "sub-1" })]);
+    view.open(1);
+    const words = () => [...col.querySelectorAll(".topic-box > .act > .act-text")] as HTMLElement[];
+    expect(words().map((el) => el.dataset.tip ?? null)).toEqual(["HTTP 402", null, null, null]);
+    expect(words()[0].textContent).toBe("Read shop.example"); // the line itself as before
+    expect(words()[0].tabIndex).toBe(0);
+    view.add([state("Sub-task stopped", { failed: true, why: "Stopped: the request ran out of steps" })]);
+    expect(words()[3].dataset.tip).toBe("Stopped: the request ran out of steps");
+  });
+
   it("a group of more than 3 action lines folds to its newest line and 'N more'; a press shows them all, a second folds them", () => {
     const { view, col } = setup();
     const act = (text: string) => ({ seq: ++n, ts: T + n, t: "act", text, topic: 1 }) as Item;
