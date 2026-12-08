@@ -4,7 +4,7 @@
 // topic open, the list of topics, oldest to newest by their last message, grouped by day, then Needs input, one
 // line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
-import { type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
+import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
@@ -54,23 +54,25 @@ export const PART_NAMES: Record<string, string> = {
 };
 
 /** The last call's share of its prompt found in the cache, in whole percent; null when the computer didn't say. */
-export function cacheHit(c: LiveContext | undefined): number | null {
+export function cacheHit(c: { cached?: number; new?: number } | undefined): number | null {
   if (!c || c.cached === undefined || c.new === undefined || c.cached + c.new <= 0) return null;
   return Math.round((100 * c.cached) / (c.cached + c.new));
 }
 
 /** The context bar's tip (SPEC §7.4.40-42): the total and every part of the window, then, from a task's
- * latest model call, its cache, speeds, step, cuts, kept results and the sub-task running. */
-export function barLines(size: number, parts: [string, number][], c?: LiveContext): string[] {
+ * latest model call, its cache, speeds, step, cuts, kept results and the sub-task running. `stored`: the topic's
+ * latest request, its last call's cache, for when no call came since the computer started (SPEC §7.4.128). */
+export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix): string[] {
   const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
   const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
   const out = [
     `Context: ${total.toLocaleString()} of ${size.toLocaleString()} tokens (${pct(total)})`,
     ...parts.map(([kind, n]) => `${PART_NAMES[kind] ?? kind}: ${n.toLocaleString()} (${pct(n)})`),
   ];
+  const call = c ?? stored; // no call since the computer started: the one kept with the topic (SPEC §7.4.128)
+  const hit = cacheHit(call);
+  if (hit !== null) out.push(`Last call: cached ${call!.cached!.toLocaleString()}, new ${call!.new!.toLocaleString()} (${hit}% hit)`);
   if (!c) return out;
-  const hit = cacheHit(c);
-  if (hit !== null) out.push(`Last call: cached ${c.cached!.toLocaleString()}, new ${c.new!.toLocaleString()} (${hit}% hit)`);
   const speeds = [c.read !== undefined ? `reading ${c.read.toLocaleString()} tok/s` : "", c.write !== undefined ? `writing ${c.write.toLocaleString()} tok/s` : ""].filter(Boolean).join(", ");
   if (speeds) out.push(speeds[0].toUpperCase() + speeds.slice(1));
   if (c.step !== undefined) out.push(c.steps ? `Step ${c.step} of ${c.steps}` : `Step ${c.step}`);
@@ -608,7 +610,7 @@ export function chatView(d: ViewDeps) {
       el.append(bar);
       bars.set(t.n, (b = { el, bar }));
     }
-    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c)].join("\n"); // its number first (SPEC §7.4)
+    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt)].join("\n"); // its number first (SPEC §7.4)
     tip(b.el, full); // the whole list, wherever on the bar it's hovered or tapped
     b.el.setAttribute("aria-label", full.replaceAll("\n", "; "));
     const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];

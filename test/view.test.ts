@@ -514,6 +514,26 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect((col.querySelector(".prompt-line") as HTMLElement).dataset.tip).toContain("(0% hit)");
   });
 
+  it("with no call since the computer started, the tip shows the cache kept with the topic (SPEC §7.4.128)", () => {
+    const { view, col } = setup();
+    view.add([me(1, T, "hi")]);
+    view.topics([{ topic: 1, title: "Hi", state: "", prompt: { window: 1000, parts: [["request", 500]], cached: 450, new: 50 } } as never]);
+    view.open(1);
+    const row = col.querySelector(".prompt-line") as HTMLElement;
+    expect(row.dataset.tip!.split("\n")).toEqual(["Topic 1", "Context: 500 of 1,000 tokens (50%)", "This request: 500 (50%)", "Last call: cached 450, new 50 (90% hit)"]);
+    view.context({ topic: 1, tokens: 500, window: 1000, parts: [["request", 500]], cached: 100, new: 400 }); // a new call wins
+    expect(row.dataset.tip).toContain("Last call: cached 100, new 400 (20% hit)");
+    expect(row.dataset.tip).not.toContain("90% hit");
+  });
+
+  it("no cache line when the topic kept none, or only half of it", () => {
+    const { view, col } = setup();
+    view.add([me(1, T, "hi")]);
+    view.topics([{ topic: 1, title: "Hi", state: "", prompt: { window: 1000, parts: [["request", 500]], cached: 450 } } as never]);
+    view.open(1);
+    expect((col.querySelector(".prompt-line") as HTMLElement).dataset.tip).not.toContain("Last call");
+  });
+
   it("drops what's before the history's start", () => {
     const { view, col } = setup();
     view.add([me(1, T, "old")]);

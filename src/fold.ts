@@ -60,6 +60,8 @@ export const owned = (m: TopicMeta | undefined): boolean => !!m && "open_card" i
 export interface PromptMix {
   window: number;
   parts: [string, number][]; // system | tools | context | topic | notes | request
+  cached?: number; // of its last call's prompt, found in the model server's cache (SPEC §7.4.128)
+  new?: number; // read anew
 }
 
 export interface Schedule {
@@ -121,10 +123,11 @@ export function metaOf(all: Item[], synced: Map<number, TopicMeta>, at = 0): Map
 
 /** A topic's `prompt`, keeping only well-formed parts. */
 export function promptMix(raw: unknown): PromptMix | undefined {
-  const p = raw as { window?: unknown; parts?: unknown } | undefined;
+  const p = raw as { window?: unknown; parts?: unknown; cached?: unknown; new?: unknown } | undefined;
   if (!p || typeof p.window !== "number" || p.window <= 0 || !Array.isArray(p.parts)) return undefined;
   const parts = p.parts.filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "number" && x[1] > 0);
-  return { window: p.window, parts };
+  const count = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+  return { window: p.window, parts, ...(count(p.cached) && count(p.new) ? { cached: p.cached, new: p.new } : {}) };
 }
 
 /** The topics, oldest to newest by when anything last happened in them. `resolved`: the approval ids that have a state; `at`: the
