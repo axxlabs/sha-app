@@ -90,6 +90,8 @@ svg { flex: none; }
 .version[hidden] { display: none; }
 .version code { white-space: nowrap; }
 #app.wrong-version > :not(header):not(.version) { display: none; }
+/* This app behind the computer (SPEC §7.4): nothing works, so the header shows only the mark and the state. */
+#app.app-behind > .top > :not(.mark):not(.right), #app.app-behind > .top .right > :not(.status) { display: none; }
 
 /* ---- The page: one column, bottom first (stick.ts); overflow-anchor: none, as stick.ts keeps the view */
 .chat { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; display: flex; flex-direction: column;

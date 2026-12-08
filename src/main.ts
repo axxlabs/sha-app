@@ -24,7 +24,7 @@ import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
-import { reloadPrompt, versionPane } from "./version";
+import { versionPane } from "./version";
 import { keysHint as keysHintBox } from "./keys";
 import { workingLine } from "./working";
 
@@ -266,9 +266,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, icon(ICONS.back), elsewhereDot, pageTitleText);
   pageTitle.onclick = () => view.open(null);
   const banner = h("div", { class: "banner", hidden: "" });
-  // The computer's release against the gateway's and this app's (version.ts): a banner, or, in wrong-version
-  // mode (SPEC §3.9), a screen in the chat's place.
-  const versionUi = versionPane(APP_RELEASE);
+  // The computer's release against the gateway's and this app's (version.ts): a banner, or, in version-mismatch
+  // mode (SPEC §3.9, §7.4), a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
+  // newest build first: the service worker checks for a new sw.js, which takes over at once (sw.ts skipWaiting).
+  const versionUi = versionPane(APP_RELEASE, () => {
+    const update = "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration().then((r) => r?.update()) : Promise.resolve();
+    void update.catch(() => undefined).finally(() => location.reload());
+  });
   let wrongVersion = false;
   const col = h("div", { class: "col" });
   // A link in a reply, in the installed app with "In my browser" chosen: hand it to the phone's browser (links.ts).
@@ -324,7 +328,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     });
     // Moving around by keyboard (2026-11-29), each said in the margin (keysHint).
     document.addEventListener("keydown", (e) => {
-      if (e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return;
+      if (wrongVersion || e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return; // the mode: nothing to move to
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
         const order = view.order();
         if (!order.length) return;
@@ -749,11 +753,21 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     version(state) {
       wrongVersion = state.kind === "wrong";
+      const appBehind = state.kind === "wrong" && state.behind === "app";
       app.classList.toggle("wrong-version", wrongVersion); // only the header and the screen show (style.css)
+      // This app behind the computer: nothing works, so no menu, pane or pop-up stays open (SPEC §7.4).
+      if (appBehind && !app.classList.contains("app-behind")) {
+        topMenu.show(false);
+        closePanes();
+        view.open(null);
+        for (const d of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) {
+          d.dispatchEvent(new Event("cancel", { cancelable: true }));
+          d.close();
+        }
+      }
+      app.classList.toggle("app-behind", appBehind); // the header shows only the mark and the state (style.css)
       versionUi.show(state);
     },
-    // This app behind the computer's release, e.g. once the computer updated and reconnected: a pop-up to reload.
-    release: reloadPrompt(APP_RELEASE, ask, () => location.reload()),
     status(s) {
       setStatus(s.connected, s.computer);
       if (s.computer) watchStats(); // a reconnected computer has forgotten who's watching
@@ -964,7 +978,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const takesText = (el: Element | null) =>
     !!el && (el.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']") || !!el.closest("dialog[open]"));
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (wrongVersion || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length !== 1 || takesText(document.activeElement) || document.querySelector("dialog[open]")) return;
     input.focus(); // the key lands in the box: focus moves before the browser inserts it
   });
@@ -972,7 +986,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // did nothing: it takes text, so this stood back, and a text box drops an image).
   document.addEventListener("paste", (e) => {
     const inBox = document.activeElement === input;
-    if ((!inBox && takesText(document.activeElement)) || document.querySelector("dialog[open]")) return;
+    if (wrongVersion || (!inBox && takesText(document.activeElement)) || document.querySelector("dialog[open]")) return;
     const data = e.clipboardData;
     if (!data) return;
     const file =

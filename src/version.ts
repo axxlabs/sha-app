@@ -4,7 +4,8 @@
 // The computer's release against the gateway's and this app's (SPEC §10.2). A computer on another numbered
 // release than its gateway is in wrong-version mode (SPEC §3.9): it serves nothing and answers every message with
 // `error` `wrong_version`; the app then shows only why and what to do. A computer from before the mode keeps
-// working, with a banner once it is too far behind this app. This app behind the computer: a pop-up to reload.
+// working, with a banner once it is too far behind this app. This app behind the computer: the same screen, with
+// Reload, and nothing else works.
 
 import { h } from "./dom";
 
@@ -24,18 +25,30 @@ export interface WrongVersion {
   next: number; // the next try's time (epoch seconds), with `retrying`
 }
 
-export type VersionState = { kind: "ok" } | { kind: "old" } | ({ kind: "wrong" } & WrongVersion);
+/** Version-mismatch mode, and which side is behind: the computer or the gateway (the computer's own mode), or
+ * this app (a sync names a newer computer release). */
+export type Mismatch = ({ behind: "computer" | "gateway" } & WrongVersion) | { behind: "app"; app: number; computer: number };
+
+export type VersionState = { kind: "ok" } | { kind: "old" } | ({ kind: "wrong" } & Mismatch);
+
+/** The frames this app sends in the mode: the handshake only, and what the computer still answers in its own. */
+export function sendsInMode(m: Mismatch, t: string): boolean {
+  return t === "hello" || t === "sync_request" || (m.behind !== "app" && (t === "devices_request" || t === "revoke_device"));
+}
 
 const release = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 
 /** An `error` `wrong_version` message's content; null when it doesn't name two different releases. */
-export function wrongVersion(msg: { [k: string]: unknown }): WrongVersion | null {
+export function wrongVersion(msg: { [k: string]: unknown }): Mismatch | null {
   if (!release(msg.computer) || !release(msg.gateway) || msg.computer === msg.gateway) return null;
-  return { computer: msg.computer, gateway: msg.gateway, update: typeof msg.update === "string" ? msg.update : "", next: typeof msg.next === "number" ? msg.next : 0 };
+  const behind = msg.computer < msg.gateway ? "computer" : "gateway";
+  return { behind, computer: msg.computer, gateway: msg.gateway, update: typeof msg.update === "string" ? msg.update : "", next: typeof msg.next === "number" ? msg.next : 0 };
 }
 
-/** What a sync says of a computer that serves: fine, or (one from before the mode) too far behind this app. */
+/** What a sync says: this app behind the computer (the mode), fine, or (a computer from before the mode) too far
+ * behind this app. */
 export function servingState(app: number | null, computer: number | null): VersionState {
+  if (app !== null && computer !== null && appBehind(app, computer)) return { kind: "wrong", behind: "app", app, computer };
   return { kind: computerOutOfDate(app, computer) ? "old" : "ok" };
 }
 
@@ -72,10 +85,11 @@ export interface VersionWords {
 
 /** The wrong-version screen's words. `app`: this app's release (null: hot-staging), named with the gateway's
  * when they are the same one, as they normally are (the app and the gateway are released together). */
-export function versionWords(v: WrongVersion, app: number | null, time: (ts: number) => string = clock): VersionWords {
+export function versionWords(v: Mismatch, app: number | null, time: (ts: number) => string = clock): VersionWords {
+  if (v.behind === "app") return { title: "App needs an update", lines: [`Computer on release ${v.computer}; app on release ${v.app}.`], command: "" };
   const others = `${app === v.gateway ? "app and gateway" : "gateway"} on release ${v.gateway}`;
   const where = `Computer on release ${v.computer}; ${others}.`;
-  if (v.computer < v.gateway) {
+  if (v.behind === "computer") {
     const line = updateLine(v, time);
     return { title: "Computer needs an update", lines: [`${where} The computer needs updating to catch up.`, ...(line ? [line] : [])], command: "sha update" };
   }
@@ -92,22 +106,11 @@ export function appBehind(app: number | null, computer: number | null): boolean 
   return app !== null && computer !== null && app < computer;
 }
 
-export const RELOAD = "The computer is on a newer release. Reload to update the app.";
-
-/** With each sync, the computer's release: a pop-up to reload when this app is behind it, once per release. */
-export function reloadPrompt(app: number | null, ask: (text: string, ok: string, danger: boolean, no: string) => Promise<boolean>, reload: () => void): (computer: number | null) => void {
-  const asked = new Set<number>();
-  return (computer) => {
-    if (computer === null || !appBehind(app, computer) || asked.has(computer)) return;
-    asked.add(computer);
-    void ask(RELOAD, "Reload", false, "Later").then((go) => go && reload());
-  };
-}
-
 const OLD = "sha on your computer is out of date: it updates itself, or run `sha update` there.";
 
-/** The one place the app says anything about releases: nothing, a banner, or the wrong-version screen. */
-export function versionPane(app: number | null): { el: HTMLElement; show(state: VersionState): void } {
+/** The one place the app says anything about releases: nothing, a banner, or the version-mismatch screen.
+ * `reload`: fetches this app's newest build, from the screen's Reload when this app is the one behind. */
+export function versionPane(app: number | null, reload: () => void = () => location.reload()): { el: HTMLElement; show(state: VersionState): void } {
   const el = h("div", { class: "version", hidden: "", role: "status" });
   return {
     el,
@@ -122,6 +125,7 @@ export function versionPane(app: number | null): { el: HTMLElement; show(state: 
           h("h1", {}, words.title),
           ...words.lines.map((line) => h("p", {}, line)),
           ...(words.command ? [h("p", {}, "To update now, on the computer: ", h("code", {}, words.command))] : []),
+          ...(state.behind === "app" ? [Object.assign(h("button", { class: "primary", type: "button" }, "Reload"), { onclick: reload })] : []),
         );
       }
     },

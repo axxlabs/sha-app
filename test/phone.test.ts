@@ -507,7 +507,7 @@ const el = (tag, cls, text = "") => Object.assign(document.createElement(tag), {
 const pane = versionPane(9);
 app.append(el("header", "top", "sha"), el("div", "filter-bar", "filter"), el("div", "banner", "offline"), pane.el, el("main", "chat", "chat"), el("footer", "composer", "composer"));
 window.show = (state) => { app.classList.toggle("wrong-version", state.kind === "wrong"); pane.show(state); };
-window.show({ kind: "wrong", computer: 8, gateway: 9, update: "retrying", next: 1796000000 });
+window.show({ kind: "wrong", behind: "computer", computer: 8, gateway: 9, update: "retrying", next: 1796000000 });
 window.ready = true;
 </script></body></html>`;
 
@@ -550,18 +550,31 @@ describe.skipIf(!installed)("wrong-version mode on a phone, real CSS (SPEC §3.9
   });
 });
 
-// The reload pop-up as main.ts wires it: this app on release 9.
-const RELOADING = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body><script type="module">
+// This app (release 9) behind the computer, as main.ts makes it: the same screen, with Reload; the header keeps
+// only the mark and the state.
+const APP_BEHIND = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><div id="app"></div><script type="module">
 import "/src/style.css";
-import { ask } from "/src/dom.ts";
-import { reloadPrompt } from "/src/version.ts";
+import { versionPane } from "/src/version.ts";
+const app = document.getElementById("app");
+const el = (tag, cls, text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 window.reloads = 0;
-window.prompt9 = reloadPrompt(9, ask, () => window.reloads++);
+const pane = versionPane(9, () => window.reloads++);
+const right = el("div", "right");
+right.append(el("div", "status", "Online"), el("button", "menu-btn", "menu"));
+const top = el("header", "top");
+top.append(el("div", "mark", "sha"), el("button", "page-title", "Topic"), right, el("div", "menu", "items"));
+app.append(top, el("div", "filter-bar", "filter"), el("div", "banner", "offline"), pane.el, el("main", "chat", "chat"), el("footer", "composer", "composer"));
+window.show = (state) => {
+  app.classList.toggle("wrong-version", state.kind === "wrong");
+  app.classList.toggle("app-behind", state.kind === "wrong" && state.behind === "app");
+  pane.show(state);
+};
+window.show({ kind: "wrong", behind: "app", app: 9, computer: 10 });
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("the reload pop-up, real browser", () => {
+describe.skipIf(!installed)("this app behind the computer, real CSS (SPEC §7.4)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -577,26 +590,26 @@ describe.skipIf(!installed)("the reload pop-up, real browser", () => {
     await server?.close();
   });
 
-  it("none for an equal, older or unsaid release; a pop-up on screen at 360px for a newer one, and Reload reloads", async () => {
+  it("the full screen at 360px: no chat, composer, menu or topic; the mark, the state and Reload; all of it again after", async () => {
     const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
-    await page.route(`${base}/reload.html`, (r) => r.fulfill({ contentType: "text/html", body: RELOADING }));
-    await page.goto(`${base}/reload.html`);
+    await page.route(`${base}/behind.html`, (r) => r.fulfill({ contentType: "text/html", body: APP_BEHIND }));
+    await page.goto(`${base}/behind.html`);
     await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
-    const call = (n: number | null) => page.evaluate((v) => (window as unknown as { prompt9(n: number | null): void }).prompt9(v), n);
-    await call(9);
-    await call(8);
-    await call(null);
-    expect(await page.locator("dialog.ask").count()).toBe(0);
-    await call(10);
-    const dialog = page.locator("dialog.ask[open]");
-    await dialog.waitFor();
-    expect(await dialog.locator("p").innerText()).toBe("The computer is on a newer release. Reload to update the app.");
-    const b = (await dialog.boundingBox())!;
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.width).toBeLessThanOrEqual(360);
-    await dialog.getByRole("button", { name: "Reload" }).click();
+    for (const hidden of [".chat", ".composer", ".filter-bar", ".banner:not(.version)", ".menu-btn", ".page-title", ".menu"]) expect(await page.locator(hidden).isVisible()).toBe(false);
+    for (const shown of [".mark", ".status"]) expect(await page.locator(shown).isVisible()).toBe(true);
+    expect(await page.locator("dialog").count()).toBe(0); // no pop-up
+    expect(await page.locator(".version h1").innerText()).toBe("App needs an update");
+    expect(await page.locator(".version p").innerText()).toBe("Computer on release 10; app on release 9.");
+    const box = (await page.locator(".version").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    expect(box.y + box.height).toBeLessThanOrEqual(740);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.locator(".version").getByRole("button", { name: "Reload" }).click();
     expect(await page.evaluate(() => (window as unknown as { reloads: number }).reloads)).toBe(1);
-    expect(await page.locator("dialog.ask").count()).toBe(0);
+    await page.evaluate(() => (window as unknown as { show(s: object): void }).show({ kind: "ok" }));
+    for (const shown of [".chat", ".menu-btn", ".page-title"]) expect(await page.locator(shown).isVisible()).toBe(true);
+    expect(await page.locator(".version").isVisible()).toBe(false);
     await page.close();
   });
 });

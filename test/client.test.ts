@@ -131,7 +131,7 @@ describe("pop-ups (SPEC §6.6)", () => {
     const store = { put: async () => undefined, putItems: async (x: unknown[]) => void kept.push(...x) };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
     const on = { alert: (a: unknown) => alerts.push(a), item: (it: unknown) => items.push(it) };
-    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never, null);
     const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
     await (client as unknown as { receive(b: string): Promise<void> }).receive(box({ t: "alert", id: "a1", kind: "device_paired", ts: 5 }));
     expect(alerts).toEqual([{ id: "a1", kind: "device_paired", ts: 5 }]);
@@ -160,7 +160,7 @@ describe("the sync's list of topics (SPEC §6.6)", () => {
     const store = { put: async (k: string, v: unknown) => void (put[k] = v), putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
     const on = { item: () => undefined, topics: (list: unknown, at: unknown) => got.push([list, at]), historyStart: () => undefined };
-    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never, null);
     const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
     const list = [{ topic: 1, title: "A", state: "", last: 5, open_card: "c1" }];
     await (client as unknown as { receive(b: string): Promise<void> }).receive(box({ t: "sync", items: [], last: 42, start: 1, topics: [...list, { title: "no number" }] }));
@@ -175,7 +175,7 @@ describe("the context bar, live (SPEC §7.4 \"The prompt bar\", §6.5 `context`)
     const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
     const on = { item: () => undefined, topics: () => undefined, historyStart: () => undefined, context: (x: unknown) => got.push(x) };
-    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never, null);
     const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
     const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(box(m));
     return { got, receive };
@@ -208,7 +208,7 @@ describe("Feedback in the menu (SPEC §7.7.11)", () => {
     const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
     const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
     const on = { item: () => undefined, topics: () => undefined, historyStart: () => undefined, reports: (x: boolean) => got.push(x) };
-    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never);
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never, null);
     const box = (m: object) => c.b64e(new TextEncoder().encode(JSON.stringify(m)));
     const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(box(m));
     return { got, receive };

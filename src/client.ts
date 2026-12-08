@@ -8,7 +8,7 @@ import * as c from "./crypto";
 import { owned, type Snapshot, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
 import { type Place, places } from "./security";
-import { type VersionState, servingState, wrongVersion } from "./version";
+import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersion } from "./version";
 
 // SPEC §10.2: a release build is "release N"; anything built from main is "hot-staging", both with the commit.
 declare const __RELEASE__: string;
@@ -396,9 +396,8 @@ export interface Events {
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
-  release?(computer: number | null): void; // with each sync: the computer's release (null: not said, or unnumbered)
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
-  version?(state: VersionState): void; // with each sync: the computer serves; or it is in wrong-version mode (SPEC §3.9, §10.2)
+  version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not (SPEC §3.9, §7.4, §10.2)
   waiting?(list: Behind[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   browser(sites: BrowserSite[]): void;
@@ -428,6 +427,7 @@ export class Client {
   private stopped = false;
   private helloSent = false;
   private nonce = "";
+  private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on (SPEC §7.4)
 
   constructor(
     private store: Store,
@@ -435,6 +435,7 @@ export class Client {
     private ratchet: c.Ratchet,
     public settings: Settings,
     private on: Events,
+    private release: number | null = APP_RELEASE, // this app's release, against the computer's (null: unnumbered)
   ) {}
 
   get dev(): string {
@@ -519,7 +520,20 @@ export class Client {
       await this.send({ t: "hello", name: this.identity.deviceName, version: `${APP_VERSION} (${APP_BUILD})`, ...(await this.pushField()) });
     }
     await this.send({ t: "sync_request", after: this.last, ...(this.last === 0 ? { days: cacheDays(this.settings) } : {}) });
+    await this.flush();
+  }
+
+  /** The messages typed while the computer couldn't take them. */
+  private async flush(): Promise<void> {
     for (const m of await this.store.outbox()) await this.send({ t: "say", text: m.text, cid: m.cid, ...(m.image ? { image: m.image } : {}), ...(m.topic ? { topic: m.topic } : {}) });
+  }
+
+  /** Enter or leave version-mismatch mode; leaving it sends what waits in the outbox. */
+  private async setMode(state: VersionState): Promise<void> {
+    const was = this.mismatch;
+    this.mismatch = state.kind === "wrong" ? state : null;
+    this.on.version?.(state);
+    if (was && !this.mismatch) await this.flush();
   }
 
   private async pushField(): Promise<{ push?: unknown }> {
@@ -532,6 +546,7 @@ export class Client {
   /** Encrypt and send one message; the ratchet is saved before the box leaves (SPEC §6.8). */
   async send(message: object): Promise<boolean> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.connected) return false;
+    if (this.mismatch && !sendsInMode(this.mismatch, String((message as { t?: unknown }).t))) return false;
     const box = c.encryptJson(this.ratchet, message);
     await this.store.put("ratchet", this.ratchet.toJSON());
     this.ws.send(JSON.stringify({ t: "e2e", box }));
@@ -546,6 +561,8 @@ export class Client {
       return; // not from our computer, or tampered: drop it
     }
     await this.store.put("ratchet", this.ratchet.toJSON());
+    // This app behind the computer: nothing from it counts but the handshake's sync, and errors (SPEC §7.4).
+    if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live
     // as from a sync, so a new kind of item can't be dropped on one path only (seen: titles, before). The list is
     // for a computer from before the `item` mark.
@@ -555,7 +572,12 @@ export class Client {
       return;
     }
     switch (msg.t) {
-      case "sync":
+      case "sync": {
+        // The computer's release first: this app behind it takes nothing from the sync (SPEC §7.4).
+        const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
+        const state = servingState(this.release, computer);
+        await this.setMode(state);
+        if (state.kind === "wrong") break;
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
         await this.accept((msg.items ?? []) as Item[], false);
         if (Array.isArray(msg.topics)) {
@@ -570,9 +592,6 @@ export class Client {
           const ctx = liveContext(v);
           if (ctx) this.on.context?.(ctx);
         }
-        const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
-        this.on.version?.(servingState(APP_RELEASE, computer));
-        this.on.release?.(computer);
         this.on.reports?.(msg.reports === true); // Feedback in the menu (SPEC §7.7.11)
         // A new device's days come in pages (SPEC §6.6): ask for the one before the oldest item until the window is full.
         if (msg.more === true) {
@@ -580,6 +599,7 @@ export class Client {
           if (seqs.length) await this.send({ t: "sync_request", after: 0, days: cacheDays(this.settings), before: Math.min(...seqs) });
         }
         break;
+      }
       case "waiting":
         this.on.waiting?.(behinds(msg.topics));
         break;
@@ -673,7 +693,7 @@ export class Client {
       case "error": {
         // Wrong-version mode (SPEC §3.9): the computer serves nothing and says both releases with every answer.
         const wrong = msg.code === "wrong_version" ? wrongVersion(msg) : null;
-        if (wrong) this.on.version?.({ kind: "wrong", ...wrong });
+        if (wrong) await this.setMode({ kind: "wrong", ...wrong });
         else this.on.error(String(msg.code));
         break;
       }
