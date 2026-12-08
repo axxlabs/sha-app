@@ -83,7 +83,7 @@ export interface Topic {
   question: string;
   schedule?: Schedule;
   prompt?: PromptMix; // what its latest request held, for the bar under the message box
-  last: number; // when its last message was
+  last: number; // when anything last happened in it: an item in it, or a change the computer told of (SPEC §7.4.10)
   needsInput: boolean; // it waits on the person: a card not answered yet
   run?: RunState; // what runs in it now (SPEC §3.3)
   unseen: number[]; // what it has that the person hasn't seen yet: sha's messages and cards, never ✓ lines
@@ -127,7 +127,7 @@ export function promptMix(raw: unknown): PromptMix | undefined {
   return { window: p.window, parts };
 }
 
-/** The topics, oldest to newest by their last message. `resolved`: the approval ids that have a state; `at`: the
+/** The topics, oldest to newest by when anything last happened in them. `resolved`: the approval ids that have a state; `at`: the
  * item the sync's list was made at.
  *
  * From a computer that owns them (SPEC §6.6), whether a topic is there, its card waiting, its title, state, order and
@@ -136,6 +136,13 @@ export function promptMix(raw: unknown): PromptMix | undefined {
 export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: Set<string>, seen = new Map<number, number>(), at = 0): Topic[] {
   const meta = metaOf(all, synced, at);
   const by = new Map<number, Item[]>();
+  // When anything last happened in each topic, from the cache: any item in it (a message, a card or its answer, a
+  // run's row, a ✓ line), whether it's drawn or not.
+  const happened = new Map<number, number>();
+  for (const it of all) {
+    if (it.t === "topic" || typeof it.topic !== "number" || it.topic <= 0) continue;
+    happened.set(it.topic, Math.max(happened.get(it.topic) ?? 0, Number(it.ts) || 0));
+  }
   for (const it of [...all].sort((a, b) => a.seq - b.seq)) {
     // A chat item without a topic number isn't drawn (SPEC §7.4): no "Untitled" topic of its own.
     if (!shown(it) || typeof it.topic !== "number" || it.topic <= 0) continue;
@@ -152,9 +159,7 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
     // Not in the computer's list though its items came before the list was made: it's gone there.
     if (listed && !m && items.every((it) => it.seq <= at)) continue;
     const own = owned(m);
-    const said = items.filter((it) => it.t === "msg");
-    const drawn = said.length ? said : items;
-    const lastSeen = drawn.length ? Math.max(...drawn.map((it) => it.ts)) : 0;
+    const lastSeen = happened.get(n) ?? 0;
     const last = own ? Math.max(Number(m?.last ?? 0), lastSeen) : lastSeen;
     // Only an open card is input needed: a question in an answer is just the answer's end (SPEC §7.4).
     const open = own
@@ -183,7 +188,8 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
   return out.sort((a, b) => a.last - b.last || a.n - b.n);
 }
 
-/** The groups the chat shows, in order: each day's topics (by their last message), then Needs input. */
+/** The groups the chat shows, in order: each day's topics (by when anything last happened in them), then Needs
+ * input. */
 export function groups(list: Topic[], day: (ts: number) => string): { label: string; topics: Topic[] }[] {
   const out: { label: string; topics: Topic[] }[] = [];
   for (const t of list.filter((t) => !t.needsInput)) {
@@ -196,7 +202,7 @@ export function groups(list: Topic[], day: (ts: number) => string): { label: str
   return out;
 }
 
-/** A topic line's time: HH:MM of its last message. */
+/** A topic line's time: HH:MM of when anything last happened in it. */
 export function lineTime(ts: number): string {
   return new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }

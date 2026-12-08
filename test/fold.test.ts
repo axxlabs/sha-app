@@ -101,6 +101,37 @@ describe("topics (SPEC §4.1)", () => {
   });
 });
 
+describe("a topic's last activity (SPEC §7.4.10)", () => {
+  const day = 24 * 60 * min;
+  const today = (ts: number) => (ts < T - 60 ? "Yesterday" : "Today");
+  const order = (items: Item[], synced = new Map()) => groups(topicsOf(items, synced, new Set(["c1"])), today).map((g) => [g.label, g.topics.map((t) => t.n)]);
+
+  it("moves a topic to today and to the end on anything in it: a card, its answer, a ✓ line, a run's row", () => {
+    n = 0;
+    const base = [me(1, T - day), sha(1, T - day + min), me(2, T - day + 2 * min)];
+    expect(order(base)).toEqual([["Yesterday", [1, 2]]]);
+    const card = { seq: ++n, ts: T, t: "approval", id: "c1", title: "Open fedex.com?", topic: 1 } as Item;
+    const state = { seq: ++n, ts: T, t: "approval_state", id: "c1", state: "approved", topic: 1 } as Item;
+    const act = { seq: ++n, ts: T, t: "act", text: "Opened fedex.com", topic: 1 } as Item;
+    const steps = { seq: ++n, ts: T, t: "steps", task: "t1", check: true, topic: 1 } as Item;
+    for (const it of [card, state, act, steps]) expect(order([...base, it])).toEqual([["Yesterday", [2]], ["Today", [1]]]);
+    const [line] = topicsOf([...base, act], new Map(), new Set()).filter((t) => t.n === 1);
+    expect(line.last).toBe(T); // the line's time too
+  });
+
+  it("moves a topic to today on the computer's last: a wakeup that started or reported", () => {
+    n = 0;
+    const base = [me(1, T - day), me(2, T - day + min)];
+    const synced = new Map([
+      [1, { topic: 1, title: "Parcel", state: "", last: T - day, seen: 0, news: 0, open_card: null }],
+      [2, { topic: 2, title: "Lisbon", state: "", last: T - day + min, seen: 0, news: 0, open_card: null }],
+    ]);
+    expect(order(base, synced)).toEqual([["Yesterday", [1, 2]]]);
+    const woke = meta(1, { title: "Parcel", last: T, seen: 0, news: 0, open_card: null, run: { task: "t1", by: "schedule", since: T, waits: "" } });
+    expect(order([...base, woke], synced)).toEqual([["Yesterday", [2]], ["Today", [1]]]);
+  });
+});
+
 describe("day headings (SPEC §7.4 \"Folding\")", () => {
   it("says Today, Yesterday, Last week with the date, then the date", () => {
     const day = 24 * 60 * min;
