@@ -10,15 +10,7 @@
   /* The colour (themes.ts, from the slider): the accent and the tinted neutrals, light (--l-…) and dark (--d-…). */
   --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
   --soft: var(--l-soft, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
-  /* Text size (Settings, SPEC §7.4.143-144, 159-162): three steps for the text, two for the spacing. --step: the
-     body text, about 1 pt less at each step down; --f: the same steps as a factor, for every other text size.
-     --d: the spacing, 1 at Large and .7 at Normal and Small; it scales every gap and padding (--s1 to --s8, 4 to
-     32 px at Large) and the padding of a row (--row), a control (--ctl) and a pill button (--pill). */
-  --step: 0px; --f: 1; --d: 1;
-  --row: calc(28px + 20px * var(--d)); --ctl: calc(24px + 20px * var(--d)); --pill: calc(24px + 12px * var(--d));
-  --s1: calc(4px * var(--d)); --s2: calc(8px * var(--d)); --s3: calc(12px * var(--d)); --s4: calc(16px * var(--d));
-  --s5: calc(20px * var(--d)); --s6: calc(24px * var(--d)); --s8: calc(32px * var(--d));
-  --base: calc(18px + var(--step)); --lh: 1.55; --block: calc(24px * var(--d)); --gutter: calc(24px * var(--d)); --col: 600px;
+  --col: 600px;
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   /* The width a pane takes from the page: 0 without one. */
   --pane: 0px;
@@ -31,9 +23,24 @@
     --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
     --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
-@media (max-width: 640px) { :root { --base: calc(17px + var(--step)); --lh: 1.5; --block: calc(20px * var(--d)); } }
+/* Text size (Settings, SPEC §7.4.143-144, 159-163): three steps for the text, two for the spacing. --step: the
+   body text, about 1 pt less at each step down; --f: the same steps as a factor, for every other text size. --d:
+   the spacing, 1 at Large and .7 at Normal and Small; it scales every gap and padding (--s1 to --s8, 4 to 32 px at
+   Large) and the padding of a row (--row), a control (--ctl) and a pill button (--pill). The sizes are made again
+   at the root of each sheet, dialog, menu and tip, which keep Large's: the text size is the conversation's only. */
+:root, dialog, .menu, .tip, .keys-hint {
+  --row: calc(28px + 20px * var(--d)); --ctl: calc(24px + 20px * var(--d)); --pill: calc(24px + 12px * var(--d));
+  --s1: calc(4px * var(--d)); --s2: calc(8px * var(--d)); --s3: calc(12px * var(--d)); --s4: calc(16px * var(--d));
+  --s5: calc(20px * var(--d)); --s6: calc(24px * var(--d)); --s8: calc(32px * var(--d));
+  --base: calc(18px + var(--step)); --lh: 1.55; --block: calc(24px * var(--d)); --gutter: calc(24px * var(--d));
+}
+@media (max-width: 640px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(17px + var(--step)); --lh: 1.5; --block: calc(20px * var(--d)); } }
+:root, dialog, .menu, .tip, .keys-hint { --step: 0px; --f: 1; --d: 1; }
 :root[data-size="normal"] { --step: -1.33px; --f: .926; --d: .7; }
 :root[data-size="small"] { --step: -2.67px; --f: .852; --d: .7; }
+/* The body's text and letter spacing as at Large (inherited as lengths, so made again here). */
+dialog, .menu, .keys-hint { font-size: var(--base); }
+dialog, .menu, .tip, .keys-hint { letter-spacing: calc(var(--base) * -0.01); }
 /* Below Large, a card's labels take the line height of their values, so the two stay on one baseline. */
 :root[data-size] .card dt { line-height: calc(var(--base) * var(--lh)); }
 /* The column grows with the space the page has (the window, less an open pane), to 1,080 px, with 300 px of
@@ -41,8 +48,8 @@
    --pane is set. */
 body { --col: clamp(600px, calc(100vw - var(--pane) - 648px), 1080px); }
 /* At the widest steps, the text a little larger and more open, so a line keeps to about 90 characters. */
-@media (min-width: 1840px) { :root { --base: calc(19px + var(--step)); --lh: 1.6; } }
-@media (min-width: 2100px) { :root { --base: calc(20px + var(--step)); --lh: 1.65; } }
+@media (min-width: 1840px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(19px + var(--step)); --lh: 1.6; } }
+@media (min-width: 2100px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(20px + var(--step)); --lh: 1.65; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
   font: var(--base)/var(--lh) -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
