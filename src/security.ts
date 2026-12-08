@@ -109,7 +109,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   };
   // Your browser (SPEC §3.4, §7.4): what sha's browser on the computer remembers for this person, folded.
   const sites = h("div", {}, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
-  const clearBrowser = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear");
+  const clearBrowser = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
   const siteNote = h("p", { class: "fine", hidden: "" });
   clearBrowser.onclick = async () => {
     if (!(await ask("Clear everything sha's browser remembers? Every site is forgotten: you'll be signed out everywhere.", "Clear browser data"))) return;

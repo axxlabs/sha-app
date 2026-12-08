@@ -35,7 +35,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     keep.value = days === null ? "forever" : String(days);
   };
   showKeep(client.settings.historyDays);
-  const clearHistory = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear");
+  const clearHistory = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
   const historyNote = h("p", { class: "fine" });
   const note = (text: string) => {
     historyNote.textContent = text;
@@ -64,7 +64,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     };
     enterSends.append(b);
   }
-  const unpair = h("button", { class: "btn danger", type: "button" }, "Unpair");
+  const unpair = h("button", { class: "btn", type: "button" }, "Unpair");
   // Settings → Connections (SPEC §7.4): one row per connected account, each with its own Disconnect, then Add.
   const connections = h("div", {}, h("p", { class: "fine" }, "Checking…"));
   const connect = connectView((m) => client.send(m), client.identity.name);
@@ -249,7 +249,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     },
     showConnections(emails, services) {
       const rows = emails.map((email) => {
-        const btn = h("button", { class: "btn danger", type: "button" }, "Disconnect");
+        const btn = h("button", { class: "btn", type: "button" }, "Disconnect");
         btn.onclick = async () => {
           if (!(await ask(`Disconnect ${email}? sha won't be able to use its email or calendar until it's connected again.`, "Disconnect"))) return;
           btn.setAttribute("disabled", "");
@@ -275,7 +275,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         ...list.map((d) => {
           const seen = d.last_seen ? new Date(d.last_seen * 1000).toLocaleString() : "never";
           const row = h("div", { class: "row" }, h("span", {}, d.name + (d.this ? " (this device)" : ""), h("small", {}, `last seen ${seen}`)));
-          const b = h("button", { class: "btn danger", type: "button" }, "Revoke");
+          const b = h("button", { class: "btn", type: "button" }, "Revoke");
           // This device too: the same as Unpair (its keys and cached messages are deleted here).
           b.onclick = d.this
             ? () => unpair.click()

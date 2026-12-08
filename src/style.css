@@ -471,7 +471,6 @@ dialog.ask p { margin: 0 0 16px; }
   background: var(--soft); border-radius: 18px; padding: 0 16px; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--ink); white-space: nowrap; }
 .btn:hover:not(:disabled) { background: var(--fill); }
 .row > .btn { min-width: 112px; }
-.btn.danger { color: var(--warn); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger-fill { background: var(--warn); border-color: var(--warn); color: var(--bg); }
 /* A choice: its text and a small chevron, no frame. */

@@ -244,6 +244,9 @@ describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC
         expect(b.width).toBeGreaterThanOrEqual(112);
         expect(b.x + b.width).toBeGreaterThan(sheetBox.x + sheetBox.width - 32); // on the right
       }
+      const colours = await sheet.locator(".row > .btn").evaluateAll((bs) => [...new Set(bs.map((b) => getComputedStyle(b).color))]);
+      const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+      expect(colours).toEqual([ink]); // Disconnect, Clear, Revoke, Unpair: the normal text colour, no red
       expect(await sheet.locator('[role="radiogroup"][aria-label="Text size"] button').allInnerTexts()).toEqual(["Small", "Normal", "Large"]);
       expect(await sheet.locator('[aria-label="Text size"] [aria-checked="true"]').innerText()).toBe("Large");
       const slider = sheet.locator('input.hue[type="range"]');

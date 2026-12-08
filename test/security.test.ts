@@ -27,7 +27,7 @@ describe("Security → Your browser (SPEC §7.4)", () => {
     expect(fold.open).toBe(false);
     ui.showBrowser([{ site: "waitrose.com" }]);
     expect([...fold.querySelectorAll(".row")].map((r) => r.textContent)).toEqual(["waitrose.comForget", "Browser dataEvery site is forgotten, with its sign-in.Clear"]);
-    expect((fold.querySelector(".btn.danger") as HTMLButtonElement).disabled).toBe(false);
+    expect(([...fold.querySelectorAll(".btn")].at(-1) as HTMLButtonElement).disabled).toBe(false);
     ui.close();
   });
 });
