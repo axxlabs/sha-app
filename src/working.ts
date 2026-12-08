@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// The working line (SPEC §7.4.27): three dots and one quiet word, "Pondering…", picked at random for each run and
+// The working line (SPEC §7.4.27): three dots and one quiet word, "Mining…", picked at random for each run and
 // changed at most every 8 s while it works, with the fade of what changes (motion.ts). Its name stays "Working".
 // Behind another person's request, it says so instead (SPEC §3.3).
 import { h } from "./dom";
 import { fadeIn } from "./motion";
 
 export const WORKING_WORDS = [
-  "Thinking", "Pondering", "Considering", "Musing", "Reflecting", "Weighing", "Mulling", "Sketching", "Drafting",
-  "Composing", "Shaping", "Weaving", "Crafting", "Tinkering", "Arranging", "Sorting", "Gathering", "Piecing",
-  "Exploring", "Wandering", "Searching", "Reading", "Noting", "Tracing", "Connecting", "Imagining", "Dreaming",
-  "Brewing", "Kneading", "Polishing", "Tidying", "Untangling", "Distilling", "Planning", "Wondering", "Listening",
+  "Mining", "Crafting", "Smelting", "Enchanting", "Brewing", "Tunneling", "Spelunking", "Excavating", "Building",
+  "Farming", "Taming", "Trading", "Fishing", "Exploring", "Forging", "Digging", "Redstoning", "Sprinting", "Bartering",
+  "Respawning",
 ];
 export const WORD_MS = 8000;
 const QUEUED = "sha is finishing someone else's request first…";

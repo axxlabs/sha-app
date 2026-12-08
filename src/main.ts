@@ -285,7 +285,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     location.href = url;
   });
   const scroller = h("main", { class: "chat" }, col);
-  const workingBox = workingLine(); // "Pondering…": one quiet word per run (working.ts)
+  const workingBox = workingLine(); // "Mining…": one quiet word per run (working.ts)
   const working = workingBox.el;
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
