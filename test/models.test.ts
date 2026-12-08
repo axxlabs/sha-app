@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelListing } from "../src/client";
 import { modelChoices } from "../src/client";
-import { OFFLINE, OUTDATED, downloadError, gb, modelsView } from "../src/models";
+import { CONTEXT_WAITS, OFFLINE, OUTDATED, downloadError, gb, modelsView } from "../src/models";
 
 const listing = (extra: Partial<ModelListing> = {}): ModelListing => ({
   current: "q36",
@@ -144,5 +144,74 @@ describe("Settings → Model rows", () => {
     expect(fresh.v.unknown()).toBe(true); // it didn't know the message
     expect(fresh.note()).toBe(OUTDATED);
     expect(fresh.row("Qwen3.6-35B small").querySelector("button")).toBeNull();
+  });
+
+  describe("Context", () => {
+    const ctx = (v: ReturnType<typeof setup>["v"]) => v.el.querySelector(".model-context") as HTMLElement;
+    const choice = (v: ReturnType<typeof setup>["v"], name: string) =>
+      [...ctx(v).querySelectorAll("button")].find((b) => b.textContent === name) as HTMLButtonElement;
+    const fine = (v: ReturnType<typeof setup>["v"]) => ctx(v).querySelector("small") as HTMLElement;
+
+    it("is hidden when the model in use has no context option", () => {
+      const { v } = setup();
+      v.show(listing());
+      expect(ctx(v).hidden).toBe(true);
+    });
+
+    it("shows the setting in effect and the real window", () => {
+      const { v } = setup();
+      v.show(listing({ context: { value: "64k", tokens: 65536 } }));
+      expect(ctx(v).hidden).toBe(false);
+      expect(ctx(v).querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Context");
+      expect(choice(v, "64k").getAttribute("aria-checked")).toBe("true");
+      expect(choice(v, "128k").getAttribute("aria-checked")).toBe("false");
+      expect(fine(v).textContent).toBe("65,536 tokens");
+      v.show(listing({ context: { value: "64k", tokens: 0 } })); // not known yet
+      expect(fine(v).hidden).toBe(true);
+    });
+
+    it("says a change waits for sha to be idle", () => {
+      const { v } = setup();
+      v.show(listing({ context: { value: "64k", tokens: 65536, want: "128k" } }));
+      expect(choice(v, "128k").getAttribute("aria-checked")).toBe("true");
+      expect(fine(v).textContent).toBe(`65,536 tokens · ${CONTEXT_WAITS}`);
+      expect(CONTEXT_WAITS).toBe("Changes when sha is idle.");
+      v.show(listing({ context: { value: "128k", tokens: 131072, want: "128k" } }));
+      expect(fine(v).textContent).toBe("131,072 tokens");
+    });
+
+    it("a tap sends the choice; offline it says so", async () => {
+      const { v, sent } = setup();
+      v.show(listing({ context: { value: "64k", tokens: 65536 } }));
+      choice(v, "64k").click(); // already in effect
+      choice(v, "128k").click();
+      await tick();
+      expect(sent).toEqual([{ t: "model_context", context: "128k" }]);
+      expect(v.unknown()).toBe(false); // not a download
+
+      const off = setup(true, false);
+      off.v.show(listing({ context: { value: "64k", tokens: 65536 } }));
+      choice(off.v, "128k").click();
+      await tick();
+      expect(off.note()).toBe(OFFLINE);
+      expect(choice(off.v, "128k").disabled).toBe(false);
+      expect(choice(off.v, "64k").getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("is disabled while a model is tried", () => {
+      const { v } = setup();
+      v.show(listing({ context: { value: "64k", tokens: 65536 }, load: { model: "q36", state: "loading" } }));
+      expect(choice(v, "64k").disabled).toBe(true);
+      expect(choice(v, "128k").disabled).toBe(true);
+    });
+
+    it("reads the computer's context and drops a malformed one", () => {
+      const base = { current: "q36", choices: [] };
+      expect(modelChoices({ ...base, context: { value: "128k", tokens: 131072, want: "64k" } }).context).toEqual({ value: "128k", tokens: 131072, want: "64k" });
+      expect(modelChoices({ ...base, context: { value: "64k" } }).context).toEqual({ value: "64k", tokens: 0 });
+      expect(modelChoices({ ...base, context: { value: "32k", tokens: 1 } }).context).toBeUndefined();
+      expect(modelChoices({ ...base, context: { value: "64k", tokens: 1, want: "odd" } }).context).toEqual({ value: "64k", tokens: 1 });
+      expect(modelChoices(base).context).toBeUndefined();
+    });
   });
 });

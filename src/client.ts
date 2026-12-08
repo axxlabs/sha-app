@@ -253,18 +253,29 @@ export interface ModelDownload {
   free?: number;
 }
 
+export type ContextSize = "64k" | "128k";
+
+/** The model's context setting, when the model in use has one: in effect now, the window one request gets now
+ * (0: not known yet), and a change waiting for sha to be idle. */
+export interface ModelContext {
+  value: ContextSize;
+  tokens: number;
+  want?: ContextSize;
+}
+
 export interface ModelListing {
   current: string;
   choices: ModelChoice[];
   download?: ModelDownload;
   load?: ModelLoad;
+  context?: ModelContext;
 }
 
 const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -290,6 +301,12 @@ export function modelChoices(raw: unknown): ModelListing {
     if (typeof d.code === "string") out.download.code = d.code;
     if (bytes(d.need) !== undefined) out.download.need = bytes(d.need);
     if (bytes(d.free) !== undefined) out.download.free = bytes(d.free);
+  }
+  const size = (v: unknown): v is ContextSize => v === "64k" || v === "128k";
+  const x = (m.context ?? null) as Record<string, unknown> | null;
+  if (x && size(x.value)) {
+    out.context = { value: x.value, tokens: Math.floor(bytes(x.tokens) ?? 0) };
+    if (size(x.want)) out.context.want = x.want;
   }
   return out;
 }

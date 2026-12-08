@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
 // computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is
-// tried first ("Trying…", Cancel); one that doesn't load leaves the one before.
-import type { ModelChoice, ModelDownload, ModelListing } from "./client";
+// tried first ("Trying…", Cancel); one that doesn't load leaves the one before. Under the rows, the model's context
+// (64k or 128k) when the model in use has the option; a change applies when sha is idle.
+import type { ContextSize, ModelChoice, ModelDownload, ModelListing } from "./client";
 import { h } from "./dom";
 
 const GB = 1e9;
@@ -16,6 +17,14 @@ export function gb(n: number): string {
 
 export const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
+export const CONTEXT_WAITS = "Changes when sha is idle.";
+const CONTEXT_SIZES: ContextSize[] = ["64k", "128k"];
+
+/** "65,536 tokens"; nothing while the window isn't known yet. */
+export function contextTokens(n: number): string {
+  return n > 0 ? `${n.toLocaleString("en-US")} tokens` : "";
+}
+
 /** How a model suits the computer: a label, never a block. */
 export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
 /** The `error` codes about models that Settings → Model says something about. */
@@ -44,7 +53,11 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const rows = h("div", { class: "model-rows", role: "radiogroup", "aria-label": "Model" });
   rows.append(h("p", { class: "fine" }, online ? "Loading…" : "Your computer is offline."));
   const status = h("p", { class: "fine", hidden: "" });
-  const el = h("div", {}, rows, status);
+  // The model's context (when the model in use has the option): two choices, the real window, a change waiting.
+  const sizes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Context" });
+  const contextFine = h("small", {});
+  const context = h("div", { class: "row col-row model-context", hidden: "" }, h("span", {}, "Context"), sizes, contextFine);
+  const el = h("div", {}, rows, context, status);
   let asked = false; // a download message went out and no listing came back yet
   let last: ModelListing | null = null;
   const note = (text: string) => {
@@ -53,7 +66,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = m.t !== "model_set";
+    asked = m.t !== "model_set" && m.t !== "model_context";
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -100,9 +113,32 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     return btn;
   }
 
+  function showContext(m: ModelListing) {
+    const x = m.context;
+    context.hidden = !x;
+    if (!x) return;
+    const chosen = x.want ?? x.value;
+    sizes.replaceChildren(
+      ...CONTEXT_SIZES.map((id) => {
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(id === chosen) }, id) as HTMLButtonElement;
+        b.disabled = m.load?.state === "loading";
+        b.onclick = () => {
+          if (id === chosen) return;
+          for (const o of sizes.querySelectorAll("button")) o.disabled = true;
+          void go({ t: "model_context", context: id });
+        };
+        return b;
+      }),
+    );
+    const waits = x.want !== undefined && x.want !== x.value;
+    contextFine.textContent = [contextTokens(x.tokens), waits ? CONTEXT_WAITS : ""].filter(Boolean).join(" · ");
+    contextFine.hidden = !contextFine.textContent;
+  }
+
   function show(m: ModelListing) {
     last = m;
     asked = false;
+    showContext(m);
     rows.replaceChildren(
       ...m.choices.map((c) => {
         const label = c.fit ? FIT_LABELS[c.fit] : undefined;

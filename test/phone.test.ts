@@ -43,7 +43,8 @@ window.topic = (on) => { app.classList.toggle("in-topic", on); title.hidden = !o
 window.ready = true;
 </script></body></html>`;
 
-// Settings → Model's rows as settings.ts makes them: a download running, one to download, one that won't fit.
+// Settings → Model's rows as settings.ts makes them: a download running, one to download, one that won't fit, and
+// the context choice with a change waiting.
 const MODELS = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><script type="module">
 import "/src/style.css";
@@ -60,7 +61,8 @@ v.show({ current: "a", choices: [
   { id: "b", name: "Qwen3.8-27B-UD-IQ3_S", note: "Dense, all 27B used per token. Most capable. Needs 16 GB VRAM.", ready: false, size: 12968490592, fits: true },
   { id: "c", name: "Qwen3.6-35B-A3B-UD-IQ3_XXS", note: "Smaller quant of the same model.", ready: false, size: 14110439104, fits: true },
   { id: "d", name: "Too-Big-Model-UD-Q8", note: "Needs 48 GB VRAM.", ready: false, size: 50e9, fits: true, fit: "wont_fit" },
-], download: { model: "b", done: 3.1e9, total: 12968490592, state: "downloading" } });
+], download: { model: "b", done: 3.1e9, total: 12968490592, state: "downloading" },
+  context: { value: "64k", tokens: 65536, want: "128k" } });
 window.ready = true;
 </script></body></html>`;
 
@@ -96,6 +98,21 @@ describe.skipIf(!installed)("Settings → Model on a phone, real CSS (SPEC §3.2
       expect((await download.boundingBox())!.height).toBeLessThan(40); // one line
       expect(await page.locator(".model-progress small").innerText()).toBe("3.1 of 13 GB");
       expect(await page.locator(".model-row", { hasText: "Too-Big" }).locator(".btn").innerText()).toBe("Download · 50 GB");
+      // Context: two choices side by side, each a full tap target on screen, the fine print on one line.
+      const choices = await page.locator(".model-context [role=radio]").all();
+      expect(choices.length).toBe(2);
+      const [a, b] = await Promise.all(choices.map(async (c) => (await c.boundingBox())!));
+      for (const r of [a, b]) {
+        expect(r.x).toBeGreaterThanOrEqual(0);
+        expect(r.x + r.width).toBeLessThanOrEqual(width);
+        expect(r.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(a.y).toBe(b.y);
+      const fine = page.locator(".model-context small");
+      expect(await fine.innerText()).toBe("65,536 tokens · Changes when sha is idle.");
+      const f = (await fine.boundingBox())!;
+      expect(f.x + f.width).toBeLessThanOrEqual(width);
+      expect(f.height).toBeLessThan(24); // one line
       await page.close();
     });
   }
