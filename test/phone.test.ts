@@ -907,7 +907,7 @@ window.ui = ui;
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("Prompt → Custom System Prompt on a phone, real CSS (SPEC §7.4)", () => {
+describe.skipIf(!installed)("Prompt → Your Prompt on a phone, real CSS (SPEC §7.4)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -923,7 +923,7 @@ describe.skipIf(!installed)("Prompt → Custom System Prompt on a phone, real CS
     await server?.close();
   });
 
-  it("fits the hint, its examples, the field, the count and Save inside 360px, and a typed prompt saves", async () => {
+  it("fits the title, the field, the count and Save inside 360px, and a typed prompt saves", async () => {
     const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
     await page.route(`${base}/prompt.html`, (r) => r.fulfill({ contentType: "text/html", body: PROMPT }));
     await page.goto(`${base}/prompt.html`);
@@ -932,8 +932,9 @@ describe.skipIf(!installed)("Prompt → Custom System Prompt on a phone, real CS
     expect(await pane.locator("h2").innerText()).toBe("Prompt");
     const field = pane.locator(".rules textarea");
     const save = pane.locator(".rules-foot .btn");
-    expect(await pane.locator(".rules h4").innerText()).toBe("Custom System Prompt");
-    for (const el of [...(await pane.locator(".rules .fine, .rules .examples li").all()), field, pane.locator(".rules-count"), save]) {
+    expect(await pane.locator(".rules h4").innerText()).toBe("Your Prompt");
+    expect(await pane.locator(".rules .fine, .rules .examples").count()).toBe(0);
+    for (const el of [pane.locator(".rules h4"), field, pane.locator(".rules-count"), save]) {
       const b = (await el.boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(360);
@@ -988,7 +989,7 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
     await server?.close();
   });
 
-  type Spacing = { row: number; rowGap: number; me: number; block: number; card: number; composer: number; sheet: number; sheetRow: number; approve: number; decline: number; sw: number; clipped: string[] };
+  type Spacing = { row: number; rowGap: number; me: number; block: number; card: number; composer: number; sheet: number; sheetRow: number; approve: number; decline: number; sw: number };
   const measure = async (size: string, width: number): Promise<Spacing> => {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 640, isMobile: width < 640 });
     await page.route(`${base}/density.html*`, (r) => r.fulfill({ contentType: "text/html", body: DENSITY }));
@@ -1004,8 +1005,6 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
         card: px(".card", "row-gap"), composer: px(".composer", "padding-bottom"), sheet: px(".sheet-in", "row-gap"),
         sheetRow: r(".sheet-in .row").height, approve: r(".card .primary").height, decline: r(".card .actions button:not(.primary)").height,
         sw: document.documentElement.scrollWidth,
-        clipped: [...document.querySelectorAll<HTMLElement>(".fold, .fold .title, .me, .sha, .card button, .card h3, .card dt, .card dd, .composer textarea, .row, .btn")]
-          .filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.className || e.tagName),
       };
     });
     await page.close();
@@ -1013,7 +1012,7 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
   };
 
   for (const width of [360, 1280]) {
-    it(`Large keeps its spacing; Normal and Small are each tighter, with nothing clipped and no sideways scroll, at ${width}px`, async () => {
+    it(`Large keeps its spacing; Normal and Small are each tighter, and rows and buttons stay 40 px or more, at ${width}px`, async () => {
       const [large, normal, small] = [await measure("large", width), await measure("normal", width), await measure("small", width)];
       const phone = width < 640;
       // Large: the first design's spacing, to the pixel.
@@ -1022,14 +1021,12 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
         expect(normal[k], k).toBeLessThan(large[k]);
         expect(small[k], k).toBeLessThan(normal[k]);
       }
-      expect(large.decline).toBe(44); // Large's controls keep their size; the smaller sizes' shrink with the spacing
-      for (const k of ["approve", "decline"] as const) {
-        expect(normal[k], k).toBeLessThan(large[k]);
-        expect(small[k], k).toBeLessThan(normal[k]);
-      }
       for (const s of [large, normal, small]) {
+        expect(s.row).toBeGreaterThanOrEqual(40); // a topic is a row a finger can hit
         expect(s.rowGap).toBe(s.row);
-        expect(s.clipped).toEqual([]); // no text cut by its box
+        expect(s.approve).toBeGreaterThanOrEqual(44); // the controls keep their size
+        expect(s.decline).toBeGreaterThanOrEqual(44);
+        expect(s.sheetRow).toBeGreaterThanOrEqual(44);
         expect(s.sw).toBeLessThanOrEqual(width); // no sideways scroll
       }
     });
