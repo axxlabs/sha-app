@@ -69,8 +69,8 @@ describe("the colour slider (SPEC §7.4)", () => {
   });
 
   it("text size: Large is the first design's; Normal and Small about 1 pt and 2 pt less", () => {
-    expect(css).toContain(':root[data-size="normal"] { --step: -1.33px; }');
-    expect(css).toContain(':root[data-size="small"] { --step: -2.67px; }');
+    expect(css).toContain(':root[data-size="normal"] { --step: -1.33px;');
+    expect(css).toContain(':root[data-size="small"] { --step: -2.67px;');
     expect(css).toContain("--base: calc(18px + var(--step))");
   });
 });

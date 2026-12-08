@@ -952,3 +952,82 @@ describe.skipIf(!installed)("Prompt → Custom System Prompt on a phone, real CS
     await page.close();
   });
 });
+
+// The spacing at each text size (SPEC §7.4.159-161): a topic list, a topic with a card, the message box and a
+// sheet's rows, as main.ts, view.ts and settings.ts make them, at the size applyTheme sets.
+const DENSITY = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><div id="app"><main class="chat"><div class="col"></div></main></div><script type="module">
+import "/src/style.css";
+import { applyTheme } from "/src/themes.ts";
+import { h } from "/src/dom.ts";
+applyTheme(undefined, "light", new URLSearchParams(location.search).get("size"));
+const fold = (t) => h("div", { class: "fold", role: "button" }, h("span", { class: "st" }), h("span", { class: "title" }, h("span", {}, t)), h("time", {}, "10:16"));
+const card = h("article", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "Search Google for this?")),
+  h("dl", {}, h("dt", {}, "Words"), h("dd", {}, "train times")),
+  h("div", { class: "actions" }, h("button", { class: "primary", type: "button" }, "Approve"), h("button", { type: "button" }, "Decline")));
+const box = h("div", { class: "topic-box" }, h("div", { class: "me" }, "Saturday, by train."), h("div", { class: "sha" }, h("p", {}, "Two options.")), card);
+document.querySelector(".col").append(h("div", { class: "day" }, "Today"), fold("Plan the weekend trip"), fold("Reply to Marta about Friday"), box);
+document.getElementById("app").append(h("footer", { class: "composer" }, h("div", { class: "composer-in" }, h("form", {}, h("textarea", { rows: "1" })))));
+document.body.append(h("div", { class: "sheet-in" }, h("header", {}, h("h2", {}, "Settings")), h("section", {}, h("div", { class: "row" }, h("span", {}, "Notifications"), h("button", { class: "btn" }, "Turn on")))));
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4.159-161)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  type Spacing = { row: number; rowGap: number; me: number; block: number; card: number; composer: number; sheet: number; sheetRow: number; approve: number; decline: number; sw: number };
+  const measure = async (size: string, width: number): Promise<Spacing> => {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 640, isMobile: width < 640 });
+    await page.route(`${base}/density.html*`, (r) => r.fulfill({ contentType: "text/html", body: DENSITY }));
+    await page.goto(`${base}/density.html?size=${size}`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const m = await page.evaluate(() => {
+      const q = (s: string) => document.querySelector(s)!;
+      const r = (s: string) => q(s).getBoundingClientRect();
+      const px = (s: string, p: string) => parseFloat(getComputedStyle(q(s)).getPropertyValue(p));
+      const folds = [...document.querySelectorAll(".fold")].map((e) => e.getBoundingClientRect());
+      return {
+        row: folds[0]!.height, rowGap: folds[1]!.top - folds[0]!.top, me: px(".me", "padding-top"), block: px(".topic-box", "padding-top"),
+        card: px(".card", "row-gap"), composer: px(".composer", "padding-bottom"), sheet: px(".sheet-in", "row-gap"),
+        sheetRow: r(".sheet-in .row").height, approve: r(".card .primary").height, decline: r(".card .actions button:not(.primary)").height,
+        sw: document.documentElement.scrollWidth,
+      };
+    });
+    await page.close();
+    return m;
+  };
+
+  for (const width of [360, 1280]) {
+    it(`Large keeps its spacing; Normal and Small are each tighter, and rows and buttons stay 40 px or more, at ${width}px`, async () => {
+      const [large, normal, small] = [await measure("large", width), await measure("normal", width), await measure("small", width)];
+      const phone = width < 640;
+      // Large: the first design's spacing, to the pixel.
+      expect(large).toMatchObject({ row: 48, rowGap: 48, me: 8, block: phone ? 20 : 24, card: phone ? 12 : 16, composer: 24, sheet: 24, sheetRow: 56 });
+      for (const k of ["row", "me", "block", "card", "composer", "sheet", "sheetRow"] as const) {
+        expect(normal[k], k).toBeLessThan(large[k]);
+        expect(small[k], k).toBeLessThan(normal[k]);
+      }
+      for (const s of [large, normal, small]) {
+        expect(s.row).toBeGreaterThanOrEqual(40); // a topic is a row a finger can hit
+        expect(s.rowGap).toBe(s.row);
+        expect(s.approve).toBeGreaterThanOrEqual(44); // the controls keep their size
+        expect(s.decline).toBeGreaterThanOrEqual(44);
+        expect(s.sheetRow).toBeGreaterThanOrEqual(44);
+        expect(s.sw).toBeLessThanOrEqual(width); // no sideways scroll
+      }
+    });
+  }
+});
