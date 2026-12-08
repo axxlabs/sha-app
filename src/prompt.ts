@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Prompt (SPEC §3.5.19-29, §5.4, §7.4): what sha reads besides the chat, in a panel of its own. Your Prompt, at
-// the start of each run's message on the computer; the facts the person approved about themselves, and sha's
+// Prompt (SPEC §3.5.19-33, §5.4, §7.4): what sha reads besides the chat, in a panel of its own. Your Prompt, at
+// the top of each topic, and Wakeups, at the top of each wakeup, on the computer; the facts the person approved about themselves, and sha's
 // memory of each topic, newest first, each with Forget.
 import type { Client } from "./client";
 import { ICONS, ask, h, icon, openSheet } from "./dom";
@@ -19,22 +19,23 @@ export interface Topic {
 }
 export interface PromptUi {
   close(): void;
-  show(facts: Fact[], topics: Topic[], rules?: string): void;
-  rules(text: string): void; // the rules as the computer kept them
+  show(facts: Fact[], topics: Topic[], texts?: Texts): void;
+  rules(texts: Texts): void; // the texts as the computer kept them
 }
 
-/** Your Prompt's limit: the computer refuses more (SPEC §3.5.20-21). */
+/** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`). */
+export interface Texts {
+  text?: string;
+  wakeups?: string;
+}
+
+/** Each text's limit: the computer refuses more (SPEC §3.5.20-21). */
 export const RULES_CHARS = 2000;
 
-export function openPrompt(client: Client, onClose: () => void): PromptUi {
-  const offline = () => h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline.");
-  const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  const facts = h("div", { class: "facts" }, offline());
-  const topics = h("div", { class: "topics" }, offline());
-  const search = h("input", { type: "search", placeholder: "Search topics", "aria-label": "Search topics", autocapitalize: "off" }) as HTMLInputElement;
-  const count = h("small", {});
-  // Your Prompt (SPEC §3.5.19-29): saved with Save, kept on the computer; the field waits for what it holds.
-  const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": "Your Prompt", disabled: "" }) as HTMLTextAreaElement;
+/** One of the person's texts (SPEC §3.5.19-33): a title, the field, its count and Save. Saved alone, with its own
+ * key, so the other is never touched; the field waits for what the computer holds. */
+function textField(client: Client, title: string, key: keyof Texts) {
+  const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": title, disabled: "" }) as HTMLTextAreaElement;
   const used = h("small", { class: "rules-count" });
   const state = h("small", { class: "rules-state", "aria-live": "polite" });
   const save = h("button", { class: "btn", type: "button", disabled: "" }, "Save");
@@ -49,22 +50,39 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
   save.onclick = async () => {
     save.disabled = true;
     saving = true;
-    if (!(await client.send({ t: "rules_set", text: field.value }))) {
+    if (!(await client.send({ t: "rules_set", [key]: field.value }))) {
       saving = false;
       paint("Your computer is offline: try again when it's back.");
     }
   };
+  const show = (text: string) => {
+    const editing = kept !== null && field.value.trim() !== kept; // unsaved words here stay
+    kept = text;
+    if (!editing || field.value.trim() === text) field.value = text;
+    field.disabled = false;
+    paint(saving ? "Saved" : "");
+    saving = false;
+  };
+  paint(client.computer ? "" : "Your computer is offline.");
+  const section = h("section", { class: "rules" }, h("h4", {}, title), field, h("div", { class: "rules-foot" }, used, state, save));
+  return { section, show };
+}
+
+export function openPrompt(client: Client, onClose: () => void): PromptUi {
+  const offline = () => h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline.");
+  const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
+  const facts = h("div", { class: "facts" }, offline());
+  const topics = h("div", { class: "topics" }, offline());
+  const search = h("input", { type: "search", placeholder: "Search topics", "aria-label": "Search topics", autocapitalize: "off" }) as HTMLInputElement;
+  const count = h("small", {});
+  const yours = textField(client, "Your Prompt", "text");
+  const wakeups = textField(client, "Wakeups", "wakeups");
   const content = h(
     "div",
     { class: "sheet-in memory" },
     h("header", {}, h("h2", {}, "Prompt"), close),
-    h(
-      "section",
-      { class: "rules" },
-      h("h4", {}, "Your Prompt"),
-      field,
-      h("div", { class: "rules-foot" }, used, state, save),
-    ),
+    yours.section,
+    wakeups.section,
     h(
       "section",
       {},
@@ -76,15 +94,10 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
   );
   const { shut } = openSheet("Prompt", content, onClose);
   close.onclick = shut;
-  const showRules = (text: string) => {
-    const editing = kept !== null && field.value.trim() !== kept; // unsaved words here stay
-    kept = text;
-    if (!editing || field.value.trim() === text) field.value = text;
-    field.disabled = false;
-    paint(saving ? "Saved" : "");
-    saving = false;
+  const showTexts = (t: Texts) => {
+    if (t.text !== undefined) yours.show(t.text);
+    if (t.wakeups !== undefined) wakeups.show(t.wakeups); // a computer from before Wakeups never says: it waits
   };
-  paint(client.computer ? "" : "Your computer is offline.");
 
   const forgetButton = (id: string, what: string) => {
     const b = h("button", { class: "forget", type: "button", "aria-label": `Forget ${what}` }, icon(ICONS.close));
@@ -123,9 +136,9 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
 
   return {
     close: shut,
-    rules: showRules,
-    show(list, entries, rules) {
-      if (rules !== undefined) showRules(rules);
+    rules: showTexts,
+    show(list, entries, texts) {
+      if (texts) showTexts(texts);
       facts.replaceChildren(
         ...(list.length
           ? list.map((m) => h("div", { class: "fact" }, h("span", {}, m.text), forgetButton(m.id, `“${m.text}”`)))

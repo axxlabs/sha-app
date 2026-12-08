@@ -434,6 +434,12 @@ export interface Behind {
   behind: number;
 }
 
+/** The person's two texts from a frame, each only when it's text (a computer from before Wakeups sends one). */
+const texts = (text: unknown, wakeups: unknown): { text?: string; wakeups?: string } => ({
+  ...(typeof text === "string" ? { text } : {}),
+  ...(typeof wakeups === "string" ? { wakeups } : {}),
+});
+
 const behinds = (list: unknown): Behind[] =>
   Array.isArray(list) ? list.filter((w): w is Behind => typeof w?.topic === "number" && typeof w?.behind === "number") : [];
 
@@ -443,8 +449,8 @@ export interface Events {
   history(items: Item[]): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
-  memories(items: { id: string; text: string }[], topics: { id: string; title: string; text: string; ts: number }[], rules?: string): void;
-  rules?(text: string): void; // Your Prompt as the computer keeps it, after a save on any of their devices (SPEC §3.5.19-28)
+  memories(items: { id: string; text: string }[], topics: { id: string; title: string; text: string; ts: number }[], texts?: { text?: string; wakeups?: string }): void;
+  rules?(texts: { text?: string; wakeups?: string }): void; // Your Prompt and Wakeups as the computer keeps them, after a save on any of their devices (SPEC §3.5.19-33)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
@@ -672,10 +678,10 @@ export class Client {
         this.on.history((msg.items ?? []) as Item[]);
         break;
       case "memories":
-        this.on.memories(msg.items ?? [], Array.isArray(msg.topics) ? msg.topics : [], typeof msg.rules === "string" ? msg.rules : undefined);
+        this.on.memories(msg.items ?? [], Array.isArray(msg.topics) ? msg.topics : [], texts(msg.rules, msg.wakeups));
         break;
       case "rules":
-        if (typeof msg.text === "string") this.on.rules?.(msg.text);
+        if (typeof msg.text === "string" || typeof msg.wakeups === "string") this.on.rules?.(texts(msg.text, msg.wakeups));
         break;
       case "search":
         if (typeof msg.id === "number" && Array.isArray(msg.topics)) {

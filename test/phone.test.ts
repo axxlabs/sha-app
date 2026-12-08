@@ -902,12 +902,12 @@ import { openPrompt } from "/src/prompt.ts";
 window.sent = [];
 const client = { computer: true, send: async (m) => (window.sent.push(m), true) };
 const ui = openPrompt(client, () => {});
-ui.show([{ id: "f1", text: "Vegetarian" }], [{ id: "t1", title: "Dinner on Friday", text: "Booked for 4 at 19:30.", ts: 1796000000 }], "");
+ui.show([{ id: "f1", text: "Vegetarian" }], [{ id: "t1", title: "Dinner on Friday", text: "Booked for 4 at 19:30.", ts: 1796000000 }], { text: "", wakeups: "" });
 window.ui = ui;
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("Prompt → Your Prompt on a phone, real CSS (SPEC §7.4)", () => {
+describe.skipIf(!installed)("Prompt → Your Prompt and Wakeups on a phone, real CSS (SPEC §7.4)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -923,18 +923,18 @@ describe.skipIf(!installed)("Prompt → Your Prompt on a phone, real CSS (SPEC �
     await server?.close();
   });
 
-  it("fits the title, the field, the count and Save inside 360px, and a typed prompt saves", async () => {
+  it("fits both titles, fields, counts and Saves inside 360px, and a typed prompt saves alone", async () => {
     const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
     await page.route(`${base}/prompt.html`, (r) => r.fulfill({ contentType: "text/html", body: PROMPT }));
     await page.goto(`${base}/prompt.html`);
     await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
     const pane = page.locator('dialog[aria-label="Prompt"]');
     expect(await pane.locator("h2").innerText()).toBe("Prompt");
-    const field = pane.locator(".rules textarea");
-    const save = pane.locator(".rules-foot .btn");
-    expect(await pane.locator(".rules h4").innerText()).toBe("Your Prompt");
+    const field = pane.locator(".rules textarea").first();
+    const save = pane.locator(".rules-foot .btn").first();
+    expect(await pane.locator(".rules h4").allInnerTexts()).toEqual(["Your Prompt", "Wakeups"]);
     expect(await pane.locator(".rules .fine, .rules .examples").count()).toBe(0);
-    for (const el of [pane.locator(".rules h4"), field, pane.locator(".rules-count"), save]) {
+    for (const el of await pane.locator(".rules h4, .rules textarea, .rules-count, .rules-foot .btn").all()) {
       const b = (await el.boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(360);
@@ -944,11 +944,11 @@ describe.skipIf(!installed)("Prompt → Your Prompt on a phone, real CSS (SPEC �
     expect(s.height).toBeLessThan(40); // one line, the rows' size
     expect(await save.isDisabled()).toBe(true);
     await field.fill("As an assistant, you should ask first.");
-    expect(await pane.locator(".rules-count").innerText()).toBe("38 / 2,000");
+    expect(await pane.locator(".rules-count").first().innerText()).toBe("38 / 2,000");
     await save.click();
     expect(await page.evaluate(() => (window as unknown as { sent: object[] }).sent.at(-1))).toEqual({ t: "rules_set", text: "As an assistant, you should ask first." });
-    await page.evaluate(() => (window as unknown as { ui: { rules(t: string): void } }).ui.rules("As an assistant, you should ask first."));
-    expect(await pane.locator(".rules-state").innerText()).toBe("Saved");
+    await page.evaluate(() => (window as unknown as { ui: { rules(t: object): void } }).ui.rules({ text: "As an assistant, you should ask first.", wakeups: "" }));
+    expect(await pane.locator(".rules-state").first().innerText()).toBe("Saved");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.close();
   });

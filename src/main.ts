@@ -799,11 +799,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     historySettings(days) {
       settingsUi?.showHistory(days);
     },
-    memories(list, topics, rules) {
-      promptUi?.show(list, topics, rules);
+    memories(list, topics, texts) {
+      promptUi?.show(list, topics, texts);
     },
-    rules(text) {
-      promptUi?.rules(text);
+    rules(texts) {
+      promptUi?.rules(texts);
     },
     search(id, found) {
       if (id !== searchId || !filterBox.value.trim()) return; // an answer to what was typed before
