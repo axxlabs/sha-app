@@ -639,7 +639,7 @@ chat.scrollTop = chat.scrollHeight;
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("a card's Why sha asks on a phone, real CSS (SPEC §7.4.113-115)", () => {
+describe.skipIf(!installed)("a card's Why sha asks on a phone, real CSS (SPEC §7.4.125-127)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;

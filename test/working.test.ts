@@ -12,7 +12,7 @@ describe("the working line (SPEC §7.4.27)", () => {
   });
   const word = (el: HTMLElement) => el.textContent!.trim().replace(/…$/, "");
 
-  it("one quiet word per run, the same at each draw; another after 8 s; its name stays Working", () => {
+  it("one random word per run, the same at each draw; another after 8 s; its name stays Working", () => {
     const w = workingLine(() => 0.5);
     w.words(false); // a run starts: the line isn't on the page yet
     document.body.append(w.el);

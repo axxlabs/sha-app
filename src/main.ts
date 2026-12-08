@@ -285,7 +285,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     location.href = url;
   });
   const scroller = h("main", { class: "chat" }, col);
-  const workingBox = workingLine(); // "Mining…": one quiet word per run (working.ts)
+  const workingBox = workingLine(); // "Mining…": one random word per run (working.ts)
   const working = workingBox.el;
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
@@ -553,7 +553,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, head);
     // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): the button's tip (dom.ts tip),
     // shown on hover and kept open by a click or tap (phones have no hover); a second tap, a tap elsewhere or Escape
-    // closes it (SPEC §7.4.113-115).
+    // closes it (SPEC §7.4.125-127).
     const why = typeof it.why === "string" ? it.why.trim() : "";
     if (why) head.append(infoPopup(why, "Why sha asks"));
     const img = it.image as { mime?: string; b64?: string } | undefined;

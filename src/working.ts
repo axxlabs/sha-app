@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// The working line (SPEC §7.4.27): three dots and one quiet word, "Mining…", picked at random for each run and
+// The working line (SPEC §7.4.27): three dots and one random word, "Mining…", picked at random for each run and
 // changed at most every 8 s while it works, with the fade of what changes (motion.ts). Its name stays "Working".
 // Behind another person's request, it says so instead (SPEC §3.3).
 import { h } from "./dom";
