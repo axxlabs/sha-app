@@ -397,6 +397,23 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(shown()).toEqual(["watching", "[strip]", "[composer]"]);
   });
 
+  it("a row shows the time today and yesterday; before, the date and the time", () => {
+    const { view, col } = setup();
+    const time = (ts: number) => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const date = new Date(T * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    vi.setSystemTime((T + 24 * 3600) * 1000); // the next day
+    try {
+      view.add([me(1, T, "hi")]);
+      view.topics([{ topic: 1, title: "Hi", state: "" } as never]);
+      expect(col.querySelector(".fold time")?.textContent).toBe(time(T));
+      vi.setSystemTime((T + 3 * 24 * 3600) * 1000);
+      view.topics([{ topic: 1, title: "Hi", state: "" } as never]);
+      expect(col.querySelector(".fold time")?.textContent).toBe(`${date} ${time(T)}`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("an open topic shows its prompt bar after the message box, no label; a row in the list its time", () => {
     const { view, col, composer } = setup();
     view.add([me(1, T, "hi")]);

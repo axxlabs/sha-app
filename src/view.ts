@@ -4,7 +4,7 @@
 // topic open, the list of topics, oldest to newest by their last message, grouped by day, then Needs input, one
 // line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
-import { type Schedule, type Topic, type TopicMeta, lineTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
+import { type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { longPress, reveal, tip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
@@ -421,7 +421,7 @@ export function chatView(d: ViewDeps) {
     titleText.textContent = t.title;
     title.append(titleText);
     const time = document.createElement("time");
-    time.textContent = lineTime(t.last);
+    time.textContent = lastTime(t.last, Date.now() / 1000);
     // Something new in it the person hasn't seen (SPEC §4.1.25-28): a dot, no count.
     const fresh = t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;

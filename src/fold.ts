@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // Topics (SPEC §4.1, §7.4): every chat item belongs to a numbered topic. The chat is the list of topics, oldest to
-// newest by their last message, grouped by that day (…, Yesterday, Today); the topics waiting on the person come
+// newest by their last activity, in groups (Older, Last month, Last week, Yesterday, Today); the topics waiting on the person come
 // last, under Needs input, right above the composer. One topic is open at a time; the rest are one line each.
 import { formatDate } from "./markdown";
 import type { Item } from "./store";
@@ -188,7 +188,7 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
   return out.sort((a, b) => a.last - b.last || a.n - b.n);
 }
 
-/** The groups the chat shows, in order: each day's topics (by when anything last happened in them), then Needs
+/** The groups the chat shows, in order: the topics of each heading (by when anything last happened in them), then Needs
  * input. */
 export function groups(list: Topic[], day: (ts: number) => string): { label: string; topics: Topic[] }[] {
   const out: { label: string; topics: Topic[] }[] = [];
@@ -226,15 +226,28 @@ export function nextTime(ts: number, now: number = Date.now() / 1000): string {
   return `${formatDate(d, n)} ${time}`;
 }
 
-/** A day's heading in the chat (SPEC §7.4.10-25): "Today", "Yesterday", "Last week · <date>" for the five days
- * before, then the date. */
-export function dayWords(ts: number, now: number): string {
-  const d = new Date(ts * 1000);
-  const n = new Date(now * 1000);
+/** Whole days from `ts` to `now`, by local midnights. */
+function daysAgo(ts: number, now: number): number {
   const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((midnight(n) - midnight(d)) / 86_400_000);
-  if (days === 0) return "Today";
+  return Math.round((midnight(new Date(now * 1000)) - midnight(new Date(ts * 1000))) / 86_400_000);
+}
+
+/** A group's heading in the chat (SPEC §7.4.10): "Today", "Yesterday", then one group each for the rest of the last
+ * 7 days ("Last week"), the last 30 days ("Last month") and before ("Older"). */
+export function dayWords(ts: number, now: number): string {
+  const days = daysAgo(ts, now);
+  if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
-  const date = formatDate(d, n);
-  return days > 1 && days < 7 ? `Last week · ${date}` : date;
+  if (days < 7) return "Last week";
+  if (days < 30) return "Last month";
+  return "Older";
+}
+
+/** A topic line's time (SPEC §7.4.12): the time today and yesterday; before, the short date and the time ("3 Dec
+ * 14:05"), with the year only when not this year. */
+export function lastTime(ts: number, now: number): string {
+  if (daysAgo(ts, now) <= 1) return lineTime(ts);
+  const d = new Date(ts * 1000);
+  const year = d.getFullYear() !== new Date(now * 1000).getFullYear() ? { year: "numeric" as const } : {};
+  return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...year })} ${lineTime(ts)}`;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 import { describe, expect, it } from "vitest";
-import { dayWords, groups, topicsOf } from "../src/fold";
+import { dayWords, groups, lastTime, topicsOf } from "../src/fold";
 import type { Item } from "../src/store";
 
 const T = new Date(2026, 10, 24, 9, 0).getTime() / 1000; // 24 Nov, 09:00 local
@@ -132,14 +132,40 @@ describe("a topic's last activity (SPEC §7.4.10)", () => {
   });
 });
 
-describe("day headings (SPEC §7.4 \"Folding\")", () => {
-  it("says Today, Yesterday, Last week with the date, then the date", () => {
-    const day = 24 * 60 * min;
+describe("group headings (SPEC §7.4.10)", () => {
+  const day = 24 * 60 * min;
+  it("says Today, Yesterday, then one group each for the last week, the last month and before", () => {
     expect(dayWords(T, T + 5 * 60 * min)).toBe("Today");
+    expect(dayWords(T - 9 * 60 * min, T)).toBe("Today"); // midnight is today
     expect(dayWords(T - 9 * 60 * min - 1, T)).toBe("Yesterday"); // a second before midnight is another day
-    expect(dayWords(T - 2 * day, T)).toBe("Last week · Sun, 22 of Nov");
-    expect(dayWords(T - 6 * day, T)).toBe("Last week · Wed, 18 of Nov");
-    expect(dayWords(T - 7 * day, T)).toBe("Tue, 17 of Nov");
+    expect(dayWords(T - 2 * day, T)).toBe("Last week");
+    expect(dayWords(T - 6 * day, T)).toBe("Last week");
+    expect(dayWords(T - 7 * day, T)).toBe("Last month");
+    expect(dayWords(T - 29 * day, T)).toBe("Last month");
+    expect(dayWords(T - 30 * day, T)).toBe("Older");
+    expect(dayWords(T - 400 * day, T)).toBe("Older");
+  });
+
+  it("merges the days of a group into one, oldest to newest", () => {
+    n = 0;
+    const list = topicsOf([me(1, T - 40 * day), me(2, T - 20 * day), me(3, T - 10 * day), me(4, T - 5 * day), me(5, T - 3 * day), me(6, T)], new Map(), new Set());
+    expect(groups(list, (ts) => dayWords(ts, T)).map((g) => [g.label, g.topics.map((t) => t.n)])).toEqual([
+      ["Older", [1]],
+      ["Last month", [2, 3]],
+      ["Last week", [4, 5]],
+      ["Today", [6]],
+    ]);
+  });
+
+  it("puts the time on a line of today or yesterday; before, the date and the time, the year only when not this year", () => {
+    const time = (ts: number) => new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const date = (ts: number, o: Intl.DateTimeFormatOptions = {}) => new Date(ts * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", ...o });
+    expect(lastTime(T, T)).toBe(time(T));
+    expect(lastTime(T - day, T)).toBe(time(T - day));
+    expect(lastTime(T - 2 * day, T)).toBe(`${date(T - 2 * day)} ${time(T - 2 * day)}`);
+    expect(lastTime(T - 2 * day, T)).not.toMatch(/2026/);
+    expect(lastTime(T - 400 * day, T)).toBe(`${date(T - 400 * day, { year: "numeric" })} ${time(T - 400 * day)}`);
+    expect(lastTime(T - 400 * day, T)).toMatch(/2025/);
   });
 });
 
