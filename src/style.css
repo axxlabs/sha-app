@@ -149,7 +149,6 @@ svg { flex: none; }
 .me .note::before, .me .note::after { content: none; }
 .me img.photo { display: block; max-width: min(260px, 100%); border: 0; border-radius: 8px; margin-bottom: 8px; }
 .sha { overflow-wrap: anywhere; }
-.sha-turn { display: flex; flex-direction: column; gap: 8px; }
 .sha p { margin: 0 0 12px; } .sha p:last-child { margin-bottom: 0; }
 .sha ul, .sha ol { margin: 4px 0 12px; padding-left: 24px; }
 .sha li + li { margin-top: 4px; }
@@ -190,19 +189,17 @@ svg { flex: none; }
 .note { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
 .note::before, .note::after { content: ""; flex: 1 1 24px; border-top: 1px solid var(--line); }
 
-/* A request's Details line (SPEC §7.4.37-39): muted, closed until pressed; live while it works. */
-.steps { font-size: 15px; color: var(--muted); }
-.steps-toggle { border: 0; background: none; color: inherit; font: inherit; min-height: 44px; padding: 0; display: inline-flex; gap: 8px;
-  align-items: center; text-align: left; cursor: pointer; }
-.steps-toggle:hover b, .steps-toggle:focus-visible b { text-decoration: underline; }
-.steps-toggle b { font-weight: 400; }
-.steps-toggle .chev { display: inline-block; line-height: 1; transition: transform .15s; }
-.steps-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .steps-toggle .chev { transition: none; } }
-.steps.live .steps-toggle b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%;
-  background: var(--accent); animation: steps-pulse 1.2s ease-in-out infinite; vertical-align: middle; }
-@keyframes steps-pulse { 50% { opacity: .25; } }
-.steps-body { margin: 8px 0; color: var(--ink); font-size: 13px; }
+/* A run's row (SPEC §7.4.37): the last line of its action list, as quiet as the lines, a 44 px target; its record
+   opens in a sheet, or the pane. */
+.run-row { align-self: flex-start; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: -10px;
+  padding: 0 0 0 26px; border: 0; background: none; font-size: 15px; line-height: 24px; color: var(--muted); text-align: left;
+  white-space: nowrap; cursor: pointer; }
+.run-row[hidden] { display: none; }
+.run-row .chev { font-size: 13px; color: var(--faint); }
+.run-row:hover .words, .run-row:focus-visible .words { text-decoration: underline; text-decoration-color: var(--line); }
+.topic-box > * + .run-row { margin-top: calc(var(--block) - 10px); }
+.topic-box > .act + .run-row { margin-top: -10px; }
+.record .trace { font-size: 13px; }
 .trace { display: flex; flex-direction: column; gap: 12px; }
 .trace-row { display: flex; flex-direction: column; gap: 4px; border-left: 1px solid var(--line); padding-left: 12px; }
 .trace-head { display: flex; gap: 8px; align-items: baseline; }
@@ -319,10 +316,10 @@ svg { flex: none; }
 .new-below.only-arrow { width: 44px; padding: 0; }
 .new-below[hidden] { display: none; }
 
-/* The context bar (SPEC §7.4.40-42): 2 px across the window, 2 px above its bottom edge (a phone: 20 px above it), no label;
+/* The context bar (SPEC §7.4.40-42): 2 px under the message box, the topic's last line, scrolling with it; no label,
    its numbers are its name and its tip. The target is taller than the bar. */
-.prompt-line { position: fixed; z-index: 4; left: 0; right: var(--pane); bottom: env(safe-area-inset-bottom); height: 16px; padding-bottom: 2px;
-  box-sizing: border-box; display: flex; align-items: flex-end; cursor: default; }
+.prompt-line { height: 16px; box-sizing: border-box; display: flex; align-items: flex-start; cursor: default; }
+.topic-box > .prompt-line { margin-top: 0; }
 .prompt-line:focus-visible, .prompt-line.tip-on { outline: none; }
 .prompt-line:focus-visible .prompt-bar, .prompt-line.tip-on .prompt-bar { height: 4px; }
 .prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
@@ -333,11 +330,7 @@ svg { flex: none; }
 .prompt-bar .topic { background: #4C8BD8; }
 .prompt-bar .notes { background: #9B6BD3; }
 .prompt-bar .request { background: #3FA36B; }
-#app.in-topic .chat { padding-bottom: 16px; }
-@media (max-width: 640px) {
-  .prompt-line { bottom: calc(20px + env(safe-area-inset-bottom)); height: 14px; padding-bottom: 0; }
-  #app.in-topic .chat { padding-bottom: calc(36px + env(safe-area-inset-bottom)); }
-}
+#app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
 
 /* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
 /* The keys (keys.ts): a quiet glyph in the margin; over it, or focused, the list in two columns, keys then words.

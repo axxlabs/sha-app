@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Each request's Details line (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
+// Each run's full record (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
 import { type Client, type TraceEvent, traceTime } from "./client";
-import { h } from "./dom";
+import { ICONS, h, icon, openSheet } from "./dom";
 
 // The computer's checks on a draft answer (sha_local/checks.py CLAIM_CHECKS, and a check's report in agent.py).
 const CHECKS: Record<string, string> = {
@@ -177,7 +177,7 @@ function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?:
   return group;
 }
 
-/** Add a record to an open Details line. A sub-task's records go under it, one collapsed group each (an item of a
+/** Add a record to an open record. A sub-task's records go under it, one collapsed group each (an item of a
  * `for_each`, a `delegate`, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
  * sub-task's own sub-tasks in groups inside its group (two levels). */
 export function addRow(body: HTMLElement, e: TraceEvent): void {
@@ -195,116 +195,116 @@ export function addRow(body: HTMLElement, e: TraceEvent): void {
 
 /** Steps and calls (SPEC §1.1.14, §7.4.37): a step is one model call of the run, as the context bar counts it; the
  * computer's own questions (`side`) are not steps; each tool record is one call. */
+export function countOf(events: TraceEvent[]): Counts {
+  return { steps: events.filter((e) => e.kind === "model" && !e.side).length, calls: events.filter((e) => e.kind === "tool").length };
+}
+
 function counts(events: TraceEvent[]): string {
-  const steps = events.filter((e) => e.kind === "model" && !e.side).length;
-  const calls = events.filter((e) => e.kind === "tool").length;
-  return [steps ? plural(steps, "step") : "", calls ? plural(calls, "call") : ""].filter(Boolean).join(" · ");
+  return countWords(countOf(events));
+}
+
+export type Counts = { steps: number; calls: number };
+
+function countWords(c: Counts): string {
+  return [c.steps ? plural(c.steps, "step") : "", c.calls ? plural(c.calls, "call") : ""].filter(Boolean).join(" · ");
 }
 
 const same = (a: TraceEvent, b: TraceEvent) => a.ts === b.ts && a.kind === b.kind && a.name === b.name && a.text === b.text;
 
-/** What a Details line says while closed: the tools it used, in the person's words, then its steps and calls. */
-export function stepsSummary(events: TraceEvent[]): string {
-  const labels: string[] = [];
-  for (const e of events) {
-    const names = e.kind === "tool" ? [e.label] : e.kind === "model" && Array.isArray(e.calls) ? (e.calls as { label?: unknown }[]).map((c) => c.label) : [];
-    for (const l of names) if (typeof l === "string" && l && !labels.includes(l)) labels.push(l);
-  }
-  const own = events.filter((e) => !itemOf(e)); // the request's own: an item's are under its call
-  return [labels.join(", "), counts(own)].filter(Boolean).join(" · ");
+/** A run's row (SPEC §7.4.37): "Full record", then the run's own steps and calls (an item's are under its call). */
+export function rowWords(c: Counts): string {
+  return ["Full record", countWords(c)].filter(Boolean).join(" · ");
 }
 
-/** Each request's Details line (SPEC §7.4.37-39): one small expandable line where its work starts. Closed,
- * it says what the model is doing; open, its records, live as they happen. Opened, the line asks the computer
- * for the whole record so far (a reload or another device saw only part of it live), then adds what comes. */
-export function detailsLines(client: Client) {
-  const live = new Map<string, TraceEvent[]>(); // by task: the records that came live on this device
-  const lines = new Map<string, { add(e: TraceEvent): void; idle(): void }>(); // drawn lines, by task
-  const asked = new Map<number, (events: TraceEvent[]) => void>(); // trace requests, by the line's seq
-  let working = ""; // the task whose records are coming now
-  const opened = new Map<HTMLElement, () => void>(); // open lines, each with what closes it (Escape and Back)
-  const showing = () => [...opened].filter(([el]) => el.isConnected); // on screen: in the open topic
+/** Each run's record (SPEC §7.4.37-39): a row at the end of its action lines, and its full record in a sheet (a
+ * pane on a wide screen). Its numbers: from the records that came live on this device, else the ones the computer
+ * sent with the run's end (a reload, another device). Opened, the sheet asks the computer for the whole record so
+ * far, then adds what comes. `beforeOpen`: the other panes close first. */
+export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
+  type Run = { seq: number; events: TraceEvent[]; sent: Counts; row?: HTMLElement; words?: HTMLElement };
+  const runs = new Map<string, Run>(); // by task
+  const asked = new Map<number, (events: TraceEvent[]) => void>(); // trace requests, by the row's seq
+  let sheet: { task: string; body: HTMLElement; shut: () => void } | null = null;
+
+  const runOf = (task: string, seq = 0): Run => {
+    let r = runs.get(task);
+    if (!r) runs.set(task, (r = { seq, events: [], sent: { steps: 0, calls: 0 } }));
+    if (!r.seq) r.seq = seq;
+    return r;
+  };
+  const draw = (r: Run) => {
+    if (!r.row || !r.words) return;
+    const own = countOf(r.events.filter((e) => !itemOf(e)));
+    const words = rowWords({ steps: Math.max(own.steps, r.sent.steps), calls: Math.max(own.calls, r.sent.calls) });
+    r.words.textContent = words;
+    r.row.setAttribute("aria-label", words);
+  };
+  const shown = (body: HTMLElement, list: TraceEvent[]) => {
+    body.replaceChildren(...(list.length ? [] : [h("p", { class: "fine" }, "Nothing kept for this run.")]));
+    for (const e of list) addRow(body, e);
+  };
+
+  function open(task: string): void {
+    const r = runs.get(task);
+    if (!r) return;
+    sheet?.shut();
+    beforeOpen();
+    const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
+    const body = h("div", { class: "trace" });
+    const content = h("div", { class: "sheet-in record" }, h("header", {}, h("h2", {}, "Full record"), close), body);
+    const mine = {
+      task,
+      body,
+      shut: openSheet("Full record", content, () => {
+        if (sheet === mine) sheet = null;
+      }).shut,
+    };
+    sheet = mine;
+    close.onclick = mine.shut;
+    shown(body, r.events);
+    if (!client.computer) return;
+    asked.set(r.seq, (whole) => {
+      // The computer's record so far, then what came live since that it didn't have yet.
+      const later = r.events.filter((e) => !whole.some((w) => same(w, e)));
+      r.events = [...whole, ...later];
+      draw(r);
+      if (sheet === mine) shown(body, r.events);
+    });
+    void client.send({ t: "trace_request", seq: r.seq });
+  }
 
   return {
-    /** Whether a Details line is open on screen: Escape and Back close it before the topic (SPEC §7.4). */
-    anyOpen(): boolean {
-      return showing().length > 0;
-    },
-    /** Close every Details line open on screen; false if there was none. */
-    closeOpen(): boolean {
-      const open = showing();
-      for (const [, close] of open) close();
-      return open.length > 0;
+    /** Whether a run's record is open: Escape and Back close it first, as a pane (SPEC §7.4.54). */
+    isOpen: () => sheet !== null,
+    close(): void {
+      sheet?.shut();
     },
     /** A record as it happens. */
     step(task: string, e: TraceEvent): void {
-      const list = live.get(task) ?? [];
-      list.push(e);
-      live.set(task, list);
-      const was = working;
-      working = task;
-      if (was && was !== task) lines.get(was)?.idle();
-      lines.get(task)?.add(e);
-    },
-    /** sha stopped working: no line is live any more. */
-    idle(): void {
-      const was = working;
-      working = "";
-      if (was) lines.get(was)?.idle();
+      const r = runOf(task);
+      if (!r.events.some((x) => same(x, e))) r.events.push(e);
+      draw(r);
+      if (sheet?.task === task) addRow(sheet.body, e);
     },
     trace(seq: number, events: TraceEvent[]): void {
       asked.get(seq)?.(events);
       asked.delete(seq);
     },
-    line(seq: number, task: string, check = false): HTMLElement {
-      let events: TraceEvent[] = [...(live.get(task) ?? [])];
-      const summary = h("span", { class: "steps-sum" });
-      const toggle = h("button", { type: "button", class: "steps-toggle", "aria-expanded": "false" }, h("span", { class: "chev", "aria-hidden": "true" }, "›"), h("b", {}, check ? "Check details" : "Details"), summary);
-      const body = h("div", { class: "steps-body trace", hidden: "" });
-      const el = h("div", { class: "steps" }, toggle, body);
-      const draw = () => {
-        summary.textContent = stepsSummary(events);
-        el.classList.toggle("live", working === task);
-      };
-      const open = () => !body.hidden;
-      const shown = (list: TraceEvent[]) => {
-        body.replaceChildren(...(list.length ? [] : [h("p", { class: "fine" }, "No details were kept for this request.")]));
-        for (const e of list) addRow(body, e);
-      };
-      const close = () => {
-        body.hidden = true;
-        toggle.setAttribute("aria-expanded", "false");
-        opened.delete(el);
-      };
-      toggle.onclick = () => {
-        body.hidden = open();
-        toggle.setAttribute("aria-expanded", String(open()));
-        if (!open()) {
-          opened.delete(el);
-          return;
-        }
-        opened.set(el, close);
-        shown(events);
-        if (!client.computer) return;
-        asked.set(seq, (whole) => {
-          // The computer's record so far, then what came live since that it didn't have yet.
-          const later = events.filter((e) => !whole.some((w) => same(w, e)));
-          events = [...whole, ...later];
-          draw();
-          if (open()) shown(events);
-        });
-        void client.send({ t: "trace_request", seq });
-      };
-      lines.set(task, {
-        add(e) {
-          if (!events.some((x) => same(x, e))) events.push(e);
-          draw();
-          if (open()) addRow(body, e);
-        },
-        idle: draw,
-      });
-      draw();
-      return el;
+    /** A `steps` item: the run's row where it starts (the view puts it after the run's last action line); the
+     * one at its end only brings its numbers (null: nothing more to show). */
+    row(seq: number, task: string, sent?: Counts): HTMLElement | null {
+      const r = runOf(task, seq);
+      if (sent) {
+        r.sent = sent;
+        draw(r);
+        return null;
+      }
+      if (r.row) return r.row; // drawn again
+      r.words = h("span", { class: "words" });
+      r.row = h("button", { type: "button", class: "run-row" }, r.words, h("span", { class: "chev", "aria-hidden": "true" }, "\u203a"));
+      r.row.onclick = () => open(task);
+      draw(r);
+      return r.row;
     },
   };
 }

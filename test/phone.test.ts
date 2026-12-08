@@ -381,17 +381,24 @@ describe.skipIf(!installed)("The filter's ▲ ▼ on a phone, real CSS (SPEC §7
 const BAR = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><div id="app" class="in-topic"><main class="chat"><div class="col"></div></main></div><script type="module">
 import "/src/style.css";
-import { chatView } from "/src/view.ts";
+import { actNode, chatView } from "/src/view.ts";
+import { runRecords } from "/src/details.ts";
 const col = document.querySelector(".col");
+const records = runRecords({ computer: false, send: async () => true });
 const el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls });
 const composer = el("form", "composer-in");
 composer.append(el("textarea", ""));
 const view = chatView({
   col, scroller: document.querySelector("main"), working: el("div", "working"), composer, footer: el("footer", ""),
-  node: (it) => Object.assign(el("div", it.role), { textContent: it.text }), resolve: () => {},
-  dayLabel: () => "Today", frame: (fn) => fn(), looking: () => true,
+  node: (it) => it.t === "act" ? actNode(it) : it.t === "steps" ? records.row(it.seq, it.task, it.steps === undefined ? undefined : { steps: it.steps, calls: it.calls })
+    : Object.assign(el("div", it.role), { textContent: it.text }),
+  resolve: () => {}, dayLabel: () => "Today", frame: (fn) => fn(), looking: () => true,
 });
-view.add([{ seq: 1, ts: 1796380000, t: "msg", role: "me", text: "Read the three pages", topic: 1 }]);
+const act = (seq) => ({ seq, ts: 1796380000 + seq, t: "act", text: "Read news.example/markets/today", topic: 1 });
+view.add([{ seq: 1, ts: 1796380000, t: "msg", role: "me", text: "Read the three pages", topic: 1 },
+  { seq: 2, ts: 1796380001, t: "steps", task: "r1", topic: 1 }, act(3), act(4), act(5), act(6), act(7),
+  { seq: 8, ts: 1796380009, t: "msg", role: "sha", text: "Done.", topic: 1 },
+  { seq: 9, ts: 1796380010, t: "steps", task: "r1", topic: 1, steps: 12, calls: 34 }]);
 view.open(1);
 window.feed = (c) => view.context(c);
 window.feed({ topic: 1, tokens: 9000, window: 32768, parts: [["system", 3000], ["tools", 2000], ["request", 4000]], cached: 8800, new: 200, read: 875, write: 32, step: 3, steps: 40, cuts: 0, kept: 2, model: "qwen" });
@@ -414,19 +421,46 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40
     await server?.close();
   });
 
-  it("on a wide window, the bar is 2 px above the bottom edge", async () => {
+  it("on a wide window, the bar is 2 px, right under the message box, the topic's last line (SPEC §7.4.40)", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     await page.route(`${base}/bar.html`, (r) => r.fulfill({ contentType: "text/html", body: BAR }));
     await page.goto(`${base}/bar.html`);
     await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
     const bar = (await page.locator(".prompt-line .prompt-bar").boundingBox())!;
+    const box = (await page.locator(".composer-in").boundingBox())!;
     expect(bar.height).toBe(2);
-    expect(bar.y + bar.height).toBe(800 - 2);
+    expect(bar.y).toBe(box.y + box.height); // under the message box
+    expect(bar.width).toBe(box.width); // as wide as the column
+    expect(await page.locator(".prompt-line").evaluate((el) => getComputedStyle(el).position)).toBe("static"); // in the page: nothing passes under it
+    await page.close();
+  });
+
+  it("a run's row: hidden with its folded lines; opened, one line after the last, and a tap opens its record in a sheet (SPEC §7.4.37)", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+    await page.route(`${base}/bar.html`, (r) => r.fulfill({ contentType: "text/html", body: BAR }));
+    await page.goto(`${base}/bar.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const row = page.locator(".run-row");
+    expect(await row.isVisible()).toBe(false); // folded: the newest line only
+    expect(await page.locator(".act").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).length)).toBe(1);
+    await page.locator(".act-more").tap();
+    expect(await row.isVisible()).toBe(true);
+    expect((await row.innerText()).replace(/\s+/g, " ")).toBe("Full record · 12 steps · 34 calls ›");
+    const r = (await row.boundingBox())!;
+    const last = (await page.locator(".act").last().boundingBox())!;
+    expect(r.height).toBeLessThanOrEqual(44); // one line: nothing drops alone
+    expect(r.y).toBeGreaterThanOrEqual(last.y + last.height - 10); // after the last line
+    expect(r.x + r.width).toBeLessThanOrEqual(390);
+    await row.tap();
+    const sheet = page.locator('dialog.sheet[aria-label="Full record"]');
+    await expect.poll(() => sheet.isVisible()).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => sheet.count()).toBe(0);
     await page.close();
   });
 
   for (const width of [390, 360]) {
-    it(`a tap opens its tip, which follows each model call, at ${width}px`, async () => {
+    it(`a tap opens its tip, which says the topic's number and follows each model call, at ${width}px`, async () => {
       const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
       await page.route(`${base}/bar.html`, (r) => r.fulfill({ contentType: "text/html", body: BAR }));
       await page.goto(`${base}/bar.html`);
@@ -434,17 +468,19 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40
       const row = page.locator(".prompt-line");
       expect(await row.innerText()).toBe(""); // no label
       const box = (await row.boundingBox())!;
-      expect(box.x).toBe(0);
-      expect(box.width).toBe(width); // across the window
+      const composer = (await page.locator(".composer-in").boundingBox())!;
+      expect(box.width).toBe(composer.width); // the column's width
       expect(box.height).toBeGreaterThanOrEqual(12); // a target a finger can find, the bar itself 2px
       const bar = (await row.locator(".prompt-bar").boundingBox())!;
       expect(bar.height).toBe(2);
-      expect(bar.y + bar.height).toBe(800 - 20); // 20 px above the bottom edge of a phone
+      expect(bar.y).toBe(composer.y + composer.height);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await row.tap();
       const popup = page.locator('[role="tooltip"]');
       await expect.poll(() => popup.isVisible()).toBe(true);
       const text = await popup.innerText();
+      expect(text.split("\n")[0]).toBe("Topic 1"); // its number first
+      expect(await row.getAttribute("aria-label")).toContain("Topic 1; ");
       expect(text).toContain("Context: 9,000 of 32,768 tokens (27%)");
       expect(text).toContain("Last call: cached 8,800, new 200 (98% hit)"); // the cached part, in percent
       expect(text).toContain("Step 3 of 40");

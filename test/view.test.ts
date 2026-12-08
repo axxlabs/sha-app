@@ -12,7 +12,7 @@ let n = 0;
 const me = (topic: number, ts: number, text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts, t: "msg", role: "me", text, topic, ...extra }) as Item;
 const sha = (topic: number, ts: number, text: string) => ({ seq: ++n, ts, t: "msg", role: "sha", text, topic }) as Item;
 
-function setup(behind: Record<number, number> = {}) {
+function setup(behind: Record<number, number> = {}, more?: (it: Item) => HTMLElement | null) {
   n = 0;
   const col = document.createElement("div");
   const scroller = document.createElement("main");
@@ -36,6 +36,7 @@ function setup(behind: Record<number, number> = {}) {
     welcome,
     node: (it) => {
       if (it.t === "act") return actNode(it);
+      if (more && it.t === "steps") return more(it);
       if (it.t !== "msg" && it.t !== "approval") return null;
       made++;
       const el = document.createElement(it.t === "approval" ? "article" : "div");
@@ -225,6 +226,35 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(shownLines()).toEqual(["Line 5", "Other group 1", "Other group 2"]);
   });
 
+  it("a run's row ends its action list, after its last line, past a card; it folds with the lines; alone, it shows (SPEC §7.4.37)", () => {
+    const rows = new Map<string, HTMLElement>();
+    // as main.ts: a run's first `steps` item is its row; the one at its end brings only numbers
+    const { view, col } = setup({}, (it) => {
+      if (it.t !== "steps" || it.steps !== undefined || rows.has(String(it.task))) return null;
+      const el = Object.assign(document.createElement("button"), { className: "run-row", textContent: `row ${String(it.task)}` });
+      rows.set(String(it.task), el);
+      return el;
+    });
+    const act = (text: string) => ({ seq: ++n, ts: T + n, t: "act", text, topic: 1 }) as Item;
+    const steps = (task: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts: T + n, t: "steps", task, topic: 1, ...extra }) as Item;
+    const card = () => ({ seq: ++n, ts: T + n, t: "approval", id: "c1", title: "OK?", topic: 1 }) as unknown as Item;
+    view.add([me(1, T, "check"), steps("a"), act("A1"), act("A2"), card(), act("A3"), sha(1, T + 50, "done"), steps("a", { steps: 3, calls: 3 })]);
+    view.add([me(1, T + 60, "again"), steps("b"), sha(1, T + 70, "nothing to do")]);
+    view.open(1);
+    const order = () =>
+      [...col.querySelectorAll(".topic-box > .act, .topic-box > .run-row, .topic-box > .me, .topic-box > .sha, .topic-box > .card")]
+        .filter((el) => !(el as HTMLElement).hidden)
+        .map((el) => (el.classList.contains("act") ? el.querySelector(".act-text")?.textContent : el.classList.contains("card") ? "[card]" : el.textContent));
+    expect(order()).toEqual(["check", "A1", "A2", "[card]", "A3", "row a", "done", "again", "row b", "nothing to do"]);
+    // a run with more than 3 lines after its card: folded, its row hidden with the lines; opened, the row ends the list
+    view.add([me(1, T + 80, "more"), steps("c"), act("C1"), act("C2"), act("C3"), act("C4")]);
+    expect(order().slice(-3)).toEqual(["nothing to do", "more", "C4"]); // folded: the newest line, no row
+    const more = [...col.querySelectorAll<HTMLButtonElement>(".topic-box > .act-more")].at(-1)!;
+    more.click();
+    expect(order().slice(-5)).toEqual(["C1", "C2", "C3", "C4", "row c"]);
+    expect(rows.get("c")!.previousElementSibling?.querySelector(".act-text")?.textContent).toBe("C4");
+  });
+
   it("a topic whose message waits for another topic says which, by its title, and why, on its line and at its end", () => {
     const { view, col } = setup({ 2: 1 });
     view.add([me(1, T, "book a table"), { seq: ++n, ts: T + 5, t: "approval", id: "c1", topic: 1 } as Item, me(2, T + 60, "weather?")]);
@@ -388,9 +418,10 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
       ["part topic", "20%"],
       ["part request", "10%"],
     ]);
-    // its tip, wherever on the bar: every part, its tokens and its share of the window
+    // its tip, wherever on the bar: the topic's number, then every part, its tokens and its share of the window
     expect(row.dataset.tip).toBe(
       [
+        "Topic 1",
         "Context: 500 of 1,000 tokens (50%)",
         "System prompt: 100 (10%)",
         "Tool definitions: 50 (5%)",
@@ -415,6 +446,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     expect(col.querySelector(".prompt-line")).toBe(row); // the same element, updated in place: an open tip follows
     expect(widths()).toEqual([["part system", "10%"], ["part request", "30%"]]);
     expect(row.dataset.tip!.split("\n")).toEqual([
+      "Topic 1",
       "Context: 400 of 1,000 tokens (40%)",
       "System prompt: 100 (10%)",
       "This request: 300 (30%)",

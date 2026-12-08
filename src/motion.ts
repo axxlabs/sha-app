@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // What opens or closes shows with a short fade (SPEC §7.4.92-93): the list and a topic (view.ts), and anything
-// shown by its `hidden` or `open` attribute (a <details>, Details' records, the ⋯ menu, the filter, a sheet).
+// shown by its `hidden` or `open` attribute (a <details>, a folded action list, the ⋯ menu, the filter, a sheet).
 // Opacity only: nothing moves or scales, so nothing moves under stick.ts's measures, and the page takes input at
 // once. A second change while a fade runs ends it at once and starts its own.
 

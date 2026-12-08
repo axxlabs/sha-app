@@ -12,7 +12,7 @@ import { actNode, chatView } from "./view";
 import { watchMotion } from "./motion";
 import { finder } from "./find";
 import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
-import { detailsLines } from "./details";
+import { runRecords } from "./details";
 import { statsChips } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
 import { MODEL_ERRORS, downloadError } from "./models";
@@ -308,15 +308,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
       // Settings or Memories open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
-      if (settingsUi || memoryUi || securityUi || reportUi) {
+      if (settingsUi || memoryUi || securityUi || reportUi || records?.isOpen()) {
         e.preventDefault();
         if (!securityUi?.clearFilter()) closePanes(); // Security's filter first, then the pane (2026-12-03)
         return;
       }
       if (document.querySelector("dialog[open]")) return; // any other dialog or popup takes Escape itself
-      if (details?.closeOpen()) {
-        e.preventDefault(); // open Details first, then the topic (2026-12-03)
-      } else if (view.opened() !== null) {
+      if (view.opened() !== null) {
         e.preventDefault();
         view.open(null);
       } else if (filterBox.value) {
@@ -457,11 +455,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     news(any) {
       tabDot(any);
     },
-    // Each topic's run, as the computer says it (SPEC §3.3): Stop follows it; Details stop being live with it.
+    // Each topic's run, as the computer says it (SPEC §3.3): Stop follows it.
     drawn: () => {
       find.refresh();
       showStop();
-      if (!view.anyRun()) details?.idle();
     },
   });
 
@@ -476,7 +473,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   function watchStats(): void {
     if (client?.computer) void client.send({ t: "stats_watch", on: document.visibilityState === "visible" });
   }
-  let details: ReturnType<typeof detailsLines> | null = null; // each request's Details line (SPEC §7.4); made with the client
+  let records: ReturnType<typeof runRecords> | null = null; // each run's full record (SPEC §7.4.37-39); made with the client
   // The person's connected accounts, shown as labels in replies (SPEC §7.4.6-9); asked once online.
   let accounts: string[] = [];
   let askedAccounts = false;
@@ -501,21 +498,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (isImage(img)) el.append(h("img", { class: "shot", alt: "Screenshot", src: `data:${img.mime};base64,${img.b64}` }));
       // When it came, at its foot (SPEC §7.4): the open topic's line no longer says it.
       if (text.trim() || img) el.append(h("time", { class: "msg-time" }, stamp(it.ts)));
-      const run = typeof it.run === "string" ? it.run : "";
-      if (run) {
-        // A request's answer (SPEC §7.4): what it did is already in the chat, where each thing happened; its
-        // Details line comes after the answer, closed, one click to open.
-        const tail = details ? [details.line(it.seq, run)] : [];
-        return h("div", { class: "sha-turn" }, ...(text.trim() || img ? [el] : []), ...tail);
-      }
-      // What a request did shows as its ✓ lines, where it happened (SPEC §7.4.34-36).
+      // What a request did shows as its ✓ lines, where it happened, and its record's row after them (SPEC §7.4.34-37).
       return text.trim() || img ? el : null;
     }
     if (it.t === "approval") return approvalCard(it);
-    // Where a request's work starts: nothing shows there; its Details line comes with the answer (SPEC §7.4).
-    // A request's Details hang off its answer (`run`); a background check's are its own line, where it ran,
-    // news or not (SPEC §7.4, 2026-12-03).
-    if (it.t === "steps") return it.check === true && details && typeof it.task === "string" ? details.line(it.seq, it.task, true) : null;
+    // A run's record (SPEC §7.4.37): its row, which the view puts after the run's last action line; the item at the
+    // run's end brings its numbers.
+    if (it.t === "steps") {
+      if (!records || typeof it.task !== "string" || !it.task) return null;
+      const sent = typeof it.steps === "number" ? { steps: it.steps, calls: typeof it.calls === "number" ? it.calls : 0 } : undefined;
+      return records.row(it.seq, it.task, sent);
+    }
     // One thing a request did, where it happened (SPEC §7.4.34-36): the computer's line, not the model's.
     // A for_each's line is updated in place and holds its items' lines (`view.ts`).
     if (it.t === "act") return actNode(it);
@@ -815,10 +808,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       settingsUi?.showModel(m);
     },
     trace(seq, events) {
-      details?.trace(seq, events);
+      records?.trace(seq, events);
     },
     step(task, event) {
-      details?.step(task, event);
+      records?.step(task, event);
     },
     stats(s) {
       loadLines = statsChips(s).map((c) => c.full);
@@ -854,7 +847,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       screen(mark(), h("h1", {}, "This device was unpaired"), h("p", {}, "Its keys and cached messages were deleted. Pair it again with a new QR code from your computer."));
     },
   });
-  details = detailsLines(client);
+  records = runRecords(client, () => closePanes());
   // In wrong-version mode nothing is pushed: ask again, for how the update stands, and to see it end (a sync).
   window.setInterval(() => {
     if (wrongVersion && client.computer) void client.send({ t: "sync_request", after: client.last });
@@ -1027,6 +1020,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let securityUi: SecurityUi | null = null;
   let reportUi: ReportUi | null = null;
   const closePanes = () => {
+    records?.close();
     settingsUi?.close();
     memoryUi?.close();
     securityUi?.close();
@@ -1064,7 +1058,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // question is cancelled, Settings or Memory closes, the open topic collapses, and last the filter is cleared
   // (2026-12-02). With all that done it leaves the app, as Back does anywhere (2026-11-30). So a history entry of our own sits on top only while something is
   // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!details?.anyOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!reportUi || !!filterBox.value || !!document.querySelector("dialog[open]");
+  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!records?.isOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!reportUi || !!filterBox.value || !!document.querySelector("dialog[open]");
   let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
   let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
   const holdBack = () => {
@@ -1095,11 +1089,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else if (topMenu.isOpen()) topMenu.show(false);
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
-    } else if (settingsUi || memoryUi || securityUi || reportUi) closePanes();
+    } else if (settingsUi || memoryUi || securityUi || reportUi || records?.isOpen()) closePanes();
     else if (other) {
       if (other.dispatchEvent(new Event("cancel", { cancelable: true }))) other.close();
-    } else if (details?.closeOpen()) {
-      // open Details close before their topic (2026-12-03)
     } else if (view.opened() !== null) view.open(null);
     else if (filterBox.value) clearFilter();
     holdBack(); // more left open: Back again closes the next

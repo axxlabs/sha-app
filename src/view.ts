@@ -190,7 +190,7 @@ export function chatView(d: ViewDeps) {
     newBelow.classList.toggle("only-arrow", !fresh); // a disc while it shows only the arrow
     newBelow.setAttribute("aria-label", open === null ? "Go to the end" : "Go to the end of this topic");
     // Just above the chat's bottom edge: over the message box at the bottom, never on it.
-    newBelow.style.bottom = `${Math.max(0, window.innerHeight - d.scroller.getBoundingClientRect().bottom) + 14}px`;
+    newBelow.style.bottom = `calc(${Math.max(0, window.innerHeight - d.scroller.getBoundingClientRect().bottom) + 14}px + env(safe-area-inset-bottom))`;
   }
   document.body.append(newBelow);
 
@@ -472,9 +472,21 @@ export function chatView(d: ViewDeps) {
     // bottom... let's be bottom centric"): an opened topic shows its end.
     const strip = stripFor(t);
     const actLines = new Map<string, HTMLElement>(); // the for_each lines drawn so far, by id
+    // A run's row (SPEC §7.4.37) goes after its last action line, or where it starts if it has none: its `steps`
+    // item comes first, and the next run's ends it.
+    let row: { el: HTMLElement; at: number } | null = null;
+    const putRow = () => {
+      if (row) want.splice(row.at, 0, row.el);
+      row = null;
+    };
     for (const it of t.items) {
       const node = elementFor(it);
       if (!node) continue;
+      if (it.t === "steps") {
+        putRow();
+        row = { el: node, at: want.length };
+        continue;
+      }
       if (it.t === "act") {
         const id = typeof it.id === "string" ? it.id : "";
         const now = id ? acts.get(id) : undefined;
@@ -487,12 +499,14 @@ export function chatView(d: ViewDeps) {
         }
       }
       want.push(node);
+      if (row && it.t === "act") row.at = want.length;
       const state = it.t === "approval" ? states.get(String(it.id)) : undefined;
       if (state && !answered.has(it.seq)) {
         answered.add(it.seq);
         d.resolve(it, state, node);
       }
     }
+    putRow();
     const sent = [...pending.values()].filter((p) => p.topic === t.n);
     const working = works(t);
     if (working) d.workingWords?.(t.run?.waits === "model");
@@ -512,24 +526,28 @@ export function chatView(d: ViewDeps) {
 
   // A group of more than 3 action lines folds (SPEC §7.4.34): "N more", then the group's newest line, which follows
   // the run as it goes on. A press shows the other lines, with the fade of what opens (motion.ts); a second press
-  // folds them again. Each group keeps its choice, by its first line.
+  // folds them again. Each group keeps its choice, by its first line. A run's row right after the group ends its
+  // opened list (SPEC §7.4.37); alone, it shows.
   const unfolded = new WeakSet<HTMLElement>();
   const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement }>();
   function foldActs(want: Node[]): Node[] {
     const isAct = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("act");
+    const isRow = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("run-row");
     const out: Node[] = [];
     for (let i = 0; i < want.length; ) {
       if (!isAct(want[i])) {
+        if (isRow(want[i])) (want[i] as HTMLElement).hidden = false;
         out.push(want[i++]);
         continue;
       }
       let j = i;
       while (isAct(want[j])) j++;
       const group = want.slice(i, j) as HTMLElement[];
-      i = j;
+      const tail = isRow(want[j]) ? [want[j] as HTMLElement] : [];
+      i = j + tail.length;
       if (group.length <= FOLD_OVER) {
-        for (const g of group) g.hidden = false;
-        out.push(...group);
+        for (const g of [...group, ...tail]) g.hidden = false;
+        out.push(...group, ...tail);
         continue;
       }
       const first = group[0];
@@ -558,12 +576,13 @@ export function chatView(d: ViewDeps) {
       f.words.textContent = shown ? "Fewer" : `${rest} more`;
       f.button.setAttribute("aria-label", shown ? "Show only the newest action line" : `Show ${rest} more action lines`);
       group.forEach((g, k) => (g.hidden = !shown && k < group.length - 1));
-      out.push(f.button, ...group);
+      for (const r of tail) r.hidden = !shown;
+      out.push(f.button, ...group, ...tail);
     }
     return out;
   }
 
-  /** The prompt bar (SPEC §7.4.40-42): 2 px on the window's bottom edge while the topic is open, its full width the
+  /** The prompt bar (SPEC §7.4.40-42): 2 px under the open topic's message box, its last line; its full width the
    * model's window, filled by what the topic's latest model call held, one colour per part. No label: the numbers,
    * the share of the call's prompt found in the cache among them, are its name and its tip. Live while a task runs
    * (`context`, each model call); else what its latest request held. Updated in place, so an open tip follows. */
@@ -583,7 +602,7 @@ export function chatView(d: ViewDeps) {
       el.append(bar);
       bars.set(t.n, (b = { el, bar }));
     }
-    const full = barLines(size, parts, c).join("\n");
+    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c)].join("\n"); // its number first (SPEC §7.4)
     tip(b.el, full); // the whole list, wherever on the bar it's hovered or tapped
     b.el.setAttribute("aria-label", full.replaceAll("\n", "; "));
     const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];
@@ -738,8 +757,6 @@ export function chatView(d: ViewDeps) {
     order: () => order,
     /** Topic n's run, as the computer said it (SPEC §3.3); undefined: nothing runs there. */
     runOf: (n: number | null) => (n === null ? undefined : listed.find((x) => x.n === n)?.run),
-    /** Whether any topic has a run. */
-    anyRun: () => listed.some((x) => !!x.run),
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
     opened: () => open,
     /** Open topic n (or collapse every topic, null). */
