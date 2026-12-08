@@ -17,7 +17,7 @@ import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
 import { type SettingsUi, openSettings } from "./settings";
 import { MODEL_ERRORS, downloadError } from "./models";
-import { type MemoryUi, openMemory } from "./memory";
+import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
 import { type Snapshot, dayWords } from "./fold";
@@ -258,10 +258,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     statusBox.setAttribute("aria-label", [statusWords, ...loadLines].join("; "));
   };
   statusTip();
-  // One menu button, top right at each width (SPEC §7.4.48): Filter, Security, Memory, Feedback, Settings.
+  // One menu button, top right at each width (SPEC §7.4.48): Filter, Security, Prompt, Feedback, Settings.
   // Feedback only while the gateway takes problem reports, which each sync says (SPEC §7.7.11).
   const topMenu = makeTopMenu();
-  const { filter: filterItem, security: securityBtn, memory: memoryBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
+  const { filter: filterItem, security: securityBtn, prompt: promptBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
   // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
@@ -315,7 +315,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
       // Settings or Memories open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
-      if (settingsUi || memoryUi || securityUi || reportUi || records?.isOpen()) {
+      if (settingsUi || promptUi || securityUi || reportUi || records?.isOpen()) {
         e.preventDefault();
         if (!securityUi?.clearFilter()) closePanes(); // Security's filter first, then the pane (2026-12-03)
         return;
@@ -799,8 +799,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     historySettings(days) {
       settingsUi?.showHistory(days);
     },
-    memories(list, topics) {
-      memoryUi?.show(list, topics);
+    memories(list, topics, rules) {
+      promptUi?.show(list, topics, rules);
+    },
+    rules(text) {
+      promptUi?.rules(text);
     },
     search(id, found) {
       if (id !== searchId || !filterBox.value.trim()) return; // an answer to what was typed before
@@ -1036,15 +1039,15 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     showPending(cid, text, client.computer, image, topic);
   });
 
-  // Settings, Memory, Security and Feedback share the side pane: each button toggles its own, and opening one closes the other.
+  // Settings, Prompt, Security and Feedback share the side pane: each button toggles its own, and opening one closes the other.
   let settingsUi: SettingsUi | null = null;
-  let memoryUi: MemoryUi | null = null;
+  let promptUi: PromptUi | null = null;
   let securityUi: SecurityUi | null = null;
   let reportUi: ReportUi | null = null;
   const closePanes = () => {
     records?.close();
     settingsUi?.close();
-    memoryUi?.close();
+    promptUi?.close();
     securityUi?.close();
     reportUi?.close();
   };
@@ -1060,10 +1063,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     }
     settingsUi.toDevices();
   }
-  memoryBtn.onclick = () => {
-    if (memoryUi) return memoryUi.close();
+  promptBtn.onclick = () => {
+    if (promptUi) return promptUi.close();
     closePanes();
-    memoryUi = openMemory(client, () => (memoryUi = null));
+    promptUi = openPrompt(client, () => (promptUi = null));
   };
   feedbackBtn.onclick = () => {
     if (reportUi) return reportUi.close();
@@ -1077,10 +1080,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   };
 
   // Back (Android's edge swipe, the browser's button) does what Escape does on a desktop, one thing at a time: a
-  // question is cancelled, Settings or Memory closes, the open topic collapses, and last the filter is cleared
+  // question is cancelled, Settings or Prompt closes, the open topic collapses, and last the filter is cleared
   // (2026-12-02). With all that done it leaves the app, as Back does anywhere (2026-11-30). So a history entry of our own sits on top only while something is
   // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!records?.isOpen() || !!settingsUi || !!memoryUi || !!securityUi || !!reportUi || !!filterBox.value || !!document.querySelector("dialog[open]");
+  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!records?.isOpen() || !!settingsUi || !!promptUi || !!securityUi || !!reportUi || !!filterBox.value || !!document.querySelector("dialog[open]");
   let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
   let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
   const holdBack = () => {
@@ -1111,7 +1114,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else if (topMenu.isOpen()) topMenu.show(false);
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
-    } else if (settingsUi || memoryUi || securityUi || reportUi || records?.isOpen()) closePanes();
+    } else if (settingsUi || promptUi || securityUi || reportUi || records?.isOpen()) closePanes();
     else if (other) {
       if (other.dispatchEvent(new Event("cancel", { cancelable: true }))) other.close();
     } else if (view.opened() !== null) view.open(null);

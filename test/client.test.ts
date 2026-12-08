@@ -222,3 +222,19 @@ describe("Feedback in the menu (SPEC §7.7.11)", () => {
     expect(got).toEqual([true, false, false]);
   });
 });
+
+describe("the person's own rules (SPEC §3.5.19-28, §6.5 `memories`, `rules`)", () => {
+  it("hands on the rules with the memories and after each save, and drops what isn't text", async () => {
+    const got: unknown[] = [];
+    const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };
+    const ratchet = { decrypt: (b: Uint8Array) => b, toJSON: () => ({}) };
+    const on = { memories: (_: unknown, __: unknown, rules: unknown) => got.push(["memories", rules]), rules: (t: unknown) => got.push(["rules", t]) };
+    const client = new Client(store as never, {} as never, ratchet as never, DEFAULT_SETTINGS, on as never, null);
+    const receive = (m: object) => (client as unknown as { receive(b: string): Promise<void> }).receive(c.b64e(new TextEncoder().encode(JSON.stringify(m))));
+    await receive({ t: "memories", items: [], topics: [], rules: "Ask first." });
+    await receive({ t: "memories", items: [], topics: [] }); // an older computer
+    await receive({ t: "rules", text: "Ask first, always." });
+    await receive({ t: "rules", text: 5 });
+    expect(got).toEqual([["memories", "Ask first."], ["memories", undefined], ["rules", "Ask first, always."]]);
+  });
+});

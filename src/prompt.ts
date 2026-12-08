@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Memory (SPEC §5.4, §7.4): what sha keeps between conversations, in a panel of its own. The facts the person
-// approved about themselves, and sha's memory of each topic, newest first, each with Forget.
+// Prompt (SPEC §3.5.19-28, §5.4, §7.4): what sha reads besides the chat, in a panel of its own. The person's own
+// rules, at the end of sha's system prompt on the computer; the facts they approved about themselves, and sha's
+// memory of each topic, newest first, each with Forget.
 import type { Client } from "./client";
 import { ICONS, ask, h, icon, openSheet } from "./dom";
 import { formatDate } from "./markdown";
@@ -16,28 +17,75 @@ export interface Topic {
   text: string;
   ts: number;
 }
-export interface MemoryUi {
+export interface PromptUi {
   close(): void;
-  show(facts: Fact[], topics: Topic[]): void;
+  show(facts: Fact[], topics: Topic[], rules?: string): void;
+  rules(text: string): void; // the rules as the computer kept them
 }
 
-export function openMemory(client: Client, onClose: () => void): MemoryUi {
+/** The rules' limit: the computer refuses more (SPEC §3.5.20-21). */
+export const RULES_CHARS = 2000;
+
+export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const offline = () => h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline.");
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
   const facts = h("div", { class: "facts" }, offline());
   const topics = h("div", { class: "topics" }, offline());
   const search = h("input", { type: "search", placeholder: "Search topics", "aria-label": "Search topics", autocapitalize: "off" }) as HTMLInputElement;
   const count = h("small", {});
+  // Your rules (SPEC §3.5.19-28): saved with Save, kept on the computer; the field waits for what it holds.
+  const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": "Your rules", disabled: "" }) as HTMLTextAreaElement;
+  const used = h("small", { class: "rules-count" });
+  const state = h("small", { class: "rules-state", "aria-live": "polite" });
+  const save = h("button", { class: "btn", type: "button", disabled: "" }, "Save");
+  let kept: string | null = null; // what the computer holds; null until it says
+  let saving = false;
+  const paint = (said = "") => {
+    used.textContent = `${field.value.length.toLocaleString()} / ${RULES_CHARS.toLocaleString()}`;
+    save.disabled = kept === null || field.value.trim() === kept;
+    state.textContent = said || (kept !== null && field.value.trim() === kept && kept ? "Saved" : "");
+  };
+  field.oninput = () => paint();
+  save.onclick = async () => {
+    save.disabled = true;
+    saving = true;
+    if (!(await client.send({ t: "rules_set", text: field.value }))) {
+      saving = false;
+      paint("Your computer is offline: try again when it's back.");
+    }
+  };
   const content = h(
     "div",
     { class: "sheet-in memory" },
-    h("header", {}, h("h2", {}, "Memory"), close),
-    h("p", { class: "fine" }, "What sha keeps between conversations, on your computer. To change something, tell sha in the chat."),
-    h("section", {}, h("h4", {}, "About you"), facts),
+    h("header", {}, h("h2", {}, "Prompt"), close),
+    h(
+      "section",
+      { class: "rules" },
+      h("h4", {}, "Your rules"),
+      h("p", { class: "fine" }, "Added to sha's rules for every request."),
+      field,
+      h("div", { class: "rules-foot" }, used, state, save),
+    ),
+    h(
+      "section",
+      {},
+      h("h4", {}, "About you"),
+      h("p", { class: "fine" }, "What sha keeps between conversations, on your computer. To change something, tell sha in the chat."),
+      facts,
+    ),
     h("section", {}, h("div", { class: "topics-head" }, h("h4", {}, "Topics ", count), search), topics),
   );
-  const { shut } = openSheet("Memory", content, onClose);
+  const { shut } = openSheet("Prompt", content, onClose);
   close.onclick = shut;
+  const showRules = (text: string) => {
+    const editing = kept !== null && field.value.trim() !== kept; // unsaved words here stay
+    kept = text;
+    if (!editing || field.value.trim() === text) field.value = text;
+    field.disabled = false;
+    paint(saving ? "Saved" : "");
+    saving = false;
+  };
+  paint(client.computer ? "" : "Your computer is offline.");
 
   const forgetButton = (id: string, what: string) => {
     const b = h("button", { class: "forget", type: "button", "aria-label": `Forget ${what}` }, icon(ICONS.close));
@@ -76,7 +124,9 @@ export function openMemory(client: Client, onClose: () => void): MemoryUi {
 
   return {
     close: shut,
-    show(list, entries) {
+    rules: showRules,
+    show(list, entries, rules) {
+      if (rules !== undefined) showRules(rules);
       facts.replaceChildren(
         ...(list.length
           ? list.map((m) => h("div", { class: "fact" }, h("span", {}, m.text), forgetButton(m.id, `“${m.text}”`)))

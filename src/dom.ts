@@ -367,13 +367,13 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
 /** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
  * says; until one does (or with an older computer or gateway, which never says), it stays off (SPEC §7.7.11). */
 export function topMenu() {
-  const m = menu(["Filter", "Security", "Memory", "Feedback", "Settings"]);
-  const [filter, security, memory, feedback, settings] = m.items as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+  const m = menu(["Filter", "Security", "Prompt", "Feedback", "Settings"]);
+  const [filter, security, prompt, feedback, settings] = m.items as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
   feedback.hidden = true;
   const reports = (on: boolean) => {
     feedback.hidden = !on;
   };
-  return { ...m, filter, security, memory, feedback, settings, reports };
+  return { ...m, filter, security, prompt, feedback, settings, reports };
 }
 
 /** A text button whose tip says why: a tap pins it (a card's "Why sha asks"). */
@@ -431,7 +431,7 @@ export function tell(text: string): Promise<void> {
   });
 }
 
-/** A panel (Settings, Memory): a pane beside the chat on a wide screen, which stays usable; on a narrow one, a
+/** A panel (Settings, Prompt): a pane beside the chat on a wide screen, which stays usable; on a narrow one, a
  * sheet over it. One opened from another goes over it. `shut` closes and removes it, then calls `onClose`. */
 export function openSheet(label: string, content: Node, onClose: () => void): { dialog: HTMLDialogElement; shut: () => void } {
   const dialog = h("dialog", { class: "sheet", "aria-label": label }, content) as HTMLDialogElement;

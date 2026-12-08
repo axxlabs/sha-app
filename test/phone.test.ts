@@ -22,7 +22,7 @@ import { stats } from "/src/client.ts";
 import { statusTip } from "/src/tips.ts";
 import { homeName, menu, tip } from "/src/dom.ts";
 const app = document.getElementById("app");
-const m = menu(["Filter", "Security", "Memory", "Settings"]);
+const m = menu(["Filter", "Security", "Prompt", "Settings"]);
 const status = document.createElement("div");
 status.className = "status";
 status.innerHTML = '<span class="dot on"></span>';
@@ -292,7 +292,7 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
   }
 
   for (const width of [390, 360]) {
-    it(`has the menu button at the top right, and its menu holds Filter, Security, Memory and Settings, at ${width}px`, async () => {
+    it(`has the menu button at the top right, and its menu holds Filter, Security, Prompt and Settings, at ${width}px`, async () => {
       const page = await phone(width);
       for (const topic of [false, true]) {
         await page.evaluate((on) => (window as unknown as { topic(on: boolean): void }).topic(on), topic);
@@ -312,7 +312,7 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
       expect(t.height).toBeGreaterThanOrEqual(44);
       await page.locator(".menu-btn").tap();
       const items = page.locator('.menu [role="menuitem"]');
-      expect(await items.allInnerTexts()).toEqual(["Filter", "Security", "Memory", "Settings"]);
+      expect(await items.allInnerTexts()).toEqual(["Filter", "Security", "Prompt", "Settings"]);
       for (const item of await items.all()) expect((await item.boundingBox())!.height).toBe(44);
       const list = (await page.locator(".menu").boundingBox())!;
       expect(list.width).toBe(184);
@@ -890,6 +890,64 @@ describe.skipIf(!installed)("a failed action line's why, real CSS (SPEC §7.4.12
     expect(await popup.isVisible()).toBe(true); // pinned
     await page.keyboard.press("Escape");
     expect(await popup.isVisible()).toBe(false);
+    await page.close();
+  });
+});
+
+// Prompt as prompt.ts makes it: the person's rules, a fact and a topic.
+const PROMPT = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><script type="module">
+import "/src/style.css";
+import { openPrompt } from "/src/prompt.ts";
+window.sent = [];
+const client = { computer: true, send: async (m) => (window.sent.push(m), true) };
+const ui = openPrompt(client, () => {});
+ui.show([{ id: "f1", text: "Vegetarian" }], [{ id: "t1", title: "Dinner on Friday", text: "Booked for 4 at 19:30.", ts: 1796000000 }], "");
+window.ui = ui;
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("Prompt → Your rules on a phone, real CSS (SPEC §7.4)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  it("fits the field, the count and Save inside 360px, and a typed rule saves", async () => {
+    const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    await page.route(`${base}/prompt.html`, (r) => r.fulfill({ contentType: "text/html", body: PROMPT }));
+    await page.goto(`${base}/prompt.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const pane = page.locator('dialog[aria-label="Prompt"]');
+    expect(await pane.locator("h2").innerText()).toBe("Prompt");
+    const field = pane.locator(".rules textarea");
+    const save = pane.locator(".rules-foot .btn");
+    for (const el of [field, pane.locator(".rules-count"), save]) {
+      const b = (await el.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(360);
+    }
+    const [f, s] = [(await field.boundingBox())!, (await save.boundingBox())!];
+    expect(s.y).toBeGreaterThan(f.y + f.height - 1); // under the field
+    expect(s.height).toBeLessThan(40); // one line, the rows' size
+    expect(await save.isDisabled()).toBe(true);
+    await field.fill("Show me each draft and ask before sending.");
+    expect(await pane.locator(".rules-count").innerText()).toBe("42 / 2,000");
+    await save.click();
+    expect(await page.evaluate(() => (window as unknown as { sent: object[] }).sent.at(-1))).toEqual({ t: "rules_set", text: "Show me each draft and ask before sending." });
+    await page.evaluate(() => (window as unknown as { ui: { rules(t: string): void } }).ui.rules("Show me each draft and ask before sending."));
+    expect(await pane.locator(".rules-state").innerText()).toBe("Saved");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.close();
   });
 });

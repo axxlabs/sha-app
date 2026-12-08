@@ -357,6 +357,7 @@ svg { flex: none; }
 .prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
 .prompt-bar .part { height: 100%; flex: none; }
 .prompt-bar .system, .tip-rich .part.system { background: #8E8A82; }
+.prompt-bar .rules, .tip-rich .part.rules { background: #B5838D; }
 .prompt-bar .tools, .tip-rich .part.tools { background: #C2BCB1; }
 .prompt-bar .context, .tip-rich .part.context { background: #E8A33D; }
 .prompt-bar .topic, .tip-rich .part.topic { background: #4C8BD8; }
@@ -428,7 +429,7 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); }
 .screen input { min-height: 44px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; text-align: center; color: inherit; }
 .screen .primary:disabled, .btn:disabled { opacity: .45; cursor: not-allowed; }
 
-/* ---- Settings, Security, Memory: a sheet over the page, or a pane at 1,400 px or more (SPEC §7.4.49) */
+/* ---- Settings, Security, Prompt: a sheet over the page, or a pane at 1,400 px or more (SPEC §7.4.49) */
 dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; width: min(560px, 100%); max-height: 88vh; border-radius: 14px 14px 0 0;
   margin: auto auto 0; background: var(--bg); color: var(--ink); overflow-anchor: none; scrollbar-color: var(--line) transparent; }
 @media (min-width: 640px) { dialog.sheet { border-bottom: 1px solid var(--line); border-radius: 14px; margin: auto; } }
@@ -510,7 +511,13 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .model-progress progress { width: 96px; height: 6px; accent-color: var(--accent); }
 .note-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .note-box p { margin: 0; }
-/* Memory (memory.ts, SPEC §7.4): facts as a list, each topic between hairlines with its date. */
+/* Prompt (prompt.ts, SPEC §7.4): the person's rules, then facts as a list, each topic between hairlines with its date. */
+.memory .rules textarea { width: 100%; box-sizing: border-box; min-height: 120px; border-radius: 8px; line-height: 1.45; }
+.memory .rules-foot { display: flex; align-items: center; gap: 12px; }
+.memory .rules-foot small { font-size: 13px; color: var(--muted); }
+.memory .rules-count { font-variant-numeric: tabular-nums; }
+.memory .rules-state { flex: 1; min-width: 0; }
+.memory .rules-foot .btn { flex: none; min-width: 112px; }
 .memory .facts { display: flex; flex-wrap: wrap; gap: 8px; }
 .memory .fact { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 12px; border-radius: 18px;
   border: 1px solid var(--line); font-size: 15px; }

@@ -443,7 +443,8 @@ export interface Events {
   history(items: Item[]): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
-  memories(items: { id: string; text: string }[], topics: { id: string; title: string; text: string; ts: number }[]): void;
+  memories(items: { id: string; text: string }[], topics: { id: string; title: string; text: string; ts: number }[], rules?: string): void;
+  rules?(text: string): void; // the person's own rules as the computer keeps them, after a save on any of their devices (SPEC §3.5.19-28)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
@@ -671,7 +672,10 @@ export class Client {
         this.on.history((msg.items ?? []) as Item[]);
         break;
       case "memories":
-        this.on.memories(msg.items ?? [], Array.isArray(msg.topics) ? msg.topics : []);
+        this.on.memories(msg.items ?? [], Array.isArray(msg.topics) ? msg.topics : [], typeof msg.rules === "string" ? msg.rules : undefined);
+        break;
+      case "rules":
+        if (typeof msg.text === "string") this.on.rules?.(msg.text);
         break;
       case "search":
         if (typeof msg.id === "number" && Array.isArray(msg.topics)) {
