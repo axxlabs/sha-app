@@ -954,8 +954,9 @@ describe.skipIf(!installed)("Prompt → Your Prompt on a phone, real CSS (SPEC �
   });
 });
 
-// The spacing at each text size (SPEC §7.4.159-161): a topic list, a topic with a card, the message box and a
-// sheet's rows, as main.ts, view.ts and settings.ts make them, at the size applyTheme sets.
+// The spacing and the text at each text size (SPEC §7.4.159-162): a topic list, a topic with its action lines, its
+// folded group's control, its run's row and a card, the message box and a sheet's rows, as main.ts, view.ts and
+// settings.ts make them, at the size applyTheme sets.
 const DENSITY = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><div id="app"><main class="chat"><div class="col"></div></main></div><script type="module">
 import "/src/style.css";
@@ -966,14 +967,18 @@ const fold = (t) => h("div", { class: "fold", role: "button" }, h("span", { clas
 const card = h("article", { class: "card" }, h("div", { class: "card-head" }, h("h3", {}, "Search Google for this?")),
   h("dl", {}, h("dt", {}, "Words"), h("dd", {}, "train times")),
   h("div", { class: "actions" }, h("button", { class: "primary", type: "button" }, "Approve"), h("button", { type: "button" }, "Decline")));
-const box = h("div", { class: "topic-box" }, h("div", { class: "me" }, "Saturday, by train."), h("div", { class: "sha" }, h("p", {}, "Two options.")), card);
+const act = h("div", { class: "act" }, h("span", { class: "tick" }, "✓"), h("span", {}, "Read cp.pt/timetables"));
+const more = h("button", { class: "act-more", type: "button" }, h("span", { class: "chev" }, "›"), h("span", { class: "words" }, "2 more"));
+const run = h("button", { class: "run-row", type: "button" }, h("span", { class: "words" }, "Full record · 12 steps"), h("span", { class: "chev" }, "›"));
+const box = h("div", { class: "topic-box" }, h("div", { class: "me" }, "Saturday, by train."), more, act, run,
+  h("div", { class: "sha" }, h("p", {}, "Two options."), h("time", { class: "msg-time" }, "10:42")), card);
 document.querySelector(".col").append(h("div", { class: "day" }, "Today"), fold("Plan the weekend trip"), fold("Reply to Marta about Friday"), box);
 document.getElementById("app").append(h("footer", { class: "composer" }, h("div", { class: "composer-in" }, h("form", {}, h("textarea", { rows: "1" })))));
 document.body.append(h("div", { class: "sheet-in" }, h("header", {}, h("h2", {}, "Settings")), h("section", {}, h("div", { class: "row" }, h("span", {}, "Notifications"), h("button", { class: "btn" }, "Turn on")))));
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4.159-161)", () => {
+describe.skipIf(!installed)("spacing and text follow the text size, real CSS (SPEC §7.4.159-162)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -989,7 +994,7 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
     await server?.close();
   });
 
-  type Spacing = { row: number; rowGap: number; me: number; block: number; card: number; composer: number; sheet: number; sheetRow: number; approve: number; decline: number; sw: number; clipped: string[] };
+  type Spacing = { row: number; rowGap: number; me: number; block: number; card: number; composer: number; sheet: number; sheetRow: number; approve: number; decline: number; sw: number; clipped: string[]; text: Record<string, number> };
   const measure = async (size: string, width: number): Promise<Spacing> => {
     const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 640, isMobile: width < 640 });
     await page.route(`${base}/density.html*`, (r) => r.fulfill({ contentType: "text/html", body: DENSITY }));
@@ -1005,6 +1010,7 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
         card: px(".card", "row-gap"), composer: px(".composer", "padding-bottom"), sheet: px(".sheet-in", "row-gap"),
         sheetRow: r(".sheet-in .row").height, approve: r(".card .primary").height, decline: r(".card .actions button:not(.primary)").height,
         sw: document.documentElement.scrollWidth,
+        text: Object.fromEntries([".sha p", ".act-more", ".run-row", ".act", ".sha .msg-time", ".fold time", ".day", ".card h3"].map((s) => [s, px(s, "font-size")])),
         clipped: [...document.querySelectorAll<HTMLElement>(".fold, .fold .title, .me, .sha, .card button, .card h3, .card dt, .card dd, .composer textarea, .row, .btn")]
           .filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.className || e.tagName),
       };
@@ -1014,19 +1020,22 @@ describe.skipIf(!installed)("spacing follows the text size, real CSS (SPEC §7.4
   };
 
   for (const width of [360, 1280]) {
-    it(`Large keeps its spacing; Normal and Small are each tighter, with nothing clipped and no sideways scroll, at ${width}px`, async () => {
+    it(`Large keeps its spacing; Normal is tighter and Small the same; the text is smaller at each step; nothing clipped, at ${width}px`, async () => {
       const [large, normal, small] = [await measure("large", width), await measure("normal", width), await measure("small", width)];
       const phone = width < 640;
       // Large: the first design's spacing, to the pixel.
       expect(large).toMatchObject({ row: 48, rowGap: 48, me: 8, block: phone ? 20 : 24, card: phone ? 12 : 16, composer: 24, sheet: 24, sheetRow: 56 });
-      for (const k of ["row", "me", "block", "card", "composer", "sheet", "sheetRow"] as const) {
+      expect(large.decline).toBe(44); // Large's controls keep their size
+      // Two steps of spacing: Normal tighter than Large, Small the same as Normal.
+      for (const k of ["row", "me", "block", "card", "composer", "sheet", "sheetRow", "approve", "decline"] as const) {
         expect(normal[k], k).toBeLessThan(large[k]);
-        expect(small[k], k).toBeLessThan(normal[k]);
+        expect(small[k], k).toBeCloseTo(normal[k], 1);
       }
-      expect(large.decline).toBe(44); // Large's controls keep their size; the smaller sizes' shrink with the spacing
-      for (const k of ["approve", "decline"] as const) {
-        expect(normal[k], k).toBeLessThan(large[k]);
-        expect(small[k], k).toBeLessThan(normal[k]);
+      // Three steps of text, the grey lines included: Large as the first design, then smaller at each step.
+      expect(large.text).toMatchObject({ ".act-more": 15, ".run-row": 15, ".act": 15, ".sha .msg-time": 13, ".fold time": 13, ".day": 13, ".card h3": 15 });
+      for (const [k, v] of Object.entries(large.text)) {
+        expect(normal.text[k], k).toBeLessThan(v);
+        expect(small.text[k], k).toBeLessThan(normal.text[k]!);
       }
       for (const s of [large, normal, small]) {
         expect(s.rowGap).toBe(s.row);
