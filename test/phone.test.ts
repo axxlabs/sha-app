@@ -57,9 +57,9 @@ section.append(v.el);
 sheet.append(section);
 document.body.append(sheet);
 v.show({ current: "a", choices: [
-  { id: "a", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", note: "Mixture of experts, 3B active per token. Fits from 12 GB VRAM + 16 GB RAM up.", ready: true, size: 23259739840, fits: true },
+  { id: "a", name: "Qwen3.5-4B-Q4_K_M", note: "Good all-round model that fits almost any computer. sha is built around it. Fast on strong hardware.", ready: true, size: 3413361504, fits: true },
   { id: "b", name: "Qwen3.8-27B-UD-IQ3_S", note: "Dense, all 27B used per token. Most capable. Needs 16 GB VRAM.", ready: false, size: 12968490592, fits: true },
-  { id: "c", name: "Qwen3.6-35B-A3B-UD-IQ3_XXS", note: "Smaller quant of the same model.", ready: false, size: 14110439104, fits: true },
+  { id: "c", name: "Ternary-Bonsai-2.5-27B-PTQ1_0", note: "Best for very long tasks and coding; most people won't need it. Needs 12 GB of video memory and is a bit slow there; fast with 16 GB.", ready: false, size: 6924980704, fits: true },
   { id: "d", name: "Too-Big-Model-UD-Q8", note: "Needs 48 GB VRAM.", ready: false, size: 50e9, fits: true, fit: "wont_fit" },
 ], download: { model: "b", done: 3.1e9, total: 12968490592, state: "downloading" },
   context: { value: "64k", tokens: 65536, want: "128k" } });
@@ -93,8 +93,8 @@ describe.skipIf(!installed)("Settings → Model on a phone, real CSS (SPEC §3.2
         const b = (await el.boundingBox())!;
         expect(b.x + b.width).toBeLessThanOrEqual(width);
       }
-      const download = page.locator(".model-row", { hasText: "IQ3_XXS" }).locator(".btn");
-      expect(await download.innerText()).toBe("Download · 14 GB");
+      const download = page.locator(".model-row", { hasText: "PTQ1_0" }).locator(".btn");
+      expect(await download.innerText()).toBe("Download · 6.9 GB");
       expect((await download.boundingBox())!.height).toBeLessThan(40); // one line
       expect(await page.locator(".model-progress small").innerText()).toBe("3.1 of 13 GB");
       expect(await page.locator(".model-row", { hasText: "Too-Big" }).locator(".btn").innerText()).toBe("Download · 50 GB");
@@ -108,7 +108,7 @@ describe.skipIf(!installed)("Settings → Model on a phone, real CSS (SPEC §3.2
         expect(r.height).toBeGreaterThanOrEqual(44);
       }
       expect(a.y).toBe(b.y);
-      const fine = page.locator(".model-context small");
+      const fine = page.locator(".model-context > small");
       expect(await fine.innerText()).toBe("65,536 tokens · Changes when sha is idle.");
       const f = (await fine.boundingBox())!;
       expect(f.x + f.width).toBeLessThanOrEqual(width);
@@ -305,15 +305,15 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
         t: "stats",
         mem: { used: 31.4, total: 125.7 },
         gpu: { load: 3, temp: 45, mem: 14.9, mem_total: 15.9 },
-        model: { id: "qwen3.6-35b-128k", state: "loaded", device: "gpu", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", ctx: 131072, slots: 1, cache_ram: 16384, kv: ["q8_0", "q8_0"], weights: 21811, vision: 858 },
+        model: { id: "bonsai-2.5-27b-ptq1-128k", state: "loaded", device: "gpu", name: "Ternary-Bonsai-2.5-27B-PTQ1_0", ctx: 131072, slots: 1, cache_ram: 16384, kv: ["q8_0", "q8_0"], weights: 21811, vision: 858 },
       }),
     );
     await page.locator(".status .dot").tap();
     const popup = page.locator('[role="tooltip"]');
     await expect.poll(() => popup.isVisible()).toBe(true);
     expect((await popup.innerText()).split("\n").slice(3)).toEqual([
-      "Model qwen3.6-35b-128k · 128k context",
-      "File Qwen3.6-35B-A3B-UD-Q4_K_XL · 21.3 GB",
+      "Model bonsai-2.5-27b-ptq1-128k · 128k context",
+      "File Ternary-Bonsai-2.5-27B-PTQ1_0 · 21.3 GB",
       "Weights: card, rest in RAM (fit)",
       "KV cache q8_0",
       "Prompt cache up to 16.0 GB · RAM",

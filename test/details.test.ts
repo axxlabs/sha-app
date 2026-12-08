@@ -279,12 +279,12 @@ describe("Live diagnostics (SPEC §7.4)", () => {
   });
 
   it("what the model server holds, one line each (SPEC §7.4.129-135)", () => {
-    const model = { id: "qwen3.6-35b", state: "loaded", device: "gpu", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", ctx: 65536, slots: 1, cache_ram: 16384, fit_target: 3072, kv: ["q8_0", "q8_0"], weights: 21811, vision: 858 };
+    const model = { id: "bonsai-2.5-27b-ptq1", state: "loaded", device: "gpu", name: "Ternary-Bonsai-2.5-27B-PTQ1_0", ctx: 65536, slots: 1, cache_ram: 16384, fit_target: 3072, kv: ["q8_0", "q8_0"], weights: 21811, vision: 858 };
     const s = stats({ t: "stats", model });
     expect(s.model).toEqual(model);
     expect(modelLines(s.model!)).toEqual([
-      "Model qwen3.6-35b · 64k context",
-      "File Qwen3.6-35B-A3B-UD-Q4_K_XL · 21.3 GB",
+      "Model bonsai-2.5-27b-ptq1 · 64k context",
+      "File Ternary-Bonsai-2.5-27B-PTQ1_0 · 21.3 GB",
       "Weights: card, rest in RAM (fit) · 3.0 GB kept free",
       "KV cache q8_0",
       "Prompt cache up to 16.0 GB · RAM",

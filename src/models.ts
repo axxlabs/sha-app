@@ -18,6 +18,8 @@ export function gb(n: number): string {
 export const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
 export const CONTEXT_WAITS = "Changes when sha is idle.";
+export const CONTEXT_HELP =
+  "Pick 128k if it fits on the card. If it doesn't, parts of the model move to RAM and replies get slow; then go back to 64k. A context too small for the task shows as the model going in circles, and as context compressions in the topic.";
 const CONTEXT_SIZES: ContextSize[] = ["64k", "128k"];
 
 /** "65,536 tokens"; nothing while the window isn't known yet. */
@@ -56,7 +58,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   // The model's context (when the model in use has the option): two choices, the real window, a change waiting.
   const sizes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Context" });
   const contextFine = h("small", {});
-  const context = h("div", { class: "row col-row model-context", hidden: "" }, h("span", {}, "Context"), sizes, contextFine);
+  const context = h("div", { class: "row col-row model-context", hidden: "" }, h("span", {}, "Context", h("small", {}, CONTEXT_HELP)), sizes, contextFine);
   const el = h("div", {}, rows, context, status);
   let asked = false; // a download message went out and no listing came back yet
   let last: ModelListing | null = null;

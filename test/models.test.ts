@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelListing } from "../src/client";
 import { modelChoices } from "../src/client";
-import { CONTEXT_WAITS, OFFLINE, OUTDATED, downloadError, gb, modelsView } from "../src/models";
+import { CONTEXT_HELP, CONTEXT_WAITS, OFFLINE, OUTDATED, downloadError, gb, modelsView } from "../src/models";
 
 const listing = (extra: Partial<ModelListing> = {}): ModelListing => ({
   current: "q36",
@@ -150,7 +150,7 @@ describe("Settings → Model rows", () => {
     const ctx = (v: ReturnType<typeof setup>["v"]) => v.el.querySelector(".model-context") as HTMLElement;
     const choice = (v: ReturnType<typeof setup>["v"], name: string) =>
       [...ctx(v).querySelectorAll("button")].find((b) => b.textContent === name) as HTMLButtonElement;
-    const fine = (v: ReturnType<typeof setup>["v"]) => ctx(v).querySelector("small") as HTMLElement;
+    const fine = (v: ReturnType<typeof setup>["v"]) => ctx(v).querySelector(":scope > small") as HTMLElement;
 
     it("is hidden when the model in use has no context option", () => {
       const { v } = setup();
@@ -166,6 +166,7 @@ describe("Settings → Model rows", () => {
       expect(choice(v, "64k").getAttribute("aria-checked")).toBe("true");
       expect(choice(v, "128k").getAttribute("aria-checked")).toBe("false");
       expect(fine(v).textContent).toBe("65,536 tokens");
+      expect(ctx(v).querySelector("span small")?.textContent).toBe(CONTEXT_HELP);
       v.show(listing({ context: { value: "64k", tokens: 0 } })); // not known yet
       expect(fine(v).hidden).toBe(true);
     });
