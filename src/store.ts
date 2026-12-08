@@ -187,19 +187,20 @@ export class Store {
   }
 }
 
-// The look (colour theme and appearance), also kept in plain localStorage: the one record read at once, before
+// The look (colour, appearance and text size), also kept in plain localStorage: the one record read at once, before
 // the page's first paint and before the browser reads its web app manifest, which an IndexedDB read can't be.
-// It holds only these two choices, nothing private; the settings record in IndexedDB stays the source.
+// It holds only these choices, nothing private; the settings record in IndexedDB stays the source.
 const LOOK = "sha-look";
 export interface Look {
   theme?: string;
   appearance?: "auto" | "light" | "dark";
+  size?: "small" | "normal" | "large";
 }
 
 export function readLook(): Look {
   try {
     const v = JSON.parse(localStorage.getItem(LOOK) ?? "{}") as Look;
-    return { theme: typeof v.theme === "string" ? v.theme : undefined, appearance: v.appearance };
+    return { theme: typeof v.theme === "string" ? v.theme : undefined, appearance: v.appearance, size: v.size };
   } catch {
     return {};
   }
@@ -207,7 +208,7 @@ export function readLook(): Look {
 
 export function saveLook(look: Look): void {
   try {
-    localStorage.setItem(LOOK, JSON.stringify({ theme: look.theme, appearance: look.appearance }));
+    localStorage.setItem(LOOK, JSON.stringify({ theme: look.theme, appearance: look.appearance, size: look.size }));
   } catch {
     // no storage (private mode): the look comes from IndexedDB a moment later
   }

@@ -5,8 +5,8 @@
 // Message (chats and email), anything else Always ask / Allow. The most trusted first, then the most asked. The person's own
 // choice, so no card. A person on two channels (a WhatsApp chat, an address) is linked by the person, "Same person
 // as…", and split again with Unlink.
-import type { Client } from "./client";
-import { ICONS, h, icon, openSheet, tip } from "./dom";
+import type { BrowserSite, Client } from "./client";
+import { ICONS, ask, h, icon, openSheet, tell, tip } from "./dom";
 
 export interface Place {
   dest: string;
@@ -25,6 +25,8 @@ export interface SecurityUi {
   show(items: Place[], openAny?: boolean): void;
   /** Esc and Back clear the filter first, then close the pane (2026-12-03); false if it was empty. */
   clearFilter(): boolean;
+  showBrowser(list: BrowserSite[]): void;
+  browserNote(text: string): void;
 }
 
 /** Whether a row matches what's typed in the filter: its name, how it's reached, its address, or a linked one's. */
@@ -105,6 +107,18 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       openAny.disabled = false;
     }
   };
+  // Your browser (SPEC §3.4, §7.4): what sha's browser on the computer remembers for this person, folded.
+  const sites = h("div", {}, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
+  const clearBrowser = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear");
+  const siteNote = h("p", { class: "fine", hidden: "" });
+  clearBrowser.onclick = async () => {
+    if (!(await ask("Clear everything sha's browser remembers? Every site is forgotten: you'll be signed out everywhere.", "Clear browser data"))) return;
+    clearBrowser.disabled = true;
+    if (!(await client.send({ t: "browser_clear" }))) {
+      clearBrowser.disabled = false;
+      void tell("Your computer is offline: try again when it's back.");
+    }
+  };
   const content = h(
     "div",
     { class: "sheet-in security" },
@@ -113,6 +127,15 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     openAnyRow,
     filterBox,
     list,
+    h(
+      "details",
+      { class: "fold" },
+      h("summary", {}, h("h4", {}, "Your browser")),
+      h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept."),
+      sites,
+      siteNote,
+      h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
+    ),
   );
   const { shut } = openSheet("Security", content, onClose);
   const clearFilter = (): boolean => {
@@ -135,6 +158,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   );
   close.onclick = shut;
   void client.send({ t: "security_request" });
+  void client.send({ t: "browser_request" });
 
   // The first row sorts by each column; a second tap turns it round. Kept while the pane is open, as the list comes
   // again with every change.
@@ -157,6 +181,26 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   ui = {
     close: shut,
     clearFilter,
+    browserNote(text) {
+      siteNote.textContent = text;
+      siteNote.hidden = !text;
+    },
+    showBrowser(list) {
+      clearBrowser.disabled = !list.length;
+      sites.replaceChildren(
+        ...(list.length
+          ? list.map((s) => {
+              const forget = h("button", { class: "btn", type: "button" }, "Forget");
+              forget.onclick = async () => {
+                if (!(await ask(`Forget ${s.site}? You'll be signed out there.`, "Forget"))) return;
+                forget.setAttribute("disabled", "");
+                if (!(await client.send({ t: "browser_forget", site: s.site }))) forget.removeAttribute("disabled");
+              };
+              return h("div", { class: "row" }, h("span", {}, s.site), forget);
+            })
+          : [h("p", { class: "fine" }, "Nothing yet.")]),
+      );
+    },
     show(items, on) {
       if (typeof on === "boolean") {
         openAny.checked = on;

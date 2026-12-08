@@ -18,8 +18,8 @@ const installed = existsSync(cache) && readdirSync(cache).some((d) => d.startsWi
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><div id="app"></div><script type="module">
 import "/src/style.css";
-import { modelLines, statsChips } from "/src/stats.ts";
 import { stats } from "/src/client.ts";
+import { statusTip } from "/src/tips.ts";
 import { homeName, menu, tip } from "/src/dom.ts";
 const app = document.getElementById("app");
 const m = menu(["Filter", "Security", "Memory", "Settings"]);
@@ -37,7 +37,7 @@ header.className = "top";
 header.innerHTML = '<div class="mark"><span class="mark-dot"></span><span class="word">sha</span></div>';
 header.append(title, right, m.list);
 app.append(header);
-window.show = (msg) => { const s = stats(msg); tip(status, ["The Lighthouse Cottage · online", ...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model) : [])].join("\\n")); };
+window.show = (msg) => tip(status, statusTip("The Lighthouse Cottage · online", stats(msg)));
 window.show({ t: "stats", cpu: { load: 23, temp: 54 }, mem: { used: 31.4, total: 125.7 }, gpu: { load: 91, temp: 78, mem: 14.1, mem_total: 15.9 } });
 window.topic = (on) => { app.classList.toggle("in-topic", on); title.hidden = !on; };
 window.ready = true;
@@ -197,6 +197,39 @@ describe.skipIf(!installed)("Settings → Connections on a phone, real CSS (SPEC
       expect(await page.locator('dialog[aria-label="Settings"]').isVisible()).toBe(true);
       await page.close();
     });
+
+    it(`the buttons in rows: one size, on one line, on the right; text size above one colour slider, at ${width}px`, async () => {
+      const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: true, isMobile: true });
+      await page.route(`${base}/settings.html`, (r) => r.fulfill({ contentType: "text/html", body: SETTINGS }));
+      await page.goto(`${base}/settings.html`);
+      await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+      const sheet = page.locator('dialog[aria-label="Settings"]');
+      expect(await sheet.locator("h4").allInnerTexts()).toEqual(["Appearance", "Text size", "Colour", "This device", "Your history", "Connections", "Model", "Clear", "Your devices", "Your computer"]);
+      const boxes = await Promise.all((await sheet.locator(".row > .btn").all()).map(async (b) => (await b.boundingBox())!));
+      expect(boxes.length).toBeGreaterThanOrEqual(5);
+      const sheetBox = (await sheet.boundingBox())!;
+      for (const b of boxes) {
+        expect(b.height).toBeLessThan(40); // one line: nothing breaks over two or three
+        expect(Math.abs(b.height - boxes[0].height)).toBeLessThanOrEqual(1);
+        expect(b.width).toBeGreaterThanOrEqual(112);
+        expect(b.x + b.width).toBeGreaterThan(sheetBox.x + sheetBox.width - 32); // on the right
+      }
+      expect(await sheet.locator('[role="radiogroup"][aria-label="Text size"] button').allInnerTexts()).toEqual(["Small", "Normal", "Large"]);
+      expect(await sheet.locator('[aria-label="Text size"] [aria-checked="true"]').innerText()).toBe("Large");
+      const slider = sheet.locator('input.hue[type="range"]');
+      expect(await slider.getAttribute("max")).toBe("72");
+      const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+      await slider.fill("0");
+      expect(await accent()).toMatch(/^#(\w\w)\1\1$/); // grey
+      await slider.fill("60");
+      expect(await accent()).not.toMatch(/^#(\w\w)\1\1$/);
+      const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
+      const large = await size();
+      await sheet.locator('[aria-label="Text size"] button', { hasText: "Small" }).click();
+      expect(large - (await size())).toBeCloseTo(2.67, 1); // about 2 pt less
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.close();
+    });
   }
 });
 
@@ -291,9 +324,12 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
     await page.locator(".status .dot").tap();
     const popup = page.locator('[role="tooltip"]');
     await expect.poll(() => popup.isVisible()).toBe(true);
-    expect(await popup.innerText()).toBe("The Lighthouse Cottage · online\nCPU 23% · 54°C\nRAM 31.4 of 126 GB\nGPU 91% · 78°C · VRAM 14.1 of 15.9 GB");
+    const text = async () => (await popup.innerText()).replace(/\s+/g, " ");
+    expect(await text()).toBe("The Lighthouse Cottage · online End-to-end encrypted LOAD CPU 23% 54°C GPU 91% 78°C MEMORY VRAM 14.1 of 15.9 GB RAM 31.4 of 126 GB");
+    expect(await popup.locator(".tip-meter").count()).toBe(4); // a meter each: CPU, GPU, VRAM, RAM
+    expect(await popup.locator(".tip-meter i.lv-hot").count()).toBe(2); // the GPU at 91%, VRAM at 89%
     await page.evaluate(() => (window as unknown as { show: (m: unknown) => void }).show({ t: "stats", cpu: { load: 80, temp: 71 } }));
-    expect(await popup.innerText()).toBe("The Lighthouse Cottage · online\nCPU 80% · 71°C");
+    expect(await text()).toBe("The Lighthouse Cottage · online End-to-end encrypted LOAD CPU 80% 71°C");
     expect(await popup.isVisible()).toBe(true);
     await page.close();
   });
@@ -311,14 +347,11 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
     await page.locator(".status .dot").tap();
     const popup = page.locator('[role="tooltip"]');
     await expect.poll(() => popup.isVisible()).toBe(true);
-    expect((await popup.innerText()).split("\n").slice(3)).toEqual([
-      "Model bonsai-2.5-27b-ptq1-128k · 128k context",
-      "File Ternary-Bonsai-2.5-27B-PTQ1_0 · 21.3 GB",
-      "Weights: card, rest in RAM (fit)",
-      "KV cache q8_0",
-      "Prompt cache up to 16.0 GB · RAM",
-      "Vision 0.8 GB · card",
-    ]);
+    const model = (await popup.locator(".tip-sec").last().innerText()).replace(/\s+/g, " ");
+    expect(model).toBe(
+      "MODEL bonsai-2.5-27b-ptq1-128k Context 128k File 21.3 GB Ternary-Bonsai-2.5-27B-PTQ1_0 Weights card, rest in RAM KV cache q8_0 Prompt cache up to 16.0 GB RAM Vision 0.8 GB card 128k fits on the card, 1.0 GB free (estimate).",
+    );
+    for (const r of await popup.locator(".tip-row").all()) expect((await r.boundingBox())!.height).toBeLessThan(40); // one line each
     const b = (await popup.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(360);
@@ -523,19 +556,25 @@ describe.skipIf(!installed)("the context bar on a phone, real CSS (SPEC §7.4.40
       await row.tap();
       const popup = page.locator('[role="tooltip"]');
       await expect.poll(() => popup.isVisible()).toBe(true);
-      const text = await popup.innerText();
-      expect(text.split("\n")[0]).toBe("Topic 1"); // its number first
+      const text = (await popup.innerText()).replace(/\s+/g, " ");
+      expect(await popup.locator(".tip-title").innerText()).toMatch(/^Topic 1/); // its number first
       expect(await row.getAttribute("aria-label")).toContain("Topic 1; ");
-      expect(text).toContain("Context: 9,000 of 32,768 tokens (27%)");
-      expect(text).toContain("Last call: cached 8,800, new 200 (98% hit)"); // the cached part, in percent
+      expect(text).toContain("Used 9,000 of 32,768 27%");
+      expect(await popup.locator(".tip-stack .part").count()).toBe(3); // the split, drawn
+      expect(text).toContain("Cache hit 98%"); // the cached part, in percent, as a meter
       expect(text).toContain("Step 3 of 40");
+      const tipBox = (await popup.boundingBox())!;
+      expect(tipBox.x).toBeGreaterThanOrEqual(0);
+      expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(width); // on screen
+      for (const r of await popup.locator(".tip-row").all()) expect((await r.boundingBox())!.height).toBeLessThan(40); // no row wraps badly
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       // the next call, a for_each's item running: the same tip, open, shows it
       await page.evaluate(() =>
         (window as unknown as { feed(c: object): void }).feed({ topic: 1, tokens: 9000, window: 32768, parts: [["system", 3000], ["tools", 2000], ["request", 4000]], cached: 100, new: 700, step: 3, steps: 40, cuts: 0, kept: 2, sub: { n: 1, of: 3 } }),
       );
       expect(await popup.isVisible()).toBe(true);
-      expect(await popup.innerText()).toContain("Sub-task 1 of 3 running");
-      expect(await popup.innerText()).toContain("(13% hit)");
+      expect((await popup.innerText()).replace(/\s+/g, " ")).toContain("Sub-task 1 of 3");
+      expect((await popup.innerText()).replace(/\s+/g, " ")).toContain("Cache hit 13%");
       await page.close();
     });
   }

@@ -59,13 +59,14 @@ export interface Identity {
 export interface Settings {
   historyDays?: number | null; // how long the computer keeps this person's history (null: forever), as it last said (SPEC §3.8.10-15)
   notifications: boolean;
-  theme: string; // a colour theme id (themes.ts)
+  theme: string; // the colour slider's position, as text; an old named colour moves to its nearest (themes.ts)
   appearance: "auto" | "light" | "dark";
+  size?: "small" | "normal" | "large"; // text size; default large
   links?: "app" | "browser"; // where links in replies open in the installed app (links.ts); default "app"
   enterSends?: boolean; // Enter sends the message (Shift+Enter: a new line); default off: Enter is a new line
 }
 
-export const DEFAULT_SETTINGS: Settings = { notifications: false, theme: "saffron-hour", appearance: "auto" };
+export const DEFAULT_SETTINGS: Settings = { notifications: false, theme: "42", appearance: "auto" };
 
 /** Days of messages kept on the device: 5, or 1 when the person keeps only a day of history (SPEC §7.5). */
 export function cacheDays(settings: Settings): number {
@@ -215,7 +216,7 @@ export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<
   });
 }
 
-/** A site the person's browser on the computer remembers (SPEC §3.4, Settings → Your browser). */
+/** A site the person's browser on the computer remembers (SPEC §3.4, Security → Your browser). */
 export interface BrowserSite {
   site: string;
 }

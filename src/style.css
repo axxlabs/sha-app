@@ -5,28 +5,36 @@
    the phone's list). An 8 px unit; 44 px controls; 48 px rows; 1 px hairlines; one pill radius, on the one filled
    button. The accent is a fill only, never the colour of text. */
 :root {
-  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --line: #E3E3E6; --fill: #EFEFF2; --soft: #F5F5F7; --card: #FFFFFF; --faint: #8E8E93;
+  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --card: #FFFFFF; --faint: #8E8E93;
   --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
-  --accent: #E8A33D; --accent-soft: #FBEBD0; --on-accent: #1D1D1B;
-  --base: 18px; --lh: 1.55; --block: 24px; --gutter: 24px; --col: 600px;
+  /* The colour (themes.ts, from the slider): the accent and the tinted neutrals, light (--l-…) and dark (--d-…). */
+  --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
+  --soft: var(--l-soft, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
+  /* Text size (Settings): Large is 0; each step down about 1 pt. */
+  --step: 0px;
+  --base: calc(18px + var(--step)); --lh: 1.55; --block: 24px; --gutter: 24px; --col: 600px;
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   /* The width a pane takes from the page: 0 without one. */
   --pane: 0px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E;
-    --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17;
+  :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6;
+    --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009;
+    --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
+    --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
     --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
-@media (max-width: 640px) { :root { --base: 17px; --lh: 1.5; --block: 20px; } }
+@media (max-width: 640px) { :root { --base: calc(17px + var(--step)); --lh: 1.5; --block: 20px; } }
+:root[data-size="normal"] { --step: -1.33px; }
+:root[data-size="small"] { --step: -2.67px; }
 /* The column grows with the space the page has (the window, less an open pane), to 1,080 px, with 300 px of
    margin each side (room for the key hints) beyond its gutters: 1,080 px from 1,728 px of space. On body, where
    --pane is set. */
 body { --col: clamp(600px, calc(100vw - var(--pane) - 648px), 1080px); }
 /* At the widest steps, the text a little larger and more open, so a line keeps to about 90 characters. */
-@media (min-width: 1840px) { :root { --base: 19px; --lh: 1.6; } }
-@media (min-width: 2100px) { :root { --base: 20px; --lh: 1.65; } }
+@media (min-width: 1840px) { :root { --base: calc(19px + var(--step)); --lh: 1.6; } }
+@media (min-width: 2100px) { :root { --base: calc(20px + var(--step)); --lh: 1.65; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
   font: var(--base)/var(--lh) -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
@@ -67,10 +75,10 @@ svg { flex: none; }
 .menu-btn svg, .icon-btn svg { width: 18px; height: 18px; stroke-width: 1.7; }
 /* The menu: the one surface with a frame and a shadow. */
 .menu { position: absolute; z-index: 20; top: calc(100% - 4px); right: 12px; width: 184px; display: flex; flex-direction: column;
-  padding: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+  padding: 6px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); }
 .menu [role="menuitem"] { height: 40px; padding: 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; font-size: 15px; }
-.menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--soft); outline: none; }
+.menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--fill); outline: none; }
 @media (max-width: 640px) {
   .menu [role="menuitem"] { height: 44px; }
   .top { height: calc(48px + env(safe-area-inset-top)); }
@@ -252,9 +260,31 @@ svg { flex: none; }
 }
 /* The tip (dom.ts tip): one popup for the whole app, under what it's about, or above it (.up) with no room below. */
 .tip { position: fixed; z-index: 30; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0;
-  font-size: 13px; line-height: 1.4; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  font-size: 13px; line-height: 1.4; color: var(--ink); background: var(--soft); border: 1px solid var(--line);
   border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
 .tip[hidden] { display: none; }
+/* A drawn tip (tips.ts): sections with quiet labels, numbers in a right column, small bars and meters. */
+.tip.rich { width: min(300px, calc(100vw - 16px)); padding: 12px 14px; white-space: normal; overflow-wrap: normal; }
+.tip-rich { display: flex; flex-direction: column; gap: 12px; font-variant-numeric: tabular-nums; }
+.tip-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 600; }
+.tip-title .tip-s { font-size: 12px; font-weight: 400; color: var(--muted); }
+.tip-sec { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tip-h { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.tip-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; column-gap: 8px; align-items: baseline; }
+.tip-k { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.tip-v { text-align: right; white-space: nowrap; }
+.tip-s { text-align: right; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.tip-name { font-weight: 600; overflow-wrap: anywhere; }
+.tip-sub { margin-top: -2px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.tip-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.tip-meter, .tip-stack { grid-column: 1 / -1; display: flex; height: 6px; margin: 2px 0 4px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.tip-meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.tip-meter i.lv-warn { background: var(--warn); }
+.tip-meter i.lv-hot { background: var(--hot); }
+.tip-stack i { display: block; height: 100%; flex: none; }
+.tip-stack i + i { box-shadow: -1px 0 0 var(--soft); }
+.tip-verdict { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--fill); font-size: 12px; line-height: 1.35; }
+.tip-verdict.lv-warn, .tip-verdict.lv-hot { color: var(--warn); }
 /* A long press shows a tip or the whole title (dom.ts longPress): no text selection or callout menu meanwhile. */
 [data-press] { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
 /* A check card's screenshot takes taps (SPEC §3.4): numbered dots where the person tapped. */
@@ -326,12 +356,12 @@ svg { flex: none; }
 .prompt-line:focus-visible .prompt-bar, .prompt-line.tip-on .prompt-bar { height: 4px; }
 .prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
 .prompt-bar .part { height: 100%; flex: none; }
-.prompt-bar .system { background: #8E8A82; }
-.prompt-bar .tools { background: #C2BCB1; }
-.prompt-bar .context { background: #E8A33D; }
-.prompt-bar .topic { background: #4C8BD8; }
-.prompt-bar .notes { background: #9B6BD3; }
-.prompt-bar .request { background: #3FA36B; }
+.prompt-bar .system, .tip-rich .part.system { background: #8E8A82; }
+.prompt-bar .tools, .tip-rich .part.tools { background: #C2BCB1; }
+.prompt-bar .context, .tip-rich .part.context { background: #E8A33D; }
+.prompt-bar .topic, .tip-rich .part.topic { background: #4C8BD8; }
+.prompt-bar .notes, .tip-rich .part.notes { background: #9B6BD3; }
+.prompt-bar .request, .tip-rich .part.request { background: #3FA36B; }
 #app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
 
 /* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
@@ -404,7 +434,7 @@ dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; widt
 @media (min-width: 640px) { dialog.sheet { border-bottom: 1px solid var(--line); border-radius: 14px; margin: auto; } }
 dialog.sheet::backdrop { background: rgba(0,0,0,.3); }
 /* A question or notice (dom.ts ask, tell): over everything, Settings included. */
-dialog.ask { border: 1px solid var(--line); border-radius: 14px; padding: 24px; width: min(420px, calc(100% - 32px)); background: var(--bg); color: var(--ink); }
+dialog.ask { border: 1px solid var(--line); border-radius: 14px; padding: 24px; width: min(420px, calc(100% - 32px)); background: var(--soft); color: var(--ink); }
 dialog.ask::backdrop { background: rgba(0,0,0,.3); }
 dialog.ask p { margin: 0 0 16px; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -415,26 +445,32 @@ dialog.ask p { margin: 0 0 16px; }
     height: 100%; border: 0; border-left: 1px solid var(--line); border-radius: 0; overflow-y: auto; z-index: 5; }
   body.with-pane .sheet-in > header { padding-top: calc(24px + env(safe-area-inset-top)); }
 }
-.sheet-in { padding: 0 24px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+.sheet-in { padding: 0 24px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 24px; }
 .sheet-in p { margin: 0; }
 .sheet-in header { display: flex; justify-content: space-between; align-items: center; }
 /* The panel's title and its close button stay at the top while it scrolls, so it closes from anywhere. */
 .sheet-in > header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0 4px; }
 .sheet-in h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .sheet-in section { display: flex; flex-direction: column; gap: 8px; }
-.sheet-in h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-/* A section that opens on a tap (Settings → Your browser) */
+.sheet-in h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+/* A section that opens on a tap (Security → Your browser) */
 .sheet-in details.fold[open] { display: flex; flex-direction: column; gap: 8px; }
 .sheet-in details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .sheet-in details.fold > summary::-webkit-details-marker { display: none; }
 .sheet-in details.fold > summary::after { content: "›"; color: var(--muted); }
 .sheet-in details.fold[open] > summary::after { content: "⌄"; }
 .sheet-in textarea { font: inherit; font-size: 15px; border: 1px solid var(--line); padding: 8px; background: var(--bg); color: inherit; resize: vertical; }
-.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0;
+.row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 56px; padding: 8px 0;
   border-bottom: 1px solid var(--line); font-size: 15px; }
+.row > span:first-child { flex: 1; min-width: 0; }
+.row > :last-child:not(:first-child) { flex: none; }
 .row small { color: var(--muted); display: block; font-size: 13px; }
-/* Buttons in a sheet: text with a hairline pill; the primary one filled. */
-.btn { min-height: 36px; border: 1px solid var(--line); background: var(--bg); border-radius: 18px; padding: 0 16px; font-size: 15px; font-weight: 600; color: var(--ink); }
+/* Buttons in a sheet: one size, a tinted pill with a hairline; the primary one filled. In a row, one width, on the
+   right, on one line. */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border: 1px solid var(--line);
+  background: var(--soft); border-radius: 18px; padding: 0 16px; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--ink); white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--fill); }
+.row > .btn { min-width: 112px; }
 .btn.danger { color: var(--warn); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.danger-fill { background: var(--warn); border-color: var(--warn); color: var(--bg); }
@@ -446,12 +482,13 @@ select option { background: var(--bg); color: var(--ink); }
 .report-draft { white-space: pre-wrap; word-break: break-word; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--soft); border: 0; padding: 12px; max-height: 40vh; overflow: auto; margin: 0; }
 [hidden] { display: none !important; }
-.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.swatch { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 22px;
-  background: var(--bg); text-align: left; font-size: 15px; line-height: 1.2; }
-.swatch i { flex: none; width: 18px; height: 18px; border-radius: 50%; }
-.swatch[aria-checked="true"] { border-color: var(--ink); font-weight: 600; }
-@media (max-width: 420px) { .swatches { grid-template-columns: repeat(2, 1fr); } }
+/* Colour (SPEC §7.4): one slider; its track is the stops themselves (settings.ts). */
+input.hue { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; margin: 16px 0; border-radius: 6px; cursor: pointer; }
+input.hue::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+  border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgba(0,0,0,.25); }
+input.hue::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgba(0,0,0,.25); }
+input.hue::-moz-range-track { background: transparent; }
 .warn-box { border-top: 1px solid var(--warn); border-bottom: 1px solid var(--warn); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .warn-box p { margin: 0; color: var(--warn); }
 .warn-box input { font: inherit; min-height: 44px; border: 0; border-bottom: 1px solid var(--line); padding: 0; background: none; color: inherit; }
@@ -460,12 +497,9 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .segmented button { min-height: 44px; border: 0; border-bottom: 2px solid transparent; padding: 0 8px; background: transparent; font-size: 15px; color: var(--muted); }
 .segmented button[aria-checked="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 .row.col-row .segmented { grid-template-columns: repeat(2, 1fr); }
-/* Settings → Your browser: a site's Trusted switch and Forget, side by side (SPEC §5.7). */
-.site-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.site-actions input[type="text"] { width: 11em; min-height: 36px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; padding: 0; }
 .trust { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
 /* Open links: the choice under its label */
-.row.col-row { flex-direction: column; align-items: stretch; }
+.row.col-row { flex-direction: column; align-items: stretch; border-bottom: 0; }
 /* Settings → Model: a row per model, its radio, Download, or progress and Cancel on the right */
 .model-row > span:first-child { flex: 1; min-width: 0; }
 .model-row .btn { flex: none; white-space: nowrap; }
@@ -548,26 +582,10 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .connect a.btn:not([href]) { opacity: .45; cursor: progress; }
 .connect .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* Colour themes (SPEC §7.4): Blaze Rod is :root above. Each theme sets only its accent; the neutrals are one set. */
-:root[data-theme="sea-glass"] { --accent: #2A9D8F; --on-accent: #fff; --accent-soft: #D3EDE9; }
-:root[data-theme="lavender-haze"] { --accent: #7C68D9; --on-accent: #fff; --accent-soft: #E6E0FA; }
-:root[data-theme="terracotta-sun"] { --accent: #C95F33; --on-accent: #fff; --accent-soft: #F8DDD0; }
-:root[data-theme="fern-hollow"] { --accent: #4F8A3E; --on-accent: #fff; --accent-soft: #DDEDD5; }
-:root[data-theme="midnight-ink"] { --accent: #3563C9; --on-accent: #fff; --accent-soft: #DCE6FA; }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="sea-glass"]:not([data-mode="light"]) { --accent: #38B2A3; --on-accent: #111; --accent-soft: #16302C; }
-  :root[data-theme="lavender-haze"]:not([data-mode="light"]) { --accent: #9584EC; --on-accent: #111; --accent-soft: #2A2442; }
-  :root[data-theme="terracotta-sun"]:not([data-mode="light"]) { --accent: #E07A4C; --on-accent: #111; --accent-soft: #3D2218; }
-  :root[data-theme="fern-hollow"]:not([data-mode="light"]) { --accent: #6BAA57; --on-accent: #111; --accent-soft: #1F3019; }
-  :root[data-theme="midnight-ink"]:not([data-mode="light"]) { --accent: #5B8BEA; --on-accent: #111; --accent-soft: #18264A; }
-}
 /* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
-:root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --line: #3A3A3D; --fill: #2E2E31; --soft: #2C2C2E; --faint: #7C7C80;
-  --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; --accent-soft: #3A2C17; color-scheme: dark;
+:root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --faint: #7C7C80;
+  --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; color-scheme: dark;
+  --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
+  --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
-:root[data-mode="dark"][data-theme="sea-glass"] { --accent: #38B2A3; --on-accent: #111; --accent-soft: #16302C; }
-:root[data-mode="dark"][data-theme="lavender-haze"] { --accent: #9584EC; --on-accent: #111; --accent-soft: #2A2442; }
-:root[data-mode="dark"][data-theme="terracotta-sun"] { --accent: #E07A4C; --on-accent: #111; --accent-soft: #3D2218; }
-:root[data-mode="dark"][data-theme="fern-hollow"] { --accent: #6BAA57; --on-accent: #111; --accent-soft: #1F3019; }
-:root[data-mode="dark"][data-theme="midnight-ink"] { --accent: #5B8BEA; --on-accent: #111; --accent-soft: #18264A; }

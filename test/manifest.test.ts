@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { THEMES, applyTheme, manifestUrl } from "../src/themes";
+import { BACKGROUND, applyTheme, manifestUrl } from "../src/themes";
 import { readLook } from "../src/store";
 
 // The system's dark or light, as matchMedia reports it; flip() changes it and tells the listeners, as a phone does.
@@ -26,7 +26,7 @@ const flip = (dark: boolean) => {
 const href = () => document.querySelector('link[rel="manifest"]')?.getAttribute("href");
 const read = (f: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../src/manifests", f), "utf8"));
 
-describe("web app manifest per colour and appearance (SPEC §7.4)", () => {
+describe("web app manifest per appearance (SPEC §7.4)", () => {
   beforeEach(() => {
     document.head.innerHTML = '<link rel="manifest" href="/manifest.webmanifest">';
     localStorage.clear();
@@ -35,41 +35,38 @@ describe("web app manifest per colour and appearance (SPEC §7.4)", () => {
 
   it("Dark gives the dark manifest and Light the light one, whatever the system says", () => {
     flip(false);
-    applyTheme("saffron-hour", "dark");
-    expect(href()).toBe(manifestUrl("saffron-hour", "dark", false));
-    expect(href()).toContain("saffron-hour-dark");
+    applyTheme("42", "dark");
+    expect(href()).toBe(manifestUrl("dark", false));
+    expect(href()).toContain("dark");
     flip(true);
-    applyTheme("saffron-hour", "light");
-    expect(href()).toContain("saffron-hour-light");
+    applyTheme("42", "light");
+    expect(href()).toContain("light");
   });
 
   it("Auto follows the system, also when it changes while the app is open", () => {
-    applyTheme("sea-glass", "auto");
-    expect(href()).toContain("sea-glass-light");
+    applyTheme("53", "auto");
+    expect(href()).toContain("light");
     flip(true);
-    expect(href()).toContain("sea-glass-dark");
+    expect(href()).toContain("dark");
     flip(false);
-    expect(href()).toContain("sea-glass-light");
+    expect(href()).toContain("light");
   });
 
-  it("changes on a switch of colour or appearance, and keeps the choice for the next load", () => {
-    applyTheme("saffron-hour", "light");
-    expect(href()).toContain("saffron-hour-light");
-    applyTheme("midnight-ink", "light");
-    expect(href()).toContain("midnight-ink-light");
-    applyTheme("midnight-ink", "dark");
-    expect(href()).toContain("midnight-ink-dark");
-    expect(readLook()).toEqual({ theme: "midnight-ink", appearance: "dark" });
+  it("keeps the choice for the next load; an old named colour is kept as its slider stop", () => {
+    applyTheme("midnight-ink", "dark", "normal");
+    expect(href()).toContain("dark");
+    expect(readLook()).toEqual({ theme: "61", appearance: "dark", size: "normal" });
+    expect(document.documentElement.dataset.size).toBe("normal");
+    expect(document.documentElement.style.getPropertyValue("--l-accent")).toMatch(/^#[0-9A-F]{6}$/);
+    expect(document.documentElement.style.getPropertyValue("--d-soft")).toMatch(/^#[0-9A-F]{6}$/);
+    applyTheme("61", "dark");
+    expect(document.documentElement.dataset.size).toBeUndefined(); // Large: the default
   });
 
   it("a choice on Dark stays dark when the system flips (only Auto follows it)", () => {
-    applyTheme("fern-hollow", "dark");
+    applyTheme("49", "dark");
     flip(false);
-    expect(href()).toContain("fern-hollow-dark");
-  });
-
-  it("an unknown colour falls back to the default", () => {
-    expect(manifestUrl("nope", "dark", false)).toContain("saffron-hour-dark");
+    expect(href()).toContain("dark");
   });
 });
 
@@ -78,8 +75,8 @@ describe("the manifest files", () => {
   const base = JSON.parse(readFileSync(join(import.meta.dirname, "../public/manifest.webmanifest"), "utf8"));
   const strip = (m: Record<string, unknown>) => ({ ...m, background_color: undefined, theme_color: undefined });
 
-  it("one light and one dark for each colour, nothing else", () => {
-    expect(files.sort()).toEqual(THEMES.flatMap((t) => [`${t.id}-dark.webmanifest`, `${t.id}-light.webmanifest`]).sort());
+  it("one light and one dark, nothing else", () => {
+    expect(files.sort()).toEqual(["dark.webmanifest", "light.webmanifest"]);
   });
 
   it("each is valid JSON, the same as the default but for its colours, and with the same id and start_url", () => {
@@ -93,14 +90,12 @@ describe("the manifest files", () => {
     }
   });
 
-  it("each has its theme's own background for the bars, the same as the page and the theme-color meta", () => {
-    for (const t of THEMES) {
-      for (const mode of ["light", "dark"] as const) {
-        const m = read(`${t.id}-${mode}.webmanifest`);
-        expect(m.theme_color).toBe(t[mode]);
-        expect(m.background_color).toBe(t[mode]);
-      }
+  it("each has the page's background for the bars, the same as the theme-color meta", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const m = read(`${mode}.webmanifest`);
+      expect(m.theme_color).toBe(BACKGROUND[mode]);
+      expect(m.background_color).toBe(BACKGROUND[mode]);
     }
-    expect(base.theme_color).toBe(THEMES[0].light);
+    expect(base.theme_color).toBe(BACKGROUND.light);
   });
 });

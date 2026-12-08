@@ -122,7 +122,9 @@ export function homeName(name: string): HTMLElement {
 
 function fill(): void {
   if (!popup || !anchor) return;
-  popup.replaceChildren(tipNodes.get(anchor) ?? anchor.dataset.tip ?? "");
+  const node = tipNodes.get(anchor);
+  popup.classList.toggle("rich", !!node); // drawn (tips.ts), not lines of text
+  popup.replaceChildren(node ?? anchor.dataset.tip ?? "");
 }
 
 function show(el: HTMLElement, pin: boolean): void {

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // Settings (SPEC §7.4).
-import { APPEARANCES, THEMES, applyTheme } from "./themes";
-import { APP_VERSION, type BrowserSite, type Client, HISTORY_CHOICES, type ModelListing, shortFingerprint } from "./client";
+import { APPEARANCES, SIZES, applyTheme, stopFor } from "./themes";
+import { STOPS, palette } from "./hue";
+import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, shortFingerprint } from "./client";
 import { BUILD, ICONS, ask, h, icon, longPress, openSheet, reveal, tell } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
@@ -11,14 +12,12 @@ import type { Store } from "./store";
 export interface SettingsUi {
   showHistory(days: number | null): void;
   showDevices(list: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
-  showBrowser(list: BrowserSite[]): void;
   showConnections(emails: string[], services?: Record<string, string[]>): void;
   onConnect(r: ConnectReply): void;
   connectUnknown(): boolean;
   showModel(m: ModelListing): void;
   modelNote(text: string): void;
   modelUnknown(): boolean;
-  browserNote(text: string): void;
   toDevices(): void; // scroll to Your devices (the new-device pop-up's button)
   close(): void;
 }
@@ -26,10 +25,6 @@ export interface SettingsUi {
 export function openSettings(store: Store, client: Client, onClose: () => void): SettingsUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
   const devices = h("div", {}, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
-  // Your browser (SPEC §3.4, §7.4): what sha's browser on the computer remembers for this person.
-  const sites = h("div", {}, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
-  const clearBrowser = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear browser");
-  const siteNote = h("p", { class: "fine", hidden: "" });
   // Model (SPEC §3.2): one choice for the whole household, since there is one graphics card.
   const models = modelsView((m) => client.send(m), client.computer);
   // Your history (SPEC §3.8.10-15): kept on the computer for as long as the person chooses; this device keeps 5 days.
@@ -40,7 +35,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     keep.value = days === null ? "forever" : String(days);
   };
   showKeep(client.settings.historyDays);
-  const clearHistory = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear chat history");
+  const clearHistory = h("button", { class: "btn danger", type: "button", disabled: "" }, "Clear");
   const historyNote = h("p", { class: "fine" });
   const note = (text: string) => {
     historyNote.textContent = text;
@@ -78,32 +73,48 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     const b = h("button", { type: "button", role: "radio", "aria-checked": String(m.id === (client.settings.appearance ?? "auto")) }, m.name);
     b.onclick = async () => {
       for (const o of modes.children) o.setAttribute("aria-checked", String(o === b));
-      applyTheme(client.settings.theme, m.id);
+      applyTheme(client.settings.theme, m.id, client.settings.size);
       client.settings = { ...client.settings, appearance: m.id };
       await store.put("settings", client.settings);
+      paintSlider();
     };
     modes.append(b);
   }
-  const swatches = h("div", { class: "swatches", role: "radiogroup", "aria-label": "Colour" });
-  for (const t of THEMES) {
-    const dot = h("i");
-    dot.style.background = t.swatch; // CSSOM, which the CSP allows (no inline style attributes)
-    const b = h("button", { class: "swatch", type: "button", role: "radio", "aria-checked": String(t.id === client.settings.theme) }, dot, t.name);
+  // Text size (SPEC §7.4): about 1 pt a step.
+  const sizes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Text size" });
+  for (const z of SIZES) {
+    const b = h("button", { type: "button", role: "radio", "aria-checked": String(z.id === (client.settings.size ?? "large")) }, z.name);
     b.onclick = async () => {
-      for (const o of swatches.children) o.setAttribute("aria-checked", String(o === b));
-      applyTheme(t.id, client.settings.appearance);
-      client.settings = { ...client.settings, theme: t.id };
+      for (const o of sizes.children) o.setAttribute("aria-checked", String(o === b));
+      applyTheme(client.settings.theme, client.settings.appearance, z.id);
+      client.settings = { ...client.settings, size: z.id };
       await store.put("settings", client.settings);
     };
-    swatches.append(b);
+    sizes.append(b);
   }
+  // Colour (SPEC §7.4): one slider; grey, then pastels, then the hues saturated (hue.ts). Its track shows each stop.
+  const slider = h("input", { type: "range", class: "hue", min: "0", max: String(STOPS - 1), step: "1", "aria-label": "Colour" }) as HTMLInputElement;
+  slider.value = String(stopFor(client.settings.theme));
+  const paintSlider = () => {
+    const set = document.documentElement.dataset.mode;
+    const mode = set === "dark" || (set !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+    const stops = Array.from({ length: STOPS }, (_, p) => palette(p, mode).accent);
+    slider.style.background = `linear-gradient(to right, ${stops.map((c, p) => `${c} ${((100 * p) / (STOPS - 1)).toFixed(2)}%`).join(", ")})`; // CSSOM, which the CSP allows
+  };
+  paintSlider();
+  slider.oninput = () => applyTheme(slider.value, client.settings.appearance, client.settings.size);
+  slider.onchange = async () => {
+    client.settings = { ...client.settings, theme: slider.value };
+    await store.put("settings", client.settings);
+  };
   const devicesSection = h("section", {}, h("h4", {}, "Your devices"), devices, h("div", { class: "row" }, h("span", {}, "Unpair this device", h("small", {}, "Deletes its keys and cached messages.")), unpair));
   const content = h(
       "div",
       { class: "sheet-in" },
       h("header", {}, h("h2", {}, "Settings"), close),
       h("section", {}, h("h4", {}, "Appearance"), modes),
-      h("section", {}, h("h4", {}, "Colour"), swatches),
+      h("section", {}, h("h4", {}, "Text size"), sizes),
+      h("section", {}, h("h4", {}, "Colour"), slider),
       h(
         "section",
         {},
@@ -118,14 +129,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         h("h4", {}, "Your history"),
         h("div", { class: "row" }, h("span", {}, "Keep my history", h("small", {}, "On your computer. This device keeps the last 5 days; scroll up for older messages.")), keep),
         historyNote,
-      ),
-      h(
-        "details",
-        { class: "fold" },
-        h("summary", {}, h("h4", {}, "Your browser")),
-        h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept. What sha may do without asking is in Security."),
-        sites,
-        siteNote,
       ),
       h(
         "section",
@@ -146,7 +149,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         {},
         h("h4", {}, "Clear"),
         h("div", { class: "row" }, h("span", {}, "Chat history", h("small", {}, "Deletes every topic and its messages from your computer and all your devices, and stops everything sha was checking on for you. Memories and sign-ins stay.")), clearHistory),
-        h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Everything sha's browser remembers: every site is forgotten, with its sign-in.")), clearBrowser),
       ),
       devicesSection,
       h(
@@ -169,7 +171,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   close.onclick = shut;
   void client.send({ t: "history_settings_request" });
   void client.send({ t: "devices_request" });
-  void client.send({ t: "browser_request" });
   void client.send({ t: "connections_request" });
   void client.send({ t: "model_request" });
 
@@ -191,18 +192,10 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   clearHistory.onclick = async () => {
     if (!(await ask("Delete every topic and its messages from your computer and all your devices, and stop everything sha was checking on? Memories and sign-ins stay.", "Clear chat history"))) return;
     clearHistory.disabled = true;
-    if (await client.send({ t: "history_clear" })) clearHistory.textContent = "Chat history cleared";
+    if (await client.send({ t: "history_clear" })) clearHistory.textContent = "Cleared";
     else {
       note("Your computer is offline: try again when it's back.");
       clearHistory.disabled = false;
-    }
-  };
-  clearBrowser.onclick = async () => {
-    if (!(await ask("Clear everything sha's browser remembers? Every site is forgotten: you'll be signed out everywhere.", "Clear browser data"))) return;
-    clearBrowser.disabled = true;
-    if (!(await client.send({ t: "browser_clear" }))) {
-      clearBrowser.disabled = false;
-      void tell("Your computer is offline: try again when it's back.");
     }
   };
   notify.onclick = async () => {
@@ -247,10 +240,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       clearHistory.disabled = false;
       note("");
     },
-    browserNote(text) {
-      siteNote.textContent = text;
-      siteNote.hidden = !text;
-    },
     onConnect(r) {
       connect.onReply(r);
     },
@@ -279,23 +268,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       });
       connections.replaceChildren(...rows);
       connect.connected(emails.length > 0);
-    },
-    showBrowser(list) {
-      clearBrowser.disabled = !list.length;
-      clearBrowser.textContent = "Clear browser";
-      sites.replaceChildren(
-        ...(list.length
-          ? list.map((s) => {
-              const forget = h("button", { class: "btn", type: "button" }, "Forget");
-              forget.onclick = async () => {
-                if (!(await ask(`Forget ${s.site}? You'll be signed out there.`, "Forget"))) return;
-                forget.setAttribute("disabled", "");
-                if (!(await client.send({ t: "browser_forget", site: s.site }))) forget.removeAttribute("disabled");
-              };
-              return h("div", { class: "row" }, h("span", {}, s.site), h("span", { class: "site-actions" }, forget));
-            })
-          : [h("p", { class: "fine" }, "Nothing yet.")]),
-      );
     },
     showDevices(list) {
       devices.replaceChildren(

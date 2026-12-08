@@ -9,6 +9,7 @@ import { longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { fadeIn } from "./motion";
+import { barTip } from "./tips";
 import type { Item } from "./store";
 import type { LiveContext } from "./client";
 
@@ -610,9 +611,9 @@ export function chatView(d: ViewDeps) {
       el.append(bar);
       bars.set(t.n, (b = { el, bar }));
     }
-    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt)].join("\n"); // its number first (SPEC §7.4)
-    tip(b.el, full); // the whole list, wherever on the bar it's hovered or tapped
-    b.el.setAttribute("aria-label", full.replaceAll("\n", "; "));
+    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt)].join("; "); // its number first (SPEC §7.4)
+    tip(b.el, barTip(t.n, size, parts, c, t.prompt)); // drawn, wherever on the bar it's hovered or tapped
+    b.el.setAttribute("aria-label", full);
     const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];
     b.bar.replaceChildren(
       ...segs.map(([kind, n]) => {

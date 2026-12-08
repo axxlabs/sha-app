@@ -8,6 +8,16 @@ import { actNode, chatView } from "../src/view";
 import { FADE_MS, FADE_MS_REDUCED } from "../src/motion";
 
 const T = new Date(2026, 10, 24, 10, 0).getTime() / 1000;
+/** An element's name, one line each: the words of its tip. */
+const said = (el: HTMLElement) => (el.getAttribute("aria-label") ?? "").split("; ").join("\n");
+/** The drawn tip of an element, as the one popup shows it (dom.ts). */
+function tipped(el: HTMLElement): HTMLElement {
+  let top: HTMLElement = el;
+  while (top.parentElement) top = top.parentElement;
+  if (!top.isConnected) document.body.append(top);
+  el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" } as PointerEventInit));
+  return document.querySelector(".tip .tip-rich") as HTMLElement;
+}
 let n = 0;
 const me = (topic: number, ts: number, text: string, extra: Record<string, unknown> = {}) => ({ seq: ++n, ts, t: "msg", role: "me", text, topic, ...extra }) as Item;
 const sha = (topic: number, ts: number, text: string) => ({ seq: ++n, ts, t: "msg", role: "sha", text, topic }) as Item;
@@ -451,7 +461,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
       ["part request", "10%"],
     ]);
     // its tip, wherever on the bar: the topic's number, then every part, its tokens and its share of the window
-    expect(row.dataset.tip).toBe(
+    expect(said(row)).toBe(
       [
         "Topic 1",
         "Context: 500 of 1,000 tokens (50%)",
@@ -463,7 +473,12 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
       ].join("\n"),
     );
     expect(row.tabIndex).toBe(0);
-    expect(row.getAttribute("aria-label")).toBe(row.dataset.tip!.replaceAll("\n", "; "));
+    // drawn (tips.ts): each part with its share, a stacked bar, what's left
+    const drawn = row.dataset.tip === "" ? tipped(row) : null;
+    expect(drawn?.querySelector(".tip-title")?.textContent).toBe("Topic 1");
+    expect([...drawn!.querySelectorAll(".tip-stack .part")].map((p) => p.className)).toEqual(["part system", "part tools", "part context", "part topic", "part request"]);
+    expect(drawn!.textContent).toContain("Messages200");
+    expect(drawn!.querySelector(".tip-verdict")?.textContent).toBe("500 tokens left.");
     expect(parts.every((p) => !p.hasAttribute("data-tip"))).toBe(true);
   });
 
@@ -477,7 +492,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], cached: 380, new: 20, read: 875, write: 32, step: 2, steps: 40, cuts: 0, kept: 1, model: "qwen" });
     expect(col.querySelector(".prompt-line")).toBe(row); // the same element, updated in place: an open tip follows
     expect(widths()).toEqual([["part system", "10%"], ["part request", "30%"]]);
-    expect(row.dataset.tip!.split("\n")).toEqual([
+    expect(said(row).split("\n")).toEqual([
       "Topic 1",
       "Context: 400 of 1,000 tokens (40%)",
       "System prompt: 100 (10%)",
@@ -491,17 +506,17 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     ]);
     // a for_each's item: the parent's prompt, the item's own call, and which one runs
     view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], cached: 10, new: 790, step: 2, steps: 40, cuts: 1, kept: 2, sub: { n: 2, of: 5 } });
-    expect(row.dataset.tip).toContain("(1% hit)");
-    expect(row.dataset.tip).toContain("Sub-task 2 of 5 running");
-    expect(row.dataset.tip).toContain("Cuts: 1");
+    expect(said(row)).toContain("(1% hit)");
+    expect(said(row)).toContain("Sub-task 2 of 5 running");
+    expect(said(row)).toContain("Cuts: 1");
     view.context({ topic: 1, tokens: 400, window: 1000, cuts: 3, unnoted: 1 }); // cut anyway: the model kept no notes
-    expect(row.dataset.tip).toContain("Cuts: 3 (1 with no notes)");
+    expect(said(row)).toContain("Cuts: 3 (1 with no notes)");
     view.context({ topic: 1, tokens: 400, window: 1000, parts: [["system", 100], ["request", 300]], sub: { n: 1, of: 1 } }); // a delegate's
-    expect(row.dataset.tip).toContain("Sub-task running");
-    expect(row.dataset.tip).not.toContain("1 of 1");
+    expect(said(row)).toContain("Sub-task running");
+    expect(said(row)).not.toContain("1 of 1");
     view.context({ topic: 1, tokens: 500, window: 1000, parts: [["system", 100], ["request", 400]], cached: 300, new: 200 });
-    expect(row.dataset.tip).toContain("(60% hit)");
-    expect(row.dataset.tip).not.toContain("Sub-task");
+    expect(said(row)).toContain("(60% hit)");
+    expect(said(row)).not.toContain("Sub-task");
   });
 
   it("another topic's value waits for that topic to open", () => {
@@ -511,7 +526,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.context({ topic: 2, tokens: 300, window: 1000, parts: [["request", 300]], cached: 0, new: 300 });
     expect(col.querySelector(".prompt-line")).toBeNull(); // topic 1 has none
     view.open(2);
-    expect((col.querySelector(".prompt-line") as HTMLElement).dataset.tip).toContain("(0% hit)");
+    expect(said(col.querySelector(".prompt-line") as HTMLElement)).toContain("(0% hit)");
   });
 
   it("with no call since the computer started, the tip shows the cache kept with the topic (SPEC §7.4.128)", () => {
@@ -520,10 +535,10 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.topics([{ topic: 1, title: "Hi", state: "", prompt: { window: 1000, parts: [["request", 500]], cached: 450, new: 50 } } as never]);
     view.open(1);
     const row = col.querySelector(".prompt-line") as HTMLElement;
-    expect(row.dataset.tip!.split("\n")).toEqual(["Topic 1", "Context: 500 of 1,000 tokens (50%)", "This request: 500 (50%)", "Last call: cached 450, new 50 (90% hit)"]);
+    expect(said(row).split("\n")).toEqual(["Topic 1", "Context: 500 of 1,000 tokens (50%)", "This request: 500 (50%)", "Last call: cached 450, new 50 (90% hit)"]);
     view.context({ topic: 1, tokens: 500, window: 1000, parts: [["request", 500]], cached: 100, new: 400 }); // a new call wins
-    expect(row.dataset.tip).toContain("Last call: cached 100, new 400 (20% hit)");
-    expect(row.dataset.tip).not.toContain("90% hit");
+    expect(said(row)).toContain("Last call: cached 100, new 400 (20% hit)");
+    expect(said(row)).not.toContain("90% hit");
   });
 
   it("no cache line when the topic kept none, or only half of it", () => {
@@ -531,7 +546,7 @@ describe("the chat view (SPEC §4.1, §7.4)", () => {
     view.add([me(1, T, "hi")]);
     view.topics([{ topic: 1, title: "Hi", state: "", prompt: { window: 1000, parts: [["request", 500]], cached: 450 } } as never]);
     view.open(1);
-    expect((col.querySelector(".prompt-line") as HTMLElement).dataset.tip).not.toContain("Last call");
+    expect(said(col.querySelector(".prompt-line") as HTMLElement)).not.toContain("Last call");
   });
 
   it("drops what's before the history's start", () => {

@@ -5,7 +5,7 @@
 
 import "./style.css";
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, pair, parsePairLink } from "./client";
 import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
@@ -14,6 +14,7 @@ import { finder } from "./find";
 import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
+import { statusTip as statusTipOf } from "./tips";
 import { type SettingsUi, openSettings } from "./settings";
 import { MODEL_ERRORS, downloadError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
@@ -33,7 +34,7 @@ const app = document.getElementById("app") as HTMLElement;
 // The look at once, from the copy kept in localStorage: this module runs before DOMContentLoaded, when Firefox
 // reads the web app manifest (themes.ts), and before the first paint. boot() applies the stored settings after.
 const look = readLook();
-applyTheme(look.theme, look.appearance);
+applyTheme(look.theme, look.appearance, look.size);
 // What opens or closes fades in, shortly (motion.ts).
 watchMotion(document.body);
 
@@ -77,7 +78,7 @@ async function boot(): Promise<void> {
   }
   const store = await Store.open();
   const saved = await store.get<Settings>("settings");
-  applyTheme(saved?.theme, saved?.appearance);
+  applyTheme(saved?.theme, saved?.appearance, saved?.size);
   if (location.hash.startsWith("#pair=")) return pairingScreen(store);
   const identity = await store.get<Identity>("identity");
   if (!identity) return welcomeScreen(store);
@@ -251,8 +252,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const statusBox = h("div", { class: "status" }, dot, statusText);
   let statusWords = "Connecting…";
   let loadLines: string[] = [];
+  let lastStats: Stats | null = null;
   const statusTip = () => {
-    tip(statusBox, [statusWords, "End-to-end encrypted", ...loadLines].join("\n"));
+    tip(statusBox, statusTipOf(statusWords, lastStats)); // drawn: bars, meters, one verdict (tips.ts)
     statusBox.setAttribute("aria-label", [statusWords, ...loadLines].join("; "));
   };
   statusTip();
@@ -700,7 +702,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (!connected) statusText.textContent = "Connecting…";
     else statusText.replaceChildren(home);
     statusWords = !connected ? "Connecting…" : `${identity.home} · ${computer ? "online" : "offline"}`;
-    if (!computer) loadLines = [];
+    if (!computer) {
+      loadLines = [];
+      lastStats = null;
+    }
     statusTip();
     banner.toggleAttribute("hidden", !connected || computer);
     banner.textContent = "Your sha computer is offline. What you write waits here and is sent when it's back.";
@@ -818,7 +823,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       settingsUi?.onConnect(r);
     },
     browser(list) {
-      settingsUi?.showBrowser(list);
+      securityUi?.showBrowser(list);
     },
     model(m) {
       settingsUi?.showModel(m);
@@ -831,6 +836,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     stats(s) {
       loadLines = [...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model) : [])];
+      lastStats = s;
       statusTip();
     },
     context(c) {
@@ -853,7 +859,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (code === "unknown_type" && settingsUi?.connectUnknown()) return; // a computer from before Connect in the app
       if (code === "unknown_type" && settingsUi?.modelUnknown()) return; // a computer from before downloads in the app
       if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(downloadError(code));
-      if (code === "bad_site") settingsUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
+      if (code === "bad_site") securityUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));
     },
