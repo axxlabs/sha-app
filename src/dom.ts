@@ -49,7 +49,9 @@ const PANE_MEDIA = "(min-width: 1400px)"; // the pane is 30% of it, 420 to 520 p
 // Tips (SPEC §7.4.44-45): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
 // shows at a time. With a mouse, hovering shows it; with the keyboard, focusing does. A tap pins it on something
 // with no action of its own; a long press does on a button or a topic's line, and the click after it is dropped.
-// A tap elsewhere, Escape or a scroll closes it. Never `title`: a phone can't show one.
+// A tap elsewhere, a second tap or Escape closes it. A scroll closes a hover's tip; a pinned or focused one follows
+// what it's about, as the chat moves under it by itself (the phone's keyboard closing after the tap, content
+// growing), and goes when that leaves the screen. Never `title`: a phone can't show one.
 const PRESS_MS = 450;
 const PRESS_SLOP = 10; // px the finger may drift before a press is a scroll
 const tipNodes = new WeakMap<Element, Node>();
@@ -139,6 +141,23 @@ function hide(): void {
   pinned = false;
 }
 
+// The area that clips what a tip is about: the chat (the message box under it), else the window.
+function areaOf(el: Element): { top: number; bottom: number } {
+  const area = (el.closest("main") ?? document.documentElement).getBoundingClientRect();
+  return { top: Math.max(area.top, 0), bottom: Math.min(area.bottom || window.innerHeight, window.innerHeight) };
+}
+
+// What a tip is about moved (a scroll, the window resized): a hover's tip goes; a pinned or focused one follows
+// it, while some of it is on screen.
+function follow(): void {
+  if (!anchor) return;
+  if (!pinned && anchor !== document.activeElement) return hide();
+  const at = anchor.getBoundingClientRect();
+  const area = areaOf(anchor);
+  if (at.height > 0 && at.bottom > area.top && at.top < area.bottom) place();
+  else hide();
+}
+
 // Under what it's about, or above when there's no room below: the chat's own area clips it (the message box under
 // it). Kept inside the window's width.
 function place(): void {
@@ -146,10 +165,9 @@ function place(): void {
   popup.classList.remove("up");
   const at = anchor.getBoundingClientRect();
   const box = popup.getBoundingClientRect();
-  const area = (anchor.closest("main") ?? document.documentElement).getBoundingClientRect();
-  const bottom = Math.min(area.bottom || window.innerHeight, window.innerHeight);
+  const { top: areaTop, bottom } = areaOf(anchor);
   let top = at.bottom + 6;
-  if (top + box.height > bottom - 4 && at.top - Math.max(area.top, 0) > box.height + 8) {
+  if (top + box.height > bottom - 4 && at.top - areaTop > box.height + 8) {
     top = at.top - box.height - 6;
     popup.classList.add("up");
   }
@@ -207,10 +225,9 @@ function listen(): void {
   on("pointercancel", cancelPress);
   on("scroll", () => {
     cancelPress();
-    if (!anchor) return;
-    if (!pinned && anchor === document.activeElement) place(); // focusing scrolled it into view
-    else hide();
+    follow();
   });
+  window.addEventListener("resize", follow);
   on("click", (e) => {
     if (pressed && e.target instanceof Node && pressed.contains(e.target)) {
       pressed = null; // the long press's own click: not a tap

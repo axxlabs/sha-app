@@ -613,3 +613,77 @@ describe.skipIf(!installed)("this app behind the computer, real CSS (SPEC §7.4)
     await page.close();
   });
 });
+
+// A card at the end of a topic as main.ts makes it, in the chat that keeps its bottom (stick.ts), with the message
+// box under it.
+const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body><div id="app" class="in-topic"><header class="top"><div class="mark"><span class="mark-dot"></span></div></header></div><script type="module">
+import "/src/style.css";
+import { infoPopup } from "/src/dom.ts";
+import { bottomStick } from "/src/stick.ts";
+const el = (tag, cls, text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+const col = el("div", "col");
+for (let i = 0; i < 30; i++) col.append(el("p", "", "Earlier in the topic, a line to scroll past."));
+const head = el("div", "card-head");
+head.append(el("h3", "", "🔎 Search Google for this?"), infoPopup("A search sends its words to the search engine. Check the words: nothing private goes out.", "Why sha asks"));
+const card = el("article", "card card-action");
+card.append(head, el("dl", ""));
+col.append(card);
+const chat = el("main", "chat");
+chat.append(col);
+const composer = el("footer", "composer");
+composer.append(el("textarea", ""));
+document.getElementById("app").append(chat, composer);
+bottomStick(chat, col);
+chat.scrollTop = chat.scrollHeight;
+window.ready = true;
+</script></body></html>`;
+
+describe.skipIf(!installed)("a card's Why sha asks on a phone, real CSS (SPEC §7.4.113-115)", () => {
+  let server: ViteDevServer;
+  let browser: Browser;
+  let base: string;
+
+  beforeAll(async () => {
+    server = await createServer({ root, logLevel: "silent", server: { port: 0, strictPort: false, hmr: false, ws: false } });
+    await server.listen();
+    base = server.resolvedUrls!.local[0]!.replace(/\/$/, "");
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+  });
+
+  it("a tap shows the why at 360px, and it stays when the keyboard closes; a second tap, a tap elsewhere or Escape closes it", async () => {
+    const page = await browser.newPage({ viewport: { width: 360, height: 440 }, hasTouch: true, isMobile: true }); // the keyboard up
+    await page.route(`${base}/card.html`, (r) => r.fulfill({ contentType: "text/html", body: CARD }));
+    await page.goto(`${base}/card.html`);
+    await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
+    const why = page.locator(".card .why");
+    const popup = page.locator('[role="tooltip"]');
+    await why.tap();
+    expect(await popup.isVisible()).toBe(true);
+    expect(await popup.innerText()).toBe("A search sends its words to the search engine. Check the words: nothing private goes out.");
+    // The tap took the focus from the message box: the keyboard goes, the chat grows and scrolls by itself.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.waitForTimeout(100);
+    expect(await popup.isVisible()).toBe(true);
+    const b = (await why.boundingBox())!;
+    const p = (await popup.boundingBox())!;
+    expect(p.y >= b.y + b.height || p.y + p.height <= b.y).toBe(true); // next to its button, not over it
+    expect(Math.min(Math.abs(p.y - (b.y + b.height)), Math.abs(b.y - (p.y + p.height)))).toBeLessThanOrEqual(8);
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x + p.width).toBeLessThanOrEqual(360);
+    await why.tap(); // a second tap
+    expect(await popup.isVisible()).toBe(false);
+    await why.tap();
+    expect(await popup.isVisible()).toBe(true);
+    await page.touchscreen.tap(20, 200); // elsewhere
+    expect(await popup.isVisible()).toBe(false);
+    await why.tap();
+    await page.keyboard.press("Escape");
+    expect(await popup.isVisible()).toBe(false);
+    await page.close();
+  });
+});

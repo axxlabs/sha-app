@@ -552,7 +552,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const head = h("div", { class: "card-head" }, h("h3", {}, `${icon} ${String(it.title)}`));
     const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, head);
     // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): the button's tip (dom.ts tip),
-    // shown on hover and kept open by a click or tap (phones have no hover); a click elsewhere or Escape closes it.
+    // shown on hover and kept open by a click or tap (phones have no hover); a second tap, a tap elsewhere or Escape
+    // closes it (SPEC §7.4.113-115).
     const why = typeof it.why === "string" ? it.why.trim() : "";
     if (why) head.append(infoPopup(why, "Why sha asks"));
     const img = it.image as { mime?: string; b64?: string } | undefined;
