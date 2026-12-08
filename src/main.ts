@@ -13,7 +13,7 @@ import { watchMotion } from "./motion";
 import { finder } from "./find";
 import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
 import { runRecords } from "./details";
-import { statsChips } from "./stats";
+import { modelLines, statsChips } from "./stats";
 import { type SettingsUi, openSettings } from "./settings";
 import { MODEL_ERRORS, downloadError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
@@ -242,8 +242,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     }
   }
 
-  // The state of the computer (SPEC §7.4.48): a dot and its name. Its tip: online or not, the encryption, and the
-  // live load of the computer (SPEC §7.4.43), which has no chips in the header.
+  // The state of the computer (SPEC §7.4.48): a dot and its name. Its tip: online or not, the encryption, the
+  // live load of the computer (SPEC §7.4.43), which has no chips in the header, and what the model server holds
+  // (SPEC §7.4.129-135).
   const statusText = h("span", {});
   const home = homeName(identity.home);
   const dot = h("span", { class: "dot" });
@@ -829,7 +830,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       records?.step(task, event);
     },
     stats(s) {
-      loadLines = statsChips(s).map((c) => c.full);
+      loadLines = [...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model) : [])];
       statusTip();
     },
     context(c) {

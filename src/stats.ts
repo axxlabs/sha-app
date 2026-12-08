@@ -3,7 +3,7 @@
 // Live diagnostics (SPEC §7.4.43): the computer's CPU, memory and GPU, every few seconds while the app is open,
 // one line each in the tip of the computer's state in the header (main.ts). Each part only when the computer could
 // read it.
-import type { Stats } from "./client";
+import type { ModelHeld, Stats } from "./client";
 
 export type Level = "ok" | "warn" | "hot";
 export const loadLevel = (pct: number): Level => (pct >= 85 ? "hot" : pct >= 60 ? "warn" : "ok");
@@ -27,5 +27,21 @@ export function statsChips(s: Stats): Chip[] {
   }
   if (s.mem) out.push({ label: "RAM", load: Math.round((100 * s.mem.used) / s.mem.total), full: `RAM ${gb(s.mem.used)} of ${gb(s.mem.total)} GB` });
   if (s.gpu) out.push({ label: "GPU", load: s.gpu.load, temp: s.gpu.temp, full: `GPU ${s.gpu.load}% · ${s.gpu.temp}°C · VRAM ${gb(s.gpu.mem)} of ${gb(s.gpu.mem_total)} GB` });
+  return out;
+}
+
+const mib = (v: number) => `${gb(v / 1024)} GB`;
+
+/** What the model server holds, one line each (SPEC §7.4.129-135). The split of the weights between the card and
+ * RAM is `fit`'s, at load: the model server doesn't report it. */
+export function modelLines(m: ModelHeld): string[] {
+  const card = m.device === "gpu";
+  const head = [`Model ${m.id}`, m.ctx ? `${Math.round(m.ctx / 1024)}k context` : "", m.slots && m.slots > 1 ? `${m.slots} slots` : "", m.state !== "loaded" ? m.state : ""];
+  const out = [head.filter(Boolean).join(" · ")];
+  if (m.name) out.push([`File ${m.name}`, m.weights ? mib(m.weights) : ""].filter(Boolean).join(" · "));
+  out.push(card ? ["Weights: card, rest in RAM (fit)", m.fit_target ? `${mib(m.fit_target)} kept free` : ""].filter(Boolean).join(" · ") : "Weights: RAM (no card)");
+  if (m.kv) out.push(`KV cache ${m.kv[0] === m.kv[1] ? m.kv[0] : `K ${m.kv[0]}, V ${m.kv[1]}`}${card ? "" : " · RAM"}`);
+  if (m.cache_ram) out.push(`Prompt cache up to ${mib(m.cache_ram)} · RAM`);
+  if (m.vision !== undefined) out.push([`Vision${m.vision ? ` ${mib(m.vision)}` : ""}`, card ? "card" : "RAM"].join(" · "));
   return out;
 }

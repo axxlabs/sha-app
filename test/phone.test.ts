@@ -18,7 +18,7 @@ const installed = existsSync(cache) && readdirSync(cache).some((d) => d.startsWi
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body><div id="app"></div><script type="module">
 import "/src/style.css";
-import { statsChips } from "/src/stats.ts";
+import { modelLines, statsChips } from "/src/stats.ts";
 import { stats } from "/src/client.ts";
 import { homeName, menu, tip } from "/src/dom.ts";
 const app = document.getElementById("app");
@@ -37,7 +37,7 @@ header.className = "top";
 header.innerHTML = '<div class="mark"><span class="mark-dot"></span><span class="word">sha</span></div>';
 header.append(title, right, m.list);
 app.append(header);
-window.show = (msg) => tip(status, ["The Lighthouse Cottage · online", ...statsChips(stats(msg)).map((c) => c.full)].join("\\n"));
+window.show = (msg) => { const s = stats(msg); tip(status, ["The Lighthouse Cottage · online", ...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model) : [])].join("\\n")); };
 window.show({ t: "stats", cpu: { load: 23, temp: 54 }, mem: { used: 31.4, total: 125.7 }, gpu: { load: 91, temp: 78, mem: 14.1, mem_total: 15.9 } });
 window.topic = (on) => { app.classList.toggle("in-topic", on); title.hidden = !on; };
 window.ready = true;
@@ -295,6 +295,34 @@ describe.skipIf(!installed)("header on a phone, real CSS (SPEC §7.4.48)", () =>
     await page.evaluate(() => (window as unknown as { show: (m: unknown) => void }).show({ t: "stats", cpu: { load: 80, temp: 71 } }));
     expect(await popup.innerText()).toBe("The Lighthouse Cottage · online\nCPU 80% · 71°C");
     expect(await popup.isVisible()).toBe(true);
+    await page.close();
+  });
+
+  it("a tap on the state of the computer shows what the model server holds, inside a 360 px screen (SPEC §7.4.129-135)", async () => {
+    const page = await phone(360);
+    await page.evaluate(() =>
+      (window as unknown as { show: (m: unknown) => void }).show({
+        t: "stats",
+        mem: { used: 31.4, total: 125.7 },
+        gpu: { load: 3, temp: 45, mem: 14.9, mem_total: 15.9 },
+        model: { id: "qwen3.6-35b-128k", state: "loaded", device: "gpu", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", ctx: 131072, slots: 1, cache_ram: 16384, kv: ["q8_0", "q8_0"], weights: 21811, vision: 858 },
+      }),
+    );
+    await page.locator(".status .dot").tap();
+    const popup = page.locator('[role="tooltip"]');
+    await expect.poll(() => popup.isVisible()).toBe(true);
+    expect((await popup.innerText()).split("\n").slice(3)).toEqual([
+      "Model qwen3.6-35b-128k · 128k context",
+      "File Qwen3.6-35B-A3B-UD-Q4_K_XL · 21.3 GB",
+      "Weights: card, rest in RAM (fit)",
+      "KV cache q8_0",
+      "Prompt cache up to 16.0 GB · RAM",
+      "Vision 0.8 GB · card",
+    ]);
+    const b = (await popup.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width).toBeLessThanOrEqual(360);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.close();
   });
 });

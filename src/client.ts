@@ -329,11 +329,42 @@ export interface Stats {
   cpu?: { load?: number; temp?: number };
   mem?: { used: number; total: number };
   gpu?: { load: number; temp: number; mem: number; mem_total: number };
+  model?: ModelHeld;
+}
+
+/** What the model server holds (SPEC §7.4.129-135): its preset and how it was loaded. Sizes in MiB. */
+export interface ModelHeld {
+  id: string; // the preset
+  state: string; // loaded, loading, sleeping, unloaded
+  device: "gpu" | "cpu";
+  name?: string; // the model file, without its extension
+  ctx?: number;
+  slots?: number;
+  cache_ram?: number; // the prompt cache in RAM
+  fit_target?: number; // what `fit` leaves free on the card
+  kv?: [string, string]; // the KV cache's types, K and V
+  weights?: number;
+  vision?: number; // the vision projector, when the preset has one (0: its size unknown)
+}
+
+const word = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
+
+function modelHeld(raw: unknown): ModelHeld | undefined {
+  const m = (raw ?? {}) as Record<string, unknown>;
+  if (!word(m.id, 80) || typeof m.state !== "string" || (m.device !== "gpu" && m.device !== "cpu")) return undefined;
+  const out: ModelHeld = { id: m.id, state: m.state.slice(0, 20), device: m.device };
+  if (word(m.name, 80)) out.name = m.name;
+  for (const k of ["ctx", "slots", "cache_ram", "fit_target", "weights", "vision"] as const) {
+    const v = m[k];
+    if (num(v) && v >= 0) out[k] = v;
+  }
+  if (Array.isArray(m.kv) && m.kv.length === 2 && m.kv.every((t) => word(t, 12))) out.kv = [m.kv[0], m.kv[1]];
+  return out;
 }
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** The computer's `stats`, keeping only numbers. */
+/** The computer's `stats`, keeping only numbers (and the model's short words). */
 export function stats(raw: unknown): Stats {
   const m = (raw ?? {}) as Record<string, Record<string, unknown> | undefined>;
   const out: Stats = {};
@@ -343,6 +374,8 @@ export function stats(raw: unknown): Stats {
   if (num(mem.used) && num(mem.total) && mem.total > 0) out.mem = { used: mem.used, total: mem.total };
   const gpu = m.gpu ?? {};
   if (num(gpu.load) && num(gpu.temp) && num(gpu.mem) && num(gpu.mem_total)) out.gpu = { load: gpu.load, temp: gpu.temp, mem: gpu.mem, mem_total: gpu.mem_total };
+  const model = modelHeld(m.model);
+  if (model) out.model = model;
   return out;
 }
 

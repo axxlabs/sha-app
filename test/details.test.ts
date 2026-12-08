@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Client, TraceEvent } from "../src/client";
 import { stats } from "../src/client";
 import { countOf, rowWords, runRecords } from "../src/details";
-import { loadLevel, statsChips, tempLevel } from "../src/stats";
+import { loadLevel, modelLines, statsChips, tempLevel } from "../src/stats";
 
 const ev = (ts: string, kind: string, extra: Record<string, unknown> = {}) => ({ ts, kind, ...extra }) as TraceEvent;
 const model = (ts: string, label = "") => ev(ts, "model", { model: "m", text: "", calls: label ? [{ name: "x", args: "{}", label }] : [] });
@@ -276,6 +276,27 @@ describe("Live diagnostics (SPEC §7.4)", () => {
       { label: "GPU", load: 91, temp: 78, full: "GPU 91% · 78°C · VRAM 14.1 of 15.9 GB" },
     ]);
     expect(statsChips(stats({ t: "stats", cpu: { load: "x" }, gpu: { load: 1 } }))).toEqual([]); // not numbers: left out
+  });
+
+  it("what the model server holds, one line each (SPEC §7.4.129-135)", () => {
+    const model = { id: "qwen3.6-35b", state: "loaded", device: "gpu", name: "Qwen3.6-35B-A3B-UD-Q4_K_XL", ctx: 65536, slots: 1, cache_ram: 16384, fit_target: 3072, kv: ["q8_0", "q8_0"], weights: 21811, vision: 858 };
+    const s = stats({ t: "stats", model });
+    expect(s.model).toEqual(model);
+    expect(modelLines(s.model!)).toEqual([
+      "Model qwen3.6-35b · 64k context",
+      "File Qwen3.6-35B-A3B-UD-Q4_K_XL · 21.3 GB",
+      "Weights: card, rest in RAM (fit) · 3.0 GB kept free",
+      "KV cache q8_0",
+      "Prompt cache up to 16.0 GB · RAM",
+      "Vision 0.8 GB · card",
+    ]);
+    // On the CPU, still loading, K and V apart, no sizes: all in RAM, and what isn't known is left out.
+    const cpu = stats({ t: "stats", model: { id: "big-128k", state: "loading", device: "cpu", ctx: 131072, kv: ["q8_0", "q4_0"], vision: 0 } }).model!;
+    expect(modelLines(cpu)).toEqual(["Model big-128k · 128k context · loading", "Weights: RAM (no card)", "KV cache K q8_0, V q4_0 · RAM", "Vision · RAM"]);
+    // An older computer sends no model; a malformed one is left out.
+    expect(stats({ t: "stats" }).model).toBeUndefined();
+    expect(stats({ t: "stats", model: { id: "x", state: "loaded", device: "tpu" } }).model).toBeUndefined();
+    expect(stats({ t: "stats", model: { id: "x", state: "loaded", device: "gpu", ctx: "64k", kv: ["q8_0"] } }).model).toEqual({ id: "x", state: "loaded", device: "gpu" });
   });
 
   it("colours by level", () => {
