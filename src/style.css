@@ -11,10 +11,11 @@
   --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
   --soft: var(--l-soft, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
   /* Text size (Settings, SPEC §7.4.143-144, 159-161): Large is 0; each step down about 1 pt. The spacing follows
-     it: --d scales every gap and padding (--s1 to --s8, 4 to 32 px at Large), and the padding around the text of a
-     row (--row), a control (--ctl) and a pill button (--pill). No minimum: the person chose the size. */
-  --step: 0px; --d: 1;
-  --row: calc(28px + 20px * var(--d)); --ctl: calc(24px + 20px * var(--d)); --pill: calc(24px + 12px * var(--d));
+     it: --d scales every gap and padding (--s1 to --s8, 4 to 32 px at Large); --box (--d unless a size sets it)
+     scales the padding around the text of a row (--row), a control (--ctl), a pill button (--pill) and a balloon.
+     No minimum: the person chose the size. */
+  --step: 0px; --d: 1; --box: var(--d);
+  --row: calc(28px + 20px * var(--box)); --ctl: calc(24px + 20px * var(--box)); --pill: calc(24px + 12px * var(--box));
   --s1: calc(4px * var(--d)); --s2: calc(8px * var(--d)); --s3: calc(12px * var(--d)); --s4: calc(16px * var(--d));
   --s5: calc(20px * var(--d)); --s6: calc(24px * var(--d)); --s8: calc(32px * var(--d));
   --base: calc(18px + var(--step)); --lh: 1.55; --block: calc(24px * var(--d)); --gutter: calc(24px * var(--d)); --col: 600px;
@@ -32,7 +33,7 @@
 }
 @media (max-width: 640px) { :root { --base: calc(17px + var(--step)); --lh: 1.5; --block: calc(20px * var(--d)); } }
 :root[data-size="normal"] { --step: -1.33px; --d: .7; }
-:root[data-size="small"] { --step: -2.67px; --d: .32; }
+:root[data-size="small"] { --step: -2.67px; --d: .42; --box: .55; }
 /* Below Large, a card's labels take the line height of their values, so the two stay on one baseline. */
 :root[data-size] .card dt { line-height: calc(var(--base) * var(--lh)); }
 /* The column grows with the space the page has (the window, less an open pane), to 1,080 px, with 300 px of
@@ -159,7 +160,7 @@ svg { flex: none; }
 .topic-box > .remove { align-self: flex-end; }
 .topic-box > .remove + * { margin-top: 0; }
 /* The person's words: on the right, on a faint tint (SPEC §7.4.94); sha's stay on the page, left. */
-.me { align-self: flex-end; max-width: 85%; padding: var(--s2) var(--s4); border-radius: 22px; background: var(--soft);
+.me { align-self: flex-end; max-width: 85%; padding: calc(8px * var(--box)) calc(16px * var(--box)); border-radius: 22px; background: var(--soft);
   white-space: pre-wrap; overflow-wrap: anywhere; }
 .me.pending { color: var(--muted); }
 .me .note { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: var(--s1); }
