@@ -361,7 +361,6 @@ svg { flex: none; }
 .prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
 .prompt-bar .part { height: 100%; flex: none; }
 .prompt-bar .system, .tip-rich .part.system { background: #8E8A82; }
-.prompt-bar .rules, .tip-rich .part.rules { background: #B5838D; }
 .prompt-bar .tools, .tip-rich .part.tools { background: #C2BCB1; }
 .prompt-bar .context, .tip-rich .part.context { background: #E8A33D; }
 .prompt-bar .topic, .tip-rich .part.topic { background: #4C8BD8; }
