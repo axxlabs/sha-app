@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Prompt (SPEC §3.5.19-28, §5.4, §7.4): what sha reads besides the chat, in a panel of its own. The person's own
-// rules, at the end of sha's system prompt on the computer; the facts they approved about themselves, and sha's
+// Prompt (SPEC §3.5.19-28, §5.4, §7.4): what sha reads besides the chat, in a panel of its own. The person's Custom
+// System Prompt, at the end of sha's on the computer; the facts they approved about themselves, and sha's
 // memory of each topic, newest first, each with Forget.
 import type { Client } from "./client";
 import { ICONS, ask, h, icon, openSheet } from "./dom";
@@ -23,7 +23,14 @@ export interface PromptUi {
   rules(text: string): void; // the rules as the computer kept them
 }
 
-/** The rules' limit: the computer refuses more (SPEC §3.5.20-21). */
+/** The examples under Custom System Prompt: the voice to write it in (SPEC §7.4.153). */
+export const EXAMPLES = [
+  "As an assistant, you should show me each draft and ask before sending it.",
+  "As an assistant, you should use metric units.",
+  "As an assistant, you should keep answers to five lines.",
+];
+
+/** The Custom System Prompt's limit: the computer refuses more (SPEC §3.5.20-21). */
 export const RULES_CHARS = 2000;
 
 export function openPrompt(client: Client, onClose: () => void): PromptUi {
@@ -33,8 +40,9 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const topics = h("div", { class: "topics" }, offline());
   const search = h("input", { type: "search", placeholder: "Search topics", "aria-label": "Search topics", autocapitalize: "off" }) as HTMLInputElement;
   const count = h("small", {});
-  // Your rules (SPEC §3.5.19-28): saved with Save, kept on the computer; the field waits for what it holds.
-  const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": "Your rules", disabled: "" }) as HTMLTextAreaElement;
+  // Custom System Prompt (SPEC §3.5.19-28): saved with Save, kept on the computer; the field waits for what it holds.
+  // The examples are hint text, not a placeholder: a placeholder goes once the field holds a saved prompt.
+  const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": "Custom System Prompt", disabled: "" }) as HTMLTextAreaElement;
   const used = h("small", { class: "rules-count" });
   const state = h("small", { class: "rules-state", "aria-live": "polite" });
   const save = h("button", { class: "btn", type: "button", disabled: "" }, "Save");
@@ -61,8 +69,9 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
     h(
       "section",
       { class: "rules" },
-      h("h4", {}, "Your rules"),
-      h("p", { class: "fine" }, "Added to sha's rules for every request."),
+      h("h4", {}, "Custom System Prompt"),
+      h("p", { class: "fine" }, "Write to the assistant, as a system prompt. Read on every request. For example:"),
+      h("ul", { class: "fine examples" }, ...EXAMPLES.map((x) => h("li", {}, x))),
       field,
       h("div", { class: "rules-foot" }, used, state, save),
     ),

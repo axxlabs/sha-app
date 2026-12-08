@@ -223,7 +223,7 @@ describe("Feedback in the menu (SPEC §7.7.11)", () => {
   });
 });
 
-describe("the person's own rules (SPEC §3.5.19-28, §6.5 `memories`, `rules`)", () => {
+describe("the person's Custom System Prompt (SPEC §3.5.19-28, §6.5 `memories`, `rules`)", () => {
   it("hands on the rules with the memories and after each save, and drops what isn't text", async () => {
     const got: unknown[] = [];
     const store = { put: async () => undefined, putItems: async () => undefined, dropBefore: async () => undefined };

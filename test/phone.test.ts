@@ -907,7 +907,7 @@ window.ui = ui;
 window.ready = true;
 </script></body></html>`;
 
-describe.skipIf(!installed)("Prompt → Your rules on a phone, real CSS (SPEC §7.4)", () => {
+describe.skipIf(!installed)("Prompt → Custom System Prompt on a phone, real CSS (SPEC §7.4)", () => {
   let server: ViteDevServer;
   let browser: Browser;
   let base: string;
@@ -923,7 +923,7 @@ describe.skipIf(!installed)("Prompt → Your rules on a phone, real CSS (SPEC §
     await server?.close();
   });
 
-  it("fits the field, the count and Save inside 360px, and a typed rule saves", async () => {
+  it("fits the hint, its examples, the field, the count and Save inside 360px, and a typed prompt saves", async () => {
     const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
     await page.route(`${base}/prompt.html`, (r) => r.fulfill({ contentType: "text/html", body: PROMPT }));
     await page.goto(`${base}/prompt.html`);
@@ -932,7 +932,8 @@ describe.skipIf(!installed)("Prompt → Your rules on a phone, real CSS (SPEC §
     expect(await pane.locator("h2").innerText()).toBe("Prompt");
     const field = pane.locator(".rules textarea");
     const save = pane.locator(".rules-foot .btn");
-    for (const el of [field, pane.locator(".rules-count"), save]) {
+    expect(await pane.locator(".rules h4").innerText()).toBe("Custom System Prompt");
+    for (const el of [...(await pane.locator(".rules .fine, .rules .examples li").all()), field, pane.locator(".rules-count"), save]) {
       const b = (await el.boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(360);
@@ -941,11 +942,11 @@ describe.skipIf(!installed)("Prompt → Your rules on a phone, real CSS (SPEC §
     expect(s.y).toBeGreaterThan(f.y + f.height - 1); // under the field
     expect(s.height).toBeLessThan(40); // one line, the rows' size
     expect(await save.isDisabled()).toBe(true);
-    await field.fill("Show me each draft and ask before sending.");
-    expect(await pane.locator(".rules-count").innerText()).toBe("42 / 2,000");
+    await field.fill("As an assistant, you should ask first.");
+    expect(await pane.locator(".rules-count").innerText()).toBe("38 / 2,000");
     await save.click();
-    expect(await page.evaluate(() => (window as unknown as { sent: object[] }).sent.at(-1))).toEqual({ t: "rules_set", text: "Show me each draft and ask before sending." });
-    await page.evaluate(() => (window as unknown as { ui: { rules(t: string): void } }).ui.rules("Show me each draft and ask before sending."));
+    expect(await page.evaluate(() => (window as unknown as { sent: object[] }).sent.at(-1))).toEqual({ t: "rules_set", text: "As an assistant, you should ask first." });
+    await page.evaluate(() => (window as unknown as { ui: { rules(t: string): void } }).ui.rules("As an assistant, you should ask first."));
     expect(await pane.locator(".rules-state").innerText()).toBe("Saved");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.close();

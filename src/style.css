@@ -512,6 +512,8 @@ code.fp { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; letter-
 .note-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .note-box p { margin: 0; }
 /* Prompt (prompt.ts, SPEC §7.4): the person's rules, then facts as a list, each topic between hairlines with its date. */
+.memory .rules .examples { margin: 0; padding-left: 18px; font-style: italic; }
+.memory .rules .examples li + li { margin-top: 2px; }
 .memory .rules textarea { width: 100%; box-sizing: border-box; min-height: 120px; border-radius: 8px; line-height: 1.45; }
 .memory .rules-foot { display: flex; align-items: center; gap: 12px; }
 .memory .rules-foot small { font-size: 13px; color: var(--muted); }

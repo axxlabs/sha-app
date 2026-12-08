@@ -17,7 +17,7 @@ beforeAll(() => {
   };
 });
 
-const RULE = "Before sending, posting or submitting anything for me, show the draft and ask.";
+const RULE = "As an assistant, you should show me each draft and ask before sending it.";
 
 function open(online = true) {
   const sent: Record<string, unknown>[] = [];
@@ -36,15 +36,16 @@ const type = (field: HTMLTextAreaElement, text: string) => {
   field.dispatchEvent(new Event("input"));
 };
 
-describe("Prompt → Your rules (SPEC §3.5.19-28, §7.4)", () => {
+describe("Prompt → Custom System Prompt (SPEC §3.5.19-28, §7.4)", () => {
   afterEach(() => document.body.replaceChildren());
 
   it("is the Prompt pane of the menu, its rules first, then what sha remembers", () => {
     expect(topMenu().items.map((i) => i.textContent)).toEqual(["Filter", "Security", "Prompt", "Feedback", "Settings"]);
     const { pane, ui } = open();
     expect(pane.querySelector("h2")!.textContent).toBe("Prompt");
-    expect([...pane.querySelectorAll("h4")].map((x) => x.firstChild!.textContent)).toEqual(["Your rules", "About you", "Topics "]);
-    expect(pane.querySelector(".rules .fine")!.textContent).toBe("Added to sha's rules for every request.");
+    expect([...pane.querySelectorAll("h4")].map((x) => x.firstChild!.textContent)).toEqual(["Custom System Prompt", "About you", "Topics "]);
+    expect(pane.querySelector(".rules .fine")!.textContent).toBe("Write to the assistant, as a system prompt. Read on every request. For example:");
+    expect([...pane.querySelectorAll(".rules .examples li")].map((li) => li.textContent!.startsWith("As an assistant, you should "))).toEqual([true, true, true]);
     ui.close();
   });
 

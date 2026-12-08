@@ -47,7 +47,7 @@ export function fold(text: string): string {
 /** The prompt bar's parts, in the person's words (SPEC §7.4). */
 export const PART_NAMES: Record<string, string> = {
   system: "System prompt",
-  rules: "Your rules",
+  rules: "Custom System Prompt",
   tools: "Tool definitions",
   context: "Context: today, you, what sha remembers",
   topic: "This topic's messages",

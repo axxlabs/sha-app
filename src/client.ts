@@ -444,7 +444,7 @@ export interface Events {
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
   memories(items: { id: string; text: string }[], topics: { id: string; title: string; text: string; ts: number }[], rules?: string): void;
-  rules?(text: string): void; // the person's own rules as the computer keeps them, after a save on any of their devices (SPEC §3.5.19-28)
+  rules?(text: string): void; // the person's Custom System Prompt as the computer keeps it, after a save on any of their devices (SPEC §3.5.19-28)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
