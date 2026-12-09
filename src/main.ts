@@ -537,12 +537,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const fields = (it.fields as { label: string; value: string; editable: boolean; kind?: string }[]) ?? [];
     const buttons = (it.buttons as string[]) ?? ["Approve", "Decline"];
     const dl = h("dl", {});
-    const inputs: (HTMLInputElement | HTMLTextAreaElement | null)[] = [];
+    const inputs: (HTMLInputElement | null)[] = [];
     fields.forEach((f) => {
       const hidden: Record<string, string> = f.kind === "taps" ? { hidden: "" } : {}; // a check card's taps are made on the screenshot
       const cls = f.kind === "longtext" ? "long" : f.kind === "bool" ? "tick" : "";
       dl.append(h("dt", cls === "tick" ? { class: "tick", ...hidden } : hidden, f.label));
-      // A tick reads as ✓ or —; only Edit makes it a checkbox.
+      // A tick reads as ✓ or —.
       const dd = h("dd", cls ? { class: cls, ...hidden } : hidden, cls === "tick" ? (f.value === "true" ? "✓" : "—") : f.value);
       dl.append(dd);
       inputs.push(null);
@@ -598,21 +598,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // `always_for`: what it covers, named on it (an open card's site: every address on it).
     const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
     card.append(dl, actions, stateEl);
-    let editing = false;
-    // A sign-in card's inputs are open from the start: the person types into them (SPEC §5.3). A check card's
-    // only input is the screenshot.
+    // A card has two answers, approve or decline (SPEC §5.3). A sign-in card's inputs are open from the start: the
+    // person types into them. A check card's only input is the screenshot.
     const openInputs = it.kind === "signin" || it.kind === "check";
-    const inputFor = (f: (typeof fields)[number]): HTMLInputElement | HTMLTextAreaElement => {
-      if (f.kind === "longtext") {
-        const ta = h("textarea", { rows: "8", "aria-label": f.label }) as HTMLTextAreaElement;
-        ta.value = f.value;
-        return ta;
-      }
-      if (f.kind === "bool") {
-        const box = h("input", { type: "checkbox", "aria-label": f.label }) as HTMLInputElement;
-        box.checked = f.value === "true";
-        return box;
-      }
+    const inputFor = (f: (typeof fields)[number]): HTMLInputElement => {
       if (f.kind === "secret") {
         // Never pre-filled, never stored: cleared as soon as it's sent. Codes get the phone's one-time-code fill.
         const code = /code|otp|pin|verif/i.test(f.label);
@@ -627,15 +616,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     };
     const valueOf = (f: (typeof fields)[number], i: number): string => {
       if (i === tapsAt) return tapsValue(taps);
-      const inp = inputs[i];
-      if (!inp) return f.value;
-      return inp instanceof HTMLInputElement && inp.type === "checkbox" ? String(inp.checked) : inp.value;
+      return inputs[i]?.value ?? f.value;
     };
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
-    const edit = buttons.length === 3 ? h("button", { type: "button" }, buttons[1]) : null;
     const decline = h("button", { type: "button" }, buttons[buttons.length - 1] ?? "Decline");
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
-    actions.append(approve, ...(edit ? [edit] : []), decline, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
+    actions.append(approve, decline, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
     showTaps();
     const disable = (text: string) => {
       for (const b of actions.querySelectorAll("button")) b.setAttribute("disabled", "");
@@ -643,7 +629,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     };
     approve.onclick = async () => {
       const values = fields.map(valueOf);
-      const sent = await client.send({ t: "approval_reply", id, decision: "approve", ...(editing ? { values } : {}), ...(always?.checked ? { always: true } : {}) });
+      const sent = await client.send({ t: "approval_reply", id, decision: "approve", ...(openInputs ? { values } : {}), ...(always?.checked ? { always: true } : {}) });
       fields.forEach((f, i) => {
         const inp = inputs[i];
         if (f.kind === "secret" && inp) inp.value = "";
@@ -653,31 +639,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     decline.onclick = async () => {
       if (await client.send({ t: "approval_reply", id, decision: "decline" })) disable("Sending…");
     };
-    if (edit)
-      edit.onclick = () => {
-        editing = true;
-        edit.setAttribute("disabled", "");
-        [...dl.querySelectorAll("dd")].forEach((dd, i) => {
-          if (!fields[i].editable && fields[i].kind !== "bool") return; // a tick: Edit can revoke it
-          const inp = inputFor(fields[i]);
-          inputs[i] = inp;
-          dd.replaceChildren(inp);
-        });
-        inputs.find(Boolean)?.focus();
-      };
     if (openInputs) {
-      editing = true;
       [...dl.querySelectorAll("dd")].forEach((dd, i) => {
         if (i === tapsAt) return;
-        if (!fields[i].editable && fields[i].kind !== "bool") return;
+        if (!fields[i].editable) return;
         const inp = inputFor(fields[i]);
-        if (inp instanceof HTMLInputElement && inp.type !== "checkbox")
-          inp.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" && !e.isComposing) {
-              e.preventDefault();
-              approve.click();
-            }
-          });
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && !e.isComposing) {
+            e.preventDefault();
+            approve.click();
+          }
+        });
         inputs[i] = inp;
         dd.replaceChildren(inp);
       });
@@ -692,7 +664,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       i.setAttribute("disabled", "");
       if (i.type === "password" || i.autocomplete === "one-time-code") i.value = "";
     }
-    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped", replaced: "Replaced by an edited version" };
+    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped" };
     const el = card.querySelector(".state");
     if (el) el.textContent = label[st] ?? st;
   }

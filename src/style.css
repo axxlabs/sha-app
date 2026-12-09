@@ -250,7 +250,6 @@ svg { flex: none; }
 /* A tick's row: the mark first, its words beside it (dense flow puts the dd back on the dt's row). */
 .card dt.tick { grid-column: 2; color: var(--ink); line-height: inherit; } .card dd.tick { grid-column: 1; justify-self: end; color: var(--ok); font-weight: 600; }
 .card dd.long { white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
-.card textarea { width: 100%; border: 1px solid var(--line); background: var(--bg); color: inherit; padding: var(--s2); font: inherit; resize: vertical; min-height: 8em; }
 .card input { width: 100%; min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; outline: none; }
 .card input:focus { border-bottom-color: var(--ink); }
 .card input[type="checkbox"] { width: 18px; min-height: 0; padding: 0; }
@@ -267,7 +266,7 @@ svg { flex: none; }
   .card { gap: var(--s3); padding-bottom: var(--s2); }
   .card dl { grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--s3); }
   .card dt { line-height: 26px; }
-  /* Always allow first, then Approve across, then Edit and Decline side by side. */
+  /* Always allow first, then Approve across, then Decline. */
   .card .actions { gap: 0; }
   .card .always { order: -1; flex-basis: 100%; margin: 0 0 var(--s2); min-height: 28px; }
   .card .actions button { flex: 1; }
