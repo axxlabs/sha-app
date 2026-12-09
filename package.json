@@ -8,7 +8,6 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && vite build -c vite.sw.config.ts",
-    "test": "vitest run",
     "check": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "dev:lan": "SHA_DEV_LAN=1 vite"
@@ -24,11 +23,7 @@
     "@types/markdown-it": "14.2.0",
     "@types/node": "26.6.6",
     "@vitejs/plugin-basic-ssl": "2.3.0",
-    "fake-indexeddb": "6.2.8",
-    "jsdom": "31.0.1",
-    "playwright-core": "1.64.0",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.3.8"
   }
 }

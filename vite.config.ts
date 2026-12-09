@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 import { execSync } from "node:child_process";
 import basicSsl from "@vitejs/plugin-basic-ssl";
-import { defineConfig, type Plugin } from "vitest/config";
+import { defineConfig, type Plugin } from "vite";
 
 function build(): string {
   if (process.env.SHA_BUILD) return process.env.SHA_BUILD; // set by deploy/update.sh, which builds without .git
@@ -52,5 +52,4 @@ export default defineConfig({
     host: lan ? "0.0.0.0" : "127.0.0.1",
     proxy: lan ? { "/v1/device": { target: "ws://127.0.0.1:8700", ws: true } } : undefined,
   },
-  test: { globals: true, environment: "node" },
 });

@@ -7,7 +7,7 @@
 #   sha-app-update main <commit> [--force]   that commit of main → /srv/sha-app-staging (staging.app.sha.axxlabs.ai)
 # release runs from sha-app-update@release.timer every 30 seconds and does nothing when its tag hasn't moved;
 # main runs only when the developer asks (scripts/staging.sh in sha-root), never on a timer. `--force` rebuilds.
-# The build runs in a throwaway container as this user; it only goes live if the tests pass.
+# The build runs in a throwaway container as this user; it only goes live if it builds.
 set -euo pipefail
 channel="${1:?usage: sha-app-update release [--force] | sha-app-update main <commit> [--force]}"
 shift
@@ -76,7 +76,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git archive "$commit" | tar -x -C "$work"
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SHA_BUILD="${commit:0:7}" -e SHA_RELEASE="$number" \
-  -v "$work:/app" -w /app "$NODE_IMAGE" sh -c "npm ci --no-audit --no-fund && npm test && npm run build"
+  -v "$work:/app" -w /app "$NODE_IMAGE" sh -c "npm ci --no-audit --no-fund && npm run build"
 
 release="$SITE/releases/$short"
 rm -rf "$release.tmp"

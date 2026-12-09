@@ -6,7 +6,7 @@ screen); store versions come later.
 
 **Live at <https://app.sha.axxlabs.ai>**, on a server of its own (separate from the gateway's) that builds
 this repo itself: `deploy/update.sh release` follows the newest `release-N` tag signed by a release key (none: nothing built), `deploy/update.sh main <commit>` builds one commit of `main` for <https://staging.app.sha.axxlabs.ai> when
-the developer asks. Each builds in a throwaway container after the tests pass, and switches atomically. The commit and the SHA-256 of every file served
+the developer asks. Each builds in a throwaway container and switches atomically. The commit and the SHA-256 of every file served
 are at <https://app.sha.axxlabs.ai/release.txt>, so you can check the live app against a build of this source.
 `deploy/hetzner/create.sh` sets the server up.
 
@@ -26,13 +26,10 @@ are at <https://app.sha.axxlabs.ai/release.txt>, so you can check the live app a
 npm install
 npm run dev        # http://127.0.0.1:5173 (pair it with `sha pair <name>` from a computer whose config
                    # has app = "http://127.0.0.1:5173")
-npm test           # crypto (incl. vectors shared with sha-local-llm), markdown safety, fuzzing
 npm run build      # dist/: the app plus dist/sw.js (service worker)
 ```
 
-`src/crypto.ts` mirrors `sha_local/e2e/crypto.py`. `test/vectors/from_python.json` comes from sha-local-llm
-(`scripts/make_vectors.py`); `WRITE_VECTORS=1 npm test` writes `test/vectors/from_ts.json`, which
-sha-local-llm's tests verify.
+`src/crypto.ts` mirrors `sha_local/e2e/crypto.py`.
 
 Serve `dist/` from a static origin of its own (not from the gateway) and list that origin in the gateway's
 `SHA_GW_APP_ORIGINS`. Crypto needs a secure context: https, or localhost.

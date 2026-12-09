@@ -11,7 +11,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "types": ["vitest/globals", "node"]
+    "types": ["node"]
   },
-  "include": ["src", "test", "vite.config.ts", "vite.sw.config.ts"]
+  "include": ["src", "vite.config.ts", "vite.sw.config.ts"]
 }

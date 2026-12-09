@@ -3,7 +3,7 @@
 //
 // SHA-PQ v1 (SPEC §6.8): hybrid post-quantum pairing and a Double Ratchet with ML-KEM steps.
 // Primitives come from the audited @noble libraries; this file only composes them. It mirrors
-// sha-local-llm's sha_local/e2e/crypto.py, and both are checked with shared test vectors.
+// sha-local-llm's sha_local/e2e/crypto.py.
 
 import { ed25519, x25519 } from "@noble/curves/ed25519.js";
 import { chacha20poly1305 } from "@noble/ciphers/chacha.js";

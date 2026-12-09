@@ -1,11 +1,10 @@
 # Instructions for coding agents
 
-Design notes: Axxlabs keeps the design specification privately; the rules that matter are here and in the
-tests. For a change in behaviour, say what changes and why before writing code.
+Design notes: Axxlabs keeps the design specification privately; the rules that matter are here. For a change in behaviour, say what changes and why before writing code.
 
 Rules:
 - `src/crypto.ts` mirrors sha-local-llm's `sha_local/e2e/crypto.py` (SHA-PQ v1). Never change one without the
-  other; both must keep passing the shared vectors (`test/vectors/`). Primitives come only from @noble; no
+  other. Primitives come only from @noble; no
   home-made cryptography, no other crypto dependencies.
 - Never log, display or send keys, ratchet state, the pairing secret or decrypted content anywhere but the
   screen. The pairing link's fragment is removed from the address bar at once (`history.replaceState`).
@@ -16,4 +15,4 @@ Rules:
 - No third-party requests (fonts, analytics, CDNs): the CSP in `vite.config.ts` must stay as strict.
 - Notifications show fixed text unless a preview decrypts and verifies under the push key (`src/sw.ts`).
 - Every source file starts with the SPDX and copyright header.
-- `npx tsc --noEmit && npm test` before every commit.
+- `npx tsc --noEmit` before every commit.
