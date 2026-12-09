@@ -41,8 +41,7 @@ function itemsOf(a: Record<string, unknown>): string[] {
 }
 
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
- * its items, one a line; a delegate's instruction; a result read again by its handle. Null: its arguments as they
- * are. */
+ * its items, one a line; a delegate's instruction. Null: its arguments as they are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
   const a = argsOf(raw);
   if (!a) return null;
@@ -52,10 +51,6 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
     return { label: `For each of ${plural(items.length, "item")}`, text: [String(a.instruction ?? "").trim(), list].filter(Boolean).join("\n\n") };
   }
   if (name === "delegate") return { label: "Sub-task", text: String(a.instruction ?? "").trim() };
-  if (name === "result_read") {
-    const find = typeof a.find === "string" ? a.find.trim() : "";
-    return { label: `Read result ${String(a.id ?? "").trim()} again`, text: find ? `Lines with \u201c${find}\u201d` : "All of it" };
-  }
   return null;
 }
 
@@ -65,10 +60,6 @@ function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
   if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
   if (name === "delegate") return "Result of the sub-task";
-  if (name === "result_read") {
-    const id = a ? String(a.id ?? "").trim() : "";
-    return id ? `Result ${id} read again` : "Result read again";
-  }
   return null;
 }
 
