@@ -8,6 +8,7 @@ import { ICONS, h, icon, openSheet } from "./dom";
 export interface Entry {
   id: number;
   value: string;
+  tags?: string[]; // its search tags; none from an older computer
 }
 
 export interface MemoryUi {
@@ -26,7 +27,7 @@ export function openMemory(client: Client, onClose: () => void): MemoryUi {
   const show = (entries: Entry[]) =>
     list.replaceChildren(
       ...(entries.length
-        ? [...entries].sort((a, b) => b.id - a.id).map((e) => h("p", { class: "memory-entry" }, h("small", {}, String(e.id)), e.value))
+        ? [...entries].sort((a, b) => b.id - a.id).map((e) => h("p", { class: "memory-entry" }, h("small", {}, String(e.id)), e.value, ...(e.tags?.length ? [h("small", { class: "memory-tags" }, e.tags.join(", "))] : [])))
         : [h("p", { class: "fine" }, "Nothing yet.")]),
     );
   void client.send({ t: "knowledge_request" });

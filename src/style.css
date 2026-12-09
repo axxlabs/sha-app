@@ -633,6 +633,7 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 /* Memory (memory.ts): one entry a line, its id muted before it. */
 .memory-entry small { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--s2); }
+.memory-entry .memory-tags { margin: 0 0 0 var(--s2); }
 .sheet-in section[hidden] { display: none; }
 /* What sha sends (prompt.ts): the prompt as the model receives it, in a scrolling box of its own. */
 .prompt-view { margin: 0; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(12px * var(--f)) / 1.45 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; padding: var(--s2); }
