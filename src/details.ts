@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // Each run's full record (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
-import { type Client, type TraceEvent, traceTime } from "./client";
+import { type Client, type FullResultPart, type TraceEvent, traceTime } from "./client";
 import { ICONS, h, icon, openSheet } from "./dom";
 
 // The computer's checks on a draft answer (sha_local/checks.py CLAIM_CHECKS, and a check's report in agent.py).
@@ -61,8 +61,48 @@ function toolTitle(name: string, raw: unknown): string | null {
   return null;
 }
 
+type FullRef = { topic: number; id: string; chars: number };
+type Download = { text: string } | { missing: true } | null;
+type FullResults = { kept(ref: FullRef): string | undefined; download(ref: FullRef): Promise<Download> };
+
+const FULL_RESULT_WAIT_MS = 30_000;
+
+function fullRef(raw: unknown): FullRef | null {
+  const f = raw as { topic?: unknown; id?: unknown; chars?: unknown } | undefined;
+  if (!f || typeof f !== "object" || typeof f.topic !== "number" || typeof f.id !== "string" || typeof f.chars !== "number") return null;
+  return { topic: f.topic, id: f.id, chars: f.chars };
+}
+
+function resultBlock(e: TraceEvent, fulls: FullResults): HTMLElement | null {
+  const ref = fullRef(e.full);
+  const kept = ref ? fulls.kept(ref) : undefined;
+  const d = block("Result", kept ?? e.result, false);
+  if (!d || !ref || kept !== undefined) return d;
+  const pre = d.querySelector("pre")!;
+  const words = `Download content · ${ref.chars.toLocaleString()} characters`;
+  const button = h("button", { class: "btn", type: "button" }, words);
+  const note = h("small", {});
+  button.onclick = async () => {
+    button.disabled = true;
+    button.textContent = "Downloading…";
+    note.textContent = "";
+    const got = await fulls.download(ref);
+    if (got && "text" in got) {
+      pre.textContent = got.text;
+      button.parentElement?.remove();
+      return;
+    }
+    button.textContent = words;
+    button.disabled = false;
+    if (got) button.remove();
+    note.textContent = got ? "No longer kept." : "Download failed.";
+  };
+  d.append(h("div", { class: "full-result" }, button, note));
+  return d;
+}
+
 /** One record, drawn: its time and what it was, then what it said. */
-function traceRow(e: TraceEvent): HTMLElement {
+function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
   const at = traceTime(e.ts);
   const time = Number.isNaN(at) ? e.ts : new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const parts: (HTMLElement | null)[] = [];
@@ -103,7 +143,7 @@ function traceRow(e: TraceEvent): HTMLElement {
     // the one the call gave (a link's ref, a bare address of a page shown with its query).
     title = `${e.error ? "\u2717 " : ""}${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · didn't work" : ""}`;
     const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
-    parts.push(named ? null : block("Arguments", e.args, false), opened, block("Result", e.result, false));
+    parts.push(named ? null : block("Arguments", e.args, false), opened, resultBlock(e, fulls));
   } else if (e.kind === "cut") {
     // The prompt outgrew its budget (SPEC §4.2.7-10): older results became their first lines
     const cut = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
@@ -169,7 +209,7 @@ function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?:
 /** Add a record to an open record. A sub-task's records go under it, one collapsed group each (an item of a
  * `for_each`, a `delegate`, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
  * sub-task's own sub-tasks in groups inside its group (two levels). */
-export function addRow(body: HTMLElement, e: TraceEvent): void {
+export function addRow(body: HTMLElement, e: TraceEvent, fulls: FullResults): void {
   let where = body;
   for (let item = itemOf(e); item; item = subOf(item.sub)) {
     const group = groupIn(where, item);
@@ -179,7 +219,7 @@ export function addRow(body: HTMLElement, e: TraceEvent): void {
     group.querySelector("summary")!.textContent = [title, item.item, counts(list)].filter(Boolean).join(" · ");
     where = group;
   }
-  where.append(traceRow(e));
+  where.append(traceRow(e, fulls));
 }
 
 /** Steps and calls (SPEC §1.1.14, §7.4.37): a step is one model call of the run, as the context bar counts it; the
@@ -214,6 +254,51 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
   const runs = new Map<string, Run>(); // by task
   const asked = new Map<number, (events: TraceEvent[]) => void>(); // trace requests, by the row's seq
   let sheet: { task: string; body: HTMLElement; shut: () => void } | null = null;
+  const fullTexts = new Map<string, string>();
+  const downloads = new Map<string, Promise<Download>>();
+  const partTakers = new Map<string, (part: FullResultPart) => void>();
+  const fullKey = (topic: number, id: string) => `${topic}:${id}`;
+
+  const downloadWhole = (ref: FullRef, key: string) =>
+    new Promise<Download>((resolve) => {
+      const texts: string[] = [];
+      let asking = 0;
+      let timer = 0;
+      const end = (got: Download) => {
+        window.clearTimeout(timer);
+        partTakers.delete(key);
+        resolve(got);
+      };
+      const ask = async (at: number) => {
+        asking = at;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => end(null), FULL_RESULT_WAIT_MS);
+        if (!(await client.send({ t: "full_result_request", topic: ref.topic, id: ref.id, at }))) end(null);
+      };
+      partTakers.set(key, (part) => {
+        if (part.at !== asking) return;
+        if (part.missing) return end({ missing: true });
+        texts.push(part.text ?? "");
+        if (part.next !== undefined && part.next > part.at) return void ask(part.next);
+        const text = texts.join("");
+        fullTexts.set(key, text);
+        end({ text });
+      });
+      void ask(0);
+    });
+
+  const fulls: FullResults = {
+    kept: (ref) => fullTexts.get(fullKey(ref.topic, ref.id)),
+    download(ref) {
+      const key = fullKey(ref.topic, ref.id);
+      let running = downloads.get(key);
+      if (!running) {
+        running = downloadWhole(ref, key).finally(() => downloads.delete(key));
+        downloads.set(key, running);
+      }
+      return running;
+    },
+  };
 
   const runOf = (task: string, seq = 0): Run => {
     let r = runs.get(task);
@@ -230,7 +315,7 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
   };
   const shown = (body: HTMLElement, list: TraceEvent[]) => {
     body.replaceChildren(...(list.length ? [] : [h("p", { class: "fine" }, "Nothing kept for this run.")]));
-    for (const e of list) addRow(body, e);
+    for (const e of list) addRow(body, e, fulls);
   };
 
   function open(task: string): void {
@@ -273,7 +358,10 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
       const r = runOf(task);
       if (!r.events.some((x) => same(x, e))) r.events.push(e);
       draw(r);
-      if (sheet?.task === task) addRow(sheet.body, e);
+      if (sheet?.task === task) addRow(sheet.body, e, fulls);
+    },
+    fullResult(part: FullResultPart): void {
+      partTakers.get(fullKey(part.topic, part.id))?.(part);
     },
     trace(seq: number, events: TraceEvent[]): void {
       asked.get(seq)?.(events);

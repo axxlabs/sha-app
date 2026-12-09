@@ -325,6 +325,22 @@ export function traceEvents(raw: unknown): TraceEvent[] {
   return raw.filter((e): e is TraceEvent => !!e && typeof e === "object" && typeof e.kind === "string" && typeof e.ts === "string");
 }
 
+export interface FullResultPart {
+  topic: number;
+  id: string;
+  at: number;
+  text?: string;
+  next?: number;
+  missing?: boolean;
+}
+
+export function fullResultPart(msg: { [k: string]: unknown }): FullResultPart | null {
+  if (typeof msg.topic !== "number" || typeof msg.id !== "string" || typeof msg.at !== "number") return null;
+  if (msg.missing === true) return { topic: msg.topic, id: msg.id, at: msg.at, missing: true };
+  if (typeof msg.text !== "string") return null;
+  return { topic: msg.topic, id: msg.id, at: msg.at, text: msg.text, ...(typeof msg.next === "number" ? { next: msg.next } : {}) };
+}
+
 /** The computer's live diagnostics (SPEC §7.4): each part only when the computer could read it. */
 export interface Stats {
   cpu?: { load?: number; temp?: number };
@@ -505,6 +521,7 @@ export interface Events {
   model(m: ModelListing): void;
   trace(seq: number, events: TraceEvent[]): void;
   step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4.37-39)
+  fullResult?(part: FullResultPart): void;
   stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4.43)
   context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4.40-42)
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
@@ -771,6 +788,11 @@ export class Client {
       case "trace":
         if (typeof msg.seq === "number") this.on.trace(msg.seq, traceEvents(msg.events));
         break;
+      case "full_result": {
+        const part = fullResultPart(msg);
+        if (part) this.on.fullResult?.(part);
+        break;
+      }
       case "step": {
         const [event] = traceEvents([msg.event]);
         if (typeof msg.task === "string" && msg.task && event) this.on.step(msg.task, event);

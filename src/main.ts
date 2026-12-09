@@ -750,6 +750,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     step(task, event) {
       records?.step(task, event);
     },
+    fullResult(part) {
+      records?.fullResult(part);
+    },
     browserState(s) {
       browserUi?.state(s);
     },
