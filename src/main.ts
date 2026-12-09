@@ -313,7 +313,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         return;
       }
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
-      // Settings or Memories open: the first Escape closes it, wherever the focus is; the next collapses
+      // Settings or Prompt open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
       if (settingsUi || promptUi || securityUi || reportUi || records?.isOpen()) {
         e.preventDefault();
@@ -798,9 +798,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     historySettings(days) {
       settingsUi?.showHistory(days);
-    },
-    memories(list, topics, texts) {
-      promptUi?.show(list, topics, texts);
     },
     rules(texts) {
       promptUi?.rules(texts);

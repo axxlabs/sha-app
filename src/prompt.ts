@@ -1,39 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Prompt (SPEC §3.5.19-33, §5.4, §7.4): what sha reads besides the chat, in a panel of its own. Your Prompt, at
-// the top of each topic, and Wakeups, at the top of each wakeup, on the computer; the facts the person approved about themselves, and sha's
-// memory of each topic, newest first, each with Forget.
+// Prompt (SPEC §3.5.19-42, §7.4.152-157): the person's three texts, kept on the computer, in a panel of its own. Your
+// Prompt, at the top of each topic; Wakeups, at the top of each wakeup; About me, at the start of every <context>.
 import type { Client } from "./client";
-import { ICONS, ask, h, icon, openSheet } from "./dom";
-import { formatDate } from "./markdown";
+import { ICONS, h, icon, openSheet } from "./dom";
 
-export interface Fact {
-  id: string;
-  text: string;
-}
-export interface Topic {
-  id: string;
-  title: string;
-  text: string;
-  ts: number;
-}
 export interface PromptUi {
   close(): void;
-  show(facts: Fact[], topics: Topic[], texts?: Texts): void;
   rules(texts: Texts): void; // the texts as the computer kept them
 }
 
-/** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`). */
+/** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`), About me
+ * (`about`). */
 export interface Texts {
   text?: string;
   wakeups?: string;
+  about?: string;
 }
 
 /** Each text's limit: the computer refuses more (SPEC §3.5.20-21). */
 export const RULES_CHARS = 2000;
 
-/** One of the person's texts (SPEC §3.5.19-33): a title, the field, its count and Save. Saved alone, with its own
- * key, so the other is never touched; the field waits for what the computer holds. */
+/** One of the person's texts (SPEC §3.5.19-38): a title, the field, its count and Save. Saved alone, with its own
+ * key, so the others are never touched; the field waits for what the computer holds. */
 function textField(client: Client, title: string, key: keyof Texts) {
   const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": title, disabled: "" }) as HTMLTextAreaElement;
   const used = h("small", { class: "rules-count" });
@@ -69,84 +58,27 @@ function textField(client: Client, title: string, key: keyof Texts) {
 }
 
 export function openPrompt(client: Client, onClose: () => void): PromptUi {
-  const offline = () => h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline.");
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  const facts = h("div", { class: "facts" }, offline());
-  const topics = h("div", { class: "topics" }, offline());
-  const search = h("input", { type: "search", placeholder: "Search topics", "aria-label": "Search topics", autocapitalize: "off" }) as HTMLInputElement;
-  const count = h("small", {});
-  const yours = textField(client, "Your Prompt", "text");
-  const wakeups = textField(client, "Wakeups", "wakeups");
+  const fields = { text: textField(client, "Your Prompt", "text"), wakeups: textField(client, "Wakeups", "wakeups"), about: textField(client, "About me", "about") };
   const content = h(
     "div",
-    { class: "sheet-in memory" },
+    { class: "sheet-in prompt-pane" },
     h("header", {}, h("h2", {}, "Prompt"), close),
-    yours.section,
-    wakeups.section,
-    h(
-      "section",
-      {},
-      h("h4", {}, "About you"),
-      h("p", { class: "fine" }, "What sha keeps between conversations, on your computer. To change something, tell sha in the chat."),
-      facts,
-    ),
-    h("section", {}, h("div", { class: "topics-head" }, h("h4", {}, "Topics ", count), search), topics),
+    fields.text.section,
+    fields.wakeups.section,
+    fields.about.section,
   );
   const { shut } = openSheet("Prompt", content, onClose);
   close.onclick = shut;
-  const showTexts = (t: Texts) => {
-    if (t.text !== undefined) yours.show(t.text);
-    if (t.wakeups !== undefined) wakeups.show(t.wakeups); // a computer from before Wakeups never says: it waits
-  };
-
-  const forgetButton = (id: string, what: string) => {
-    const b = h("button", { class: "forget", type: "button", "aria-label": `Forget ${what}` }, icon(ICONS.close));
-    b.onclick = async () => {
-      if (!(await ask(`Forget ${what}?`, "Forget"))) return;
-      b.setAttribute("disabled", "");
-      if (!(await client.send({ t: "memory_forget", id }))) b.removeAttribute("disabled");
-    };
-    return b;
-  };
-
-  let shown: Topic[] = [];
-  const draw = () => {
-    const q = search.value.trim().toLowerCase();
-    const list = q ? shown.filter((t) => `${t.title}\n${t.text}`.toLowerCase().includes(q)) : shown;
-    topics.replaceChildren(
-      ...(list.length
-        ? list.map((t) =>
-            h(
-              "article",
-              { class: "topic" },
-              h(
-                "header",
-                {},
-                h("div", {}, h("b", {}, t.title || "Untitled"), h("time", {}, t.ts ? formatDate(new Date(t.ts * 1000)) : "Earlier")),
-                forgetButton(t.id, `what sha remembers of “${t.title || "this topic"}”`),
-              ),
-              h("p", {}, t.text),
-            ),
-          )
-        : [h("p", { class: "fine" }, q ? "No topic matches." : "Nothing yet. After each conversation, sha notes what matters here.")]),
-    );
-  };
-  search.oninput = draw;
-  void client.send({ t: "memories_request" });
+  void client.send({ t: "rules_request" });
 
   return {
     close: shut,
-    rules: showTexts,
-    show(list, entries, texts) {
-      if (texts) showTexts(texts);
-      facts.replaceChildren(
-        ...(list.length
-          ? list.map((m) => h("div", { class: "fact" }, h("span", {}, m.text), forgetButton(m.id, `“${m.text}”`)))
-          : [h("p", { class: "fine" }, "Nothing yet. sha asks before it saves something about you.")]),
-      );
-      shown = entries;
-      count.textContent = entries.length ? String(entries.length) : "";
-      draw();
+    rules(texts) {
+      for (const key of ["text", "wakeups", "about"] as const) {
+        const text = texts[key];
+        if (text !== undefined) fields[key].show(text);
+      }
     },
   };
 }

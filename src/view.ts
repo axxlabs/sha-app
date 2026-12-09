@@ -48,9 +48,8 @@ export function fold(text: string): string {
 export const PART_NAMES: Record<string, string> = {
   system: "System prompt",
   tools: "Tool definitions",
-  context: "Context: today, you, what sha remembers",
+  context: "Context: About me, you, the topics going on",
   topic: "This topic's messages",
-  notes: "sha's notes on this topic",
   request: "This request",
 };
 

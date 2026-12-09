@@ -58,9 +58,8 @@ function verdict(text: string, level: "ok" | "warn" | "hot" = "ok"): HTMLElement
 export const PART_SHORT: Record<string, string> = {
   system: "System prompt",
   tools: "Tools",
-  context: "Memory and today",
+  context: "About me and topics",
   topic: "Messages",
-  notes: "Notes",
   request: "Request",
 };
 

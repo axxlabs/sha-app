@@ -16,7 +16,7 @@ are at <https://app.sha.axxlabs.ai/release.txt>, so you can check the live app a
   middle only sees ciphertext.
 - **Your history stays yours.** Your computer keeps the conversation; this app keeps only a small cache of
   recent messages, encrypted at rest (30 days by default, down to none, in Settings).
-- **It asks before it acts.** Forms and memories come as cards: Approve, Edit (in the card), Decline.
+- **It asks before it acts.** Forms and emails come as cards: Approve, Edit (in the card), Decline.
 - **No third parties.** No analytics, fonts or scripts from anywhere else; a strict Content-Security-Policy.
   Notifications only ever say "New message from sha" unless your computer is set to send verified previews.
 

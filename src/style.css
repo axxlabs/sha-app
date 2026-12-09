@@ -375,7 +375,6 @@ svg { flex: none; }
 .prompt-bar .tools, .tip-rich .part.tools { background: #C2BCB1; }
 .prompt-bar .context, .tip-rich .part.context { background: #E8A33D; }
 .prompt-bar .topic, .tip-rich .part.topic { background: #4C8BD8; }
-.prompt-bar .notes, .tip-rich .part.notes { background: #9B6BD3; }
 .prompt-bar .request, .tip-rich .part.request { background: #3FA36B; }
 #app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
 
@@ -527,31 +526,13 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .model-progress progress { width: 96px; height: 6px; accent-color: var(--accent); }
 .note-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--s3) 0; display: flex; flex-direction: column; gap: var(--s2); }
 .note-box p { margin: 0; }
-/* Prompt (prompt.ts, SPEC §7.4): the person's rules, then facts as a list, each topic between hairlines with its date. */
-.memory .rules textarea { width: 100%; box-sizing: border-box; min-height: 120px; border-radius: 8px; line-height: 1.45; }
-.memory .rules-foot { display: flex; align-items: center; gap: var(--s3); }
-.memory .rules-foot small { font-size: calc(13px * var(--f)); color: var(--muted); }
-.memory .rules-count { font-variant-numeric: tabular-nums; }
-.memory .rules-state { flex: 1; min-width: 0; }
-.memory .rules-foot .btn { flex: none; min-width: 112px; }
-.memory .facts { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.memory .fact { display: inline-flex; align-items: center; gap: 4px; min-height: var(--pill); padding: 0 var(--s1) 0 var(--s3); border-radius: 18px;
-  border: 1px solid var(--line); font-size: calc(15px * var(--f)); }
-.memory .topics { display: flex; flex-direction: column; }
-.memory .topics-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-.memory .topics-head h4 small { font-weight: 600; color: var(--muted); margin-left: 4px; }
-.memory .topics-head input { flex: 0 1 180px; min-width: 0; min-height: var(--pill); font-size: calc(15px * var(--f)); padding: 0;
-  border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; }
-.memory .topic { border-bottom: 1px solid var(--line); padding: var(--s3) 0; }
-.memory .topic header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s2); }
-.memory .topic header div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.memory .topic b { font-size: calc(15px * var(--f)); font-weight: 600; overflow-wrap: anywhere; }
-.memory .topic time { font-size: calc(13px * var(--f)); color: var(--muted); }
-.memory .topic p { margin: var(--s2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: calc(15px * var(--f)); line-height: 1.45; color: var(--ink); }
-.memory .forget { flex: none; border: 0; background: transparent; color: var(--muted); width: var(--pill); height: var(--pill);
-  border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
-.memory .forget:hover { color: var(--ink); }
-.memory .forget svg { width: 14px; height: 14px; }
+/* Prompt (prompt.ts, SPEC §7.4): the person's three texts, each a field with its count and Save. */
+.prompt-pane .rules textarea { width: 100%; box-sizing: border-box; min-height: 120px; border-radius: 8px; line-height: 1.45; }
+.prompt-pane .rules-foot { display: flex; align-items: center; gap: var(--s3); }
+.prompt-pane .rules-foot small { font-size: calc(13px * var(--f)); color: var(--muted); }
+.prompt-pane .rules-count { font-variant-numeric: tabular-nums; }
+.prompt-pane .rules-state { flex: 1; min-width: 0; }
+.prompt-pane .rules-foot .btn { flex: none; min-width: 112px; }
 
 /* Security (SPEC §5.7): one row per place: who, how often it asked, the trust */
 .security .places { display: flex; flex-direction: column; }

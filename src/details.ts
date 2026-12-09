@@ -98,7 +98,7 @@ function traceRow(e: TraceEvent): HTMLElement {
     }
   } else if (e.kind === "prompt") {
     // What the model was given at the request's start (SPEC §7.4.37-39): each part labelled, all collapsed, so
-    // what was in view, what was cut and what came from memory can be seen.
+    // what was in view and what was cut can be seen.
     const msgs = Array.isArray(e.messages) ? (e.messages as { label?: unknown; text?: unknown; chars?: unknown }[]) : [];
     const tools = Array.isArray(e.tools) ? (e.tools as unknown[]).map(String) : [];
     title = "Prompt";

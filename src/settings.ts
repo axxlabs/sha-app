@@ -149,7 +149,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         "section",
         {},
         h("h4", {}, "Clear"),
-        h("div", { class: "row" }, h("span", {}, "Chat history", h("small", {}, "Deletes every topic and its messages from your computer and all your devices, and stops everything sha was checking on for you. Memories and sign-ins stay.")), clearHistory),
+        h("div", { class: "row" }, h("span", {}, "Chat history", h("small", {}, "Deletes every topic and its messages from your computer and all your devices, and stops everything sha was checking on for you. Sign-ins stay.")), clearHistory),
       ),
       devicesSection,
       h(
@@ -191,7 +191,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     }
   };
   clearHistory.onclick = async () => {
-    if (!(await ask("Delete every topic and its messages from your computer and all your devices, and stop everything sha was checking on? Memories and sign-ins stay.", "Clear chat history"))) return;
+    if (!(await ask("Delete every topic and its messages from your computer and all your devices, and stop everything sha was checking on? Sign-ins stay.", "Clear chat history"))) return;
     clearHistory.disabled = true;
     if (await client.send({ t: "history_clear" })) clearHistory.textContent = "Cleared";
     else {
