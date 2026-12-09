@@ -60,7 +60,7 @@ export function cacheHit(c: { cached?: number; new?: number } | undefined): numb
 }
 
 /** The context bar's tip (SPEC §7.4.40-42): the total and every part of the window, then, from a task's
- * latest model call, its cache, speeds, step, cuts, kept results and the sub-task running. `stored`: the topic's
+ * latest model call, its cache, speeds, step, cuts and the sub-task running. `stored`: the topic's
  * latest request, its last call's cache, for when no call came since the computer started (SPEC §7.4.128). */
 export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix): string[] {
   const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
@@ -77,7 +77,6 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
   if (speeds) out.push(speeds[0].toUpperCase() + speeds.slice(1));
   if (c.step !== undefined) out.push(c.steps ? `Step ${c.step} of ${c.steps}` : `Step ${c.step}`);
   if (c.cuts !== undefined) out.push(`Cuts: ${c.cuts}${c.unnoted ? ` (${c.unnoted} with no notes)` : ""}`);
-  if (c.kept !== undefined) out.push(`Kept results: ${c.kept}`);
   if (c.sub) out.push(c.sub.of === 1 ? "Sub-task running" : `Sub-task ${c.sub.n} of ${c.sub.of} running`);
   if (c.model) out.push(`Model: ${c.model}`);
   return out;

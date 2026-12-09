@@ -105,14 +105,14 @@ function traceRow(e: TraceEvent): HTMLElement {
     const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
     parts.push(named ? null : block("Arguments", e.args, false), opened, block("Result", e.result, false));
   } else if (e.kind === "cut") {
-    // The prompt outgrew its budget (SPEC §4.2.7-10): older results became stubs, read again by their handles
-    const handles = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
+    // The prompt outgrew its budget (SPEC §4.2.7-10): older results became their first lines
+    const cut = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
     title = "Prompt cut";
     meta = [
-      handles.length ? `${handles.length} older result${handles.length === 1 ? "" : "s"} (${handles.join(", ")})` : "",
+      cut.length ? `${cut.length} older result${cut.length === 1 ? "" : "s"} (${cut.join(", ")})` : "",
       e.turns ? "older messages of the topic" : "",
       typeof e.before === "number" && typeof e.after === "number" ? `~${e.before.toLocaleString()} → ~${e.after.toLocaleString()} tokens` : "",
-      handles.length && typeof e.notes === "string" && !e.notes.trim() ? "no notes" : "", // cut anyway (SPEC §4.2)
+      cut.length && typeof e.notes === "string" && !e.notes.trim() ? "no notes" : "", // cut anyway (SPEC §4.2)
     ]
       .filter(Boolean)
       .join(" · ");

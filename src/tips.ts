@@ -96,7 +96,6 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
         c.write !== undefined ? row("Writing", `${n(c.write)} tok/s`) : null,
         c.step !== undefined ? row("Step", c.steps ? `${c.step} of ${c.steps}` : String(c.step)) : null,
         c.cuts !== undefined ? row("Cuts", String(c.cuts), c.unnoted ? `${c.unnoted} no notes` : "") : null,
-        c.kept !== undefined ? row("Kept results", String(c.kept)) : null,
         c.sub ? row("Sub-task", c.sub.of === 1 ? "running" : `${c.sub.n} of ${c.sub.of}`) : null,
       )
     : null;
