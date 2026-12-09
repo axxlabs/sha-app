@@ -5,6 +5,7 @@
 // never modal. Each image is acknowledged once drawn: the computer sends the next only then. Nothing is kept.
 // While the computer says `control` (a hand-over, or no run in the account) the person's pointer and keys go to
 // the page as `browser_input` events; otherwise the panel is view only, and the computer drops events anyway.
+// The address field follows the same rule: editable with control, read-only otherwise.
 import type { BrowserFrame, BrowserState, Client } from "./client";
 import { ICONS, h, icon } from "./dom";
 
@@ -45,7 +46,9 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   const button = (label: string, path: string) => h("button", { class: "icon-btn", type: "button", "aria-label": label }, icon(path));
   const back = button("Back", ICONS.back);
   const forward = button("Forward", ICONS.forward);
-  const host = h("span", { class: "browser-host" });
+  // The page's full address; with control, Enter opens what's typed: an address or a bare host (https), no search.
+  const address = h("input", { class: "browser-address", type: "url", inputmode: "url", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Address" });
+  const tabs = h("span", { class: "browser-tabs", role: "img", hidden: "" }); // the browser's open pages
   const keyboard = button("Keyboard", ICONS.keys);
   keyboard.hidden = !matchMedia("(pointer: coarse)").matches; // a phone's keyboard opens only when asked
   const done = h("button", { class: "browser-done", type: "button", hidden: "" }, "Done");
@@ -64,7 +67,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   const sink = h("input", { class: "browser-sink", type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Type into the page" }) as HTMLInputElement;
   sink.value = SENTINEL;
   const box = h("div", { class: "browser-view" }, img, says, ask, sink);
-  const panel = h("section", { class: "browser", "aria-label": "Browser" }, h("div", { class: "browser-bar" }, back, forward, host, keyboard, done, close), watching, box);
+  const panel = h("section", { class: "browser", "aria-label": "Browser" }, h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard, done, close), watching, box);
   document.body.append(panel);
   document.body.classList.add("with-browser");
   // On a narrow window the chat starts below the panel, whose height follows the page's shape (style.css).
@@ -279,6 +282,15 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
 
   back.onclick = () => send(["b"]);
   forward.onclick = () => send(["f"]);
+  address.addEventListener("keydown", (e) => {
+    if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+    e.preventDefault(); // Escape leaves the field, not the panel
+    const to = e.key === "Enter" ? toAddress(address.value) : "";
+    if (e.key === "Enter" && !to) return;
+    if (to) send(["n", to]);
+    address.blur();
+  });
+  address.addEventListener("blur", () => paint()); // what's typed and not opened goes
   const answer = (accept: boolean) => {
     send(["j", accept, ...(accept && state?.dialog?.kind === "prompt" ? [askField.value.slice(0, MAX_TEXT)] : [])]);
     askField.value = "";
@@ -302,9 +314,15 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     says.hidden = !says.textContent;
     img.hidden = !live() || !shown;
     watching.hidden = !live() || state?.control !== false;
-    const insecure = live() && !!state?.site && !state?.secure;
-    host.replaceChildren(...(insecure ? [h("span", { class: "insecure" }, "http://")] : []), live() ? (state?.site ?? "") : "");
     const can = control();
+    // Not while the person types in it: a state from the stream would take their text
+    if (document.activeElement !== address) address.value = live() ? state?.url || state?.site || "" : "";
+    address.classList.toggle("insecure", live() && !!state?.site && !state?.secure);
+    address.readOnly = !can;
+    const n = state?.tabs;
+    tabs.hidden = n === undefined;
+    tabs.textContent = String(n ?? "");
+    tabs.setAttribute("aria-label", n === 1 ? "1 tab" : `${n ?? 0} tabs`);
     box.classList.toggle("control", can);
     back.disabled = !can || !state?.back;
     forward.disabled = !can || !state?.forward;
@@ -371,3 +389,14 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
 }
 
 const clampDelta = (v: number) => Math.max(-10000, Math.min(10000, Math.round(v)));
+
+// What the person typed as an address: as written with http(s), else https; nothing for what isn't one.
+const toAddress = (text: string): string => {
+  const t = text.trim();
+  if (!t || /\s/.test(t)) return ""; // words with spaces are no address
+  try {
+    return new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`).href;
+  } catch {
+    return "";
+  }
+};

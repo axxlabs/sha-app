@@ -445,9 +445,14 @@ body.with-browser #app { padding-top: var(--browser-h, 0px); }
   .browser { left: auto; width: var(--pane); height: 100%; border-bottom: 0; border-left: 1px solid var(--line); }
 }
 .browser-bar { flex: none; display: flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); }
-.browser-host { flex: 1; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: calc(15px * var(--f)); color: var(--muted); }
-.browser-host .insecure { color: var(--hot); }
+/* 16 px at least: a phone doesn't zoom to it */
+.browser-address { flex: 1; min-width: 0; min-height: calc(var(--ctl) - 8px); padding: 0 var(--s2); border: 1px solid transparent; border-radius: 8px;
+  background: none; color: var(--muted); font: inherit; font-size: max(16px, calc(15px * var(--f))); text-overflow: ellipsis; }
+.browser-address:not([readonly]) { background: var(--soft); }
+.browser-address:focus { border-color: var(--accent); outline: none; color: var(--ink); }
+.browser-address.insecure:not(:focus) { color: var(--hot); }
+.browser-tabs { flex: none; min-width: 20px; padding: 0 3px; border: 1.5px solid currentColor; border-radius: 5px; text-align: center;
+  font-size: 12px; font-weight: 600; line-height: 17px; color: var(--muted); }
 .browser-bar .icon-btn:disabled { opacity: .35; cursor: default; }
 .browser-watch { flex: none; margin: 0; padding: 0 var(--s4) var(--s1); text-align: center; font-size: calc(13px * var(--f)); color: var(--muted); }
 .browser-watch[hidden] { display: none; }

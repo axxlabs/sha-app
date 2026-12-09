@@ -416,11 +416,13 @@ export function browserSites(raw: unknown): BrowserSite[] {
 export interface BrowserState {
   status: "starting" | "live" | "off" | "blocked";
   site: string; // the page's host, read by the computer's fixed code; "" with no page
+  url: string; // the page's full address; "" with no page, or from a computer that doesn't send it
   secure: boolean;
   back: boolean;
   forward: boolean;
   control: boolean; // the person's input goes to the page
   handover: string; // the open hand-over card's id, or ""
+  tabs?: number; // the browser's open pages; absent from a computer that doesn't count them
   dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
 }
 
@@ -438,9 +440,11 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   if (typeof msg.status !== "string" || !STATUSES.includes(msg.status)) return null;
   const site = typeof msg.site === "string" ? msg.site.slice(0, 255) : "";
   const handover = typeof msg.handover === "string" ? msg.handover.slice(0, 64) : "";
+  const url = typeof msg.url === "string" ? msg.url.slice(0, 4096) : "";
+  const tabs = typeof msg.tabs === "number" && Number.isInteger(msg.tabs) && msg.tabs >= 0 ? { tabs: msg.tabs } : {};
   const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
   const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
-  return { status: msg.status as BrowserState["status"], site, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, ...(dialog ? { dialog } : {}) };
+  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, ...tabs, ...(dialog ? { dialog } : {}) };
 }
 
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
