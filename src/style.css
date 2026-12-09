@@ -631,3 +631,5 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
   --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
   --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+/* Memory (memory.ts): one entry a line, its id muted before it. */
+.memory-entry small { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--s2); }

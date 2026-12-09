@@ -17,6 +17,7 @@ import { statusTip as statusTipOf } from "./tips";
 import { type SettingsUi, openSettings } from "./settings";
 import { type BrowserUi, openBrowser } from "./browser";
 import { MODEL_ERRORS, downloadError } from "./models";
+import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
@@ -258,10 +259,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     statusBox.setAttribute("aria-label", [statusWords, ...loadLines].join("; "));
   };
   statusTip();
-  // One menu button, top right at each width (SPEC §7.4.48): Filter, Browser, Security, Prompt, Feedback, Settings.
+  // One menu button, top right at each width (SPEC §7.4.48): Filter, Browser, Security, Prompt, Memory, Feedback, Settings.
   // Feedback only while the gateway takes problem reports, which each sync says (SPEC §7.7.11).
   const topMenu = makeTopMenu();
-  const { filter: filterItem, browser: browserBtn, security: securityBtn, prompt: promptBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
+  const { filter: filterItem, browser: browserBtn, security: securityBtn, prompt: promptBtn, memory: memoryBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
   // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
@@ -315,7 +316,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
       // Settings or Prompt open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
-      if (settingsUi || promptUi || securityUi || reportUi || records?.isOpen()) {
+      if (settingsUi || promptUi || memoryUi || securityUi || reportUi || records?.isOpen()) {
         e.preventDefault();
         if (!securityUi?.clearFilter()) closePanes(); // Security's filter first, then the pane (2026-12-03)
         return;
@@ -711,6 +712,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     rules(texts) {
       promptUi?.rules(texts);
     },
+    knowledge(entries) {
+      memoryUi?.show(entries);
+    },
     search(id, found) {
       if (id !== searchId || !filterBox.value.trim()) return; // an answer to what was typed before
       view.filter(new Map(found.map((x) => [x.topic, x.count])), filterBox.value);
@@ -773,6 +777,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     error(code) {
       if (code === "unknown_type" && settingsUi?.connectUnknown()) return; // a computer from before Connect in the app
       if (code === "unknown_type" && settingsUi?.modelUnknown()) return; // a computer from before downloads in the app
+      if (code === "unknown_type" && memoryUi?.unknown()) return; // a computer from before the knowledge database
       if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(downloadError(code));
       if (code === "bad_site") securityUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
@@ -955,6 +960,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // other. The Browser panel is one of them too: one side thing at a time (SPEC §7.4).
   let settingsUi: SettingsUi | null = null;
   let promptUi: PromptUi | null = null;
+  let memoryUi: MemoryUi | null = null;
   let securityUi: SecurityUi | null = null;
   let reportUi: ReportUi | null = null;
   let browserUi: BrowserUi | null = null;
@@ -963,6 +969,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     records?.close();
     settingsUi?.close();
     promptUi?.close();
+    memoryUi?.close();
     securityUi?.close();
     reportUi?.close();
   };
@@ -982,6 +989,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (promptUi) return promptUi.close();
     closePanes();
     promptUi = openPrompt(client, () => (promptUi = null));
+  };
+  memoryBtn.onclick = () => {
+    if (memoryUi) return memoryUi.close();
+    closePanes();
+    memoryUi = openMemory(client, () => (memoryUi = null));
   };
   feedbackBtn.onclick = () => {
     if (reportUi) return reportUi.close();
@@ -1004,7 +1016,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // question is cancelled, Settings or Prompt closes, the open topic collapses, and last the filter is cleared
   // (2026-12-02). With all that done it leaves the app, as Back does anywhere (2026-11-30). So a history entry of our own sits on top only while something is
   // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!records?.isOpen() || !!settingsUi || !!promptUi || !!securityUi || !!reportUi || !!browserUi || !!filterBox.value || !!document.querySelector("dialog[open]");
+  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!records?.isOpen() || !!settingsUi || !!promptUi || !!memoryUi || !!securityUi || !!reportUi || !!browserUi || !!filterBox.value || !!document.querySelector("dialog[open]");
   let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
   let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
   const holdBack = () => {
@@ -1035,7 +1047,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else if (topMenu.isOpen()) topMenu.show(false);
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
-    } else if (settingsUi || promptUi || securityUi || reportUi || records?.isOpen()) closePanes();
+    } else if (settingsUi || promptUi || memoryUi || securityUi || reportUi || records?.isOpen()) closePanes();
     else if (browserUi?.typing()) (document.activeElement as HTMLElement).blur(); // the keyboard first, then the panel
     else if (browserUi) browserUi.shut();
     else if (other) {

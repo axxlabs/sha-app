@@ -367,13 +367,13 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
 /** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
  * says; until one does (or with an older computer or gateway, which never says), it stays off (SPEC §7.7.11). */
 export function topMenu() {
-  const m = menu(["Filter", "Browser", "Security", "Prompt", "Feedback", "Settings"]);
-  const [filter, browser, security, prompt, feedback, settings] = m.items as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+  const m = menu(["Filter", "Browser", "Security", "Prompt", "Memory", "Feedback", "Settings"]);
+  const [filter, browser, security, prompt, memory, feedback, settings] = m.items as HTMLButtonElement[];
   feedback.hidden = true;
   const reports = (on: boolean) => {
     feedback.hidden = !on;
   };
-  return { ...m, filter, browser, security, prompt, feedback, settings, reports };
+  return { ...m, filter, browser, security, prompt, memory, feedback, settings, reports };
 }
 
 /** A text button whose tip says why: a tap pins it (a card's "Why sha asks"). */

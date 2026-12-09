@@ -10,6 +10,7 @@ import type { Item, Photo, Store } from "./store";
 import { type Place, places } from "./security";
 import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersion } from "./version";
 import type { Texts } from "./prompt";
+import type { Entry } from "./memory";
 
 // SPEC §10.2: a release build is "release N"; anything built from main is "hot-staging", both with the commit.
 declare const __RELEASE__: string;
@@ -474,6 +475,7 @@ export interface Events {
   history(items: Item[]): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
+  knowledge?(entries: Entry[]): void; // Memory: the knowledge database, on asking and after each change (SPEC §7.4)
   rules?(texts: Texts): void; // Your Prompt and Wakeups as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
@@ -705,6 +707,9 @@ export class Client {
         break;
       case "rules":
         this.on.rules?.(texts(msg));
+        break;
+      case "knowledge":
+        this.on.knowledge?.(Array.isArray(msg.entries) ? msg.entries.filter((e: Entry) => typeof e?.id === "number" && typeof e?.value === "string") : []);
         break;
       case "search":
         if (typeof msg.id === "number" && Array.isArray(msg.topics)) {
