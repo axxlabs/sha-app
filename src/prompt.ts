@@ -8,6 +8,13 @@ import { ICONS, h, icon, openSheet } from "./dom";
 export interface PromptUi {
   close(): void;
   rules(texts: Texts): void; // the texts as the computer kept them
+  prompt(parts: Part[]): void; // what the model receives, as the computer builds it
+}
+
+/** A part of the prompt as the model receives it, in order (SPEC §7.4). */
+export interface Part {
+  label: string;
+  text: string;
 }
 
 /** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`). */
@@ -57,6 +64,9 @@ function textField(client: Client, title: string, key: keyof Texts) {
 
 export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
+  // What the model receives: shown once the computer sends it (an older one never does), asked again after each save.
+  const view = h("pre", { class: "prompt-view" });
+  const sent = h("section", { hidden: "" }, h("h4", {}, "What sha sends"), view);
   const fields = { text: textField(client, "Your Prompt", "text"), wakeups: textField(client, "Wakeups", "wakeups") };
   const content = h(
     "div",
@@ -64,6 +74,7 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
     h("header", {}, h("h2", {}, "Prompt"), close),
     fields.text.section,
     fields.wakeups.section,
+    sent,
   );
   const { shut } = openSheet("Prompt", content, onClose);
   close.onclick = shut;
@@ -76,6 +87,11 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
         const text = texts[key];
         if (text !== undefined) fields[key].show(text);
       }
+      void client.send({ t: "prompt_request" });
+    },
+    prompt(parts) {
+      view.replaceChildren(...parts.flatMap((p, i) => [h("b", {}, `${i ? "\n\n" : ""}${p.label}\n`), p.text]));
+      sent.hidden = false;
     },
   };
 }

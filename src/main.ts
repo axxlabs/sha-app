@@ -712,6 +712,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     rules(texts) {
       promptUi?.rules(texts);
     },
+    prompt(parts) {
+      promptUi?.prompt(parts);
+    },
     knowledge(entries) {
       memoryUi?.show(entries);
     },
