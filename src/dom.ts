@@ -37,7 +37,8 @@ export const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-4-8 8"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
-  back: '<path d="M15 6l-6 6 6 6"/>', // the page's title: back to the list
+  back: '<path d="M15 6l-6 6 6 6"/>', // the page's title: back to the list; the Browser panel's Back
+  forward: '<path d="M9 6l6 6-6 6"/>',
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 };
 
@@ -366,13 +367,13 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
 /** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
  * says; until one does (or with an older computer or gateway, which never says), it stays off (SPEC §7.7.11). */
 export function topMenu() {
-  const m = menu(["Filter", "Security", "Prompt", "Feedback", "Settings"]);
-  const [filter, security, prompt, feedback, settings] = m.items as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+  const m = menu(["Filter", "Browser", "Security", "Prompt", "Feedback", "Settings"]);
+  const [filter, browser, security, prompt, feedback, settings] = m.items as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
   feedback.hidden = true;
   const reports = (on: boolean) => {
     feedback.hidden = !on;
   };
-  return { ...m, filter, security, prompt, feedback, settings, reports };
+  return { ...m, filter, browser, security, prompt, feedback, settings, reports };
 }
 
 /** A text button whose tip says why: a tap pins it (a card's "Why sha asks"). */

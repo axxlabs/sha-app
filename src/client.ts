@@ -412,6 +412,37 @@ export function browserSites(raw: unknown): BrowserSite[] {
     .map((s) => ({ site: s.site }));
 }
 
+/** The Browser panel's page (SPEC §6.5 "Browser frames"): never a chat item, never kept. */
+export interface BrowserState {
+  status: "starting" | "live" | "off" | "blocked";
+  site: string; // the page's host, read by the computer's fixed code; "" with no page
+  secure: boolean;
+  back: boolean;
+  forward: boolean;
+  control: boolean; // the person's input goes to the page
+}
+
+export interface BrowserFrame {
+  n: number;
+  w: number; // the page's size in CSS px
+  h: number;
+  jpeg: string; // base64
+}
+
+const STATUSES: readonly string[] = ["starting", "live", "off", "blocked"];
+
+function browserState(msg: Record<string, unknown>): BrowserState | null {
+  if (typeof msg.status !== "string" || !STATUSES.includes(msg.status)) return null;
+  const site = typeof msg.site === "string" ? msg.site.slice(0, 255) : "";
+  return { status: msg.status as BrowserState["status"], site, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true };
+}
+
+function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
+  const { n, w, h, jpeg } = msg;
+  const sized = [n, w, h].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0);
+  return sized && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg } : null;
+}
+
 /** A topic whose message waits until the run in `behind` ends (SPEC §3.3.15-20). */
 export interface Behind {
   topic: number;
@@ -452,6 +483,8 @@ export interface Events {
   context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4.40-42)
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
   idle?(seconds: number): void; // how long checks wait for no one using sha (SPEC §3.4), as the computer says
+  browserState?(s: BrowserState): void; // the Browser panel's page and whether it takes input (SPEC §5.8)
+  browserFrame?(f: BrowserFrame): void; // an image of it: acknowledged once drawn
   error(code: string): void;
   revoked(): void;
   alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen` (SPEC §6.6)
@@ -714,6 +747,16 @@ export class Client {
       case "stats":
         this.on.stats(stats(msg));
         break;
+      case "browser_state": {
+        const s = browserState(msg);
+        if (s) this.on.browserState?.(s);
+        break;
+      }
+      case "browser_frame": {
+        const f = browserFrame(msg);
+        if (f) this.on.browserFrame?.(f);
+        break;
+      }
       case "context": {
         const ctx = liveContext(msg);
         if (ctx) this.on.context?.(ctx);
