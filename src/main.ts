@@ -6,7 +6,6 @@
 import "./style.css";
 import { applyTheme } from "./themes";
 import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, pair, parsePairLink } from "./client";
-import { type Tap, MAX_TAPS, checkButton, tapOnImage, tapsValue } from "./taps";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { watchMotion } from "./motion";
@@ -540,18 +539,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
 
   function approvalCard(it: Item): HTMLElement {
     const id = String(it.id);
-    const fields = (it.fields as { label: string; value: string; editable: boolean; kind?: string }[]) ?? [];
+    const fields = (it.fields as { label: string; value: string; kind?: string }[]) ?? [];
     const buttons = (it.buttons as string[]) ?? ["Approve", "Decline"];
     const dl = h("dl", {});
-    const inputs: (HTMLInputElement | null)[] = [];
     fields.forEach((f) => {
-      const hidden: Record<string, string> = f.kind === "taps" ? { hidden: "" } : {}; // a check card's taps are made on the screenshot
       const cls = f.kind === "longtext" ? "long" : f.kind === "bool" ? "tick" : "";
-      dl.append(h("dt", cls === "tick" ? { class: "tick", ...hidden } : hidden, f.label));
+      dl.append(h("dt", cls === "tick" ? { class: "tick" } : {}, f.label));
       // A tick reads as ✓ or —.
-      const dd = h("dd", cls ? { class: cls, ...hidden } : hidden, cls === "tick" ? (f.value === "true" ? "✓" : "—") : f.value);
-      dl.append(dd);
-      inputs.push(null);
+      dl.append(h("dd", cls ? { class: cls } : {}, cls === "tick" ? (f.value === "true" ? "✓" : "—") : f.value));
     });
     const stateEl = h("div", { class: "state" });
     const actions = h("div", { class: "actions" });
@@ -583,102 +578,27 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return card;
     }
     const img = it.image as { mime?: string; b64?: string } | undefined;
-    const shot = isImage(img) ? (h("img", { alt: "Screenshot of the page", src: `data:${img.mime};base64,${img.b64}` }) as HTMLImageElement) : null;
-    // A check card (SPEC §3.4, §5.3): the person taps the screenshot where they'd click.
-    const tapsAt = it.kind === "check" ? fields.findIndex((f) => f.kind === "taps") : -1;
-    const taps: Tap[] = [];
-    let showTaps = () => {};
-    if (shot && tapsAt >= 0) {
-      const frame = h("div", { class: "tap-frame" }, shot);
-      const undo = h("button", { class: "btn", type: "button", disabled: "" }, "Undo last tap");
-      showTaps = () => {
-        for (const d of frame.querySelectorAll(".tap")) d.remove();
-        taps.forEach((t, i) => {
-          const dot = h("span", { class: "tap" }, String(i + 1));
-          dot.style.left = `${(t.x / shot.naturalWidth) * 100}%`; // CSSOM, which the CSP allows
-          dot.style.top = `${(t.y / shot.naturalHeight) * 100}%`;
-          frame.append(dot);
-        });
-        undo.toggleAttribute("disabled", taps.length === 0);
-        approve.textContent = checkButton(taps);
-      };
-      shot.addEventListener("click", (e) => {
-        if (approve.hasAttribute("disabled") || taps.length >= MAX_TAPS) return;
-        const tap = tapOnImage(e.clientX, e.clientY, shot.getBoundingClientRect(), { width: shot.naturalWidth, height: shot.naturalHeight });
-        if (!tap) return;
-        taps.push(tap);
-        showTaps();
-      });
-      undo.onclick = () => {
-        taps.pop();
-        showTaps();
-      };
-      actions.before(frame, h("p", { class: "fine" }, "Tap the picture where you'd click, then send your taps. When the check is done, tap “It's done”."), undo);
-    } else if (shot) actions.before(shot);
+    if (isImage(img)) actions.before(h("img", { alt: "Screenshot of the page", src: `data:${img.mime};base64,${img.b64}` }));
     // "Always allow for this topic" (SPEC §4.1, §5.3): on every action card; ticked, the same action isn't asked
     // again in this topic, its wakeups included, until it's done.
     const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
     // `always_for`: what it covers, named on it (an open card's site: every address on it).
     const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
     actions.before(dl);
-    // A card has two answers, approve or decline (SPEC §5.3). A sign-in card's inputs are open from the start: the
-    // person types into them. A check card's only input is the screenshot.
-    const openInputs = it.kind === "signin" || it.kind === "check";
-    const inputFor = (f: (typeof fields)[number]): HTMLInputElement => {
-      if (f.kind === "secret") {
-        // Never pre-filled, never stored: cleared as soon as it's sent. Codes get the phone's one-time-code fill.
-        const code = /code|otp|pin|verif/i.test(f.label);
-        return h("input", {
-          type: code ? "text" : "password",
-          autocomplete: code ? "one-time-code" : "off",
-          ...(code ? { inputmode: "numeric" } : {}),
-          "aria-label": f.label,
-        }) as HTMLInputElement;
-      }
-      return h("input", { type: "text", value: f.value, "aria-label": f.label, ...(openInputs ? { autocomplete: "username" } : {}) }) as HTMLInputElement;
-    };
-    const valueOf = (f: (typeof fields)[number], i: number): string => {
-      if (i === tapsAt) return tapsValue(taps);
-      return inputs[i]?.value ?? f.value;
-    };
+    // A card has two answers, approve or decline (SPEC §5.3).
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
     actions.append(approve, decline, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
-    showTaps();
     approve.onclick = async () => {
-      const values = fields.map(valueOf);
-      const sent = await client.send({ t: "approval_reply", id, decision: "approve", ...(openInputs ? { values } : {}), ...(always?.checked ? { always: true } : {}) });
-      fields.forEach((f, i) => {
-        const inp = inputs[i];
-        if (f.kind === "secret" && inp) inp.value = "";
-      });
-      if (sent) disable("Sending…");
+      if (await client.send({ t: "approval_reply", id, decision: "approve", ...(always?.checked ? { always: true } : {}) })) disable("Sending…");
     };
-    if (openInputs) {
-      [...dl.querySelectorAll("dd")].forEach((dd, i) => {
-        if (i === tapsAt) return;
-        if (!fields[i].editable) return;
-        const inp = inputFor(fields[i]);
-        inp.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" && !e.isComposing) {
-            e.preventDefault();
-            approve.click();
-          }
-        });
-        inputs[i] = inp;
-        dd.replaceChildren(inp);
-      });
-    }
     return card;
   }
 
   /** A card's answer, on the card (the view calls it once per card). */
   function applyState(card: HTMLElement, st: string): void {
     for (const b of card.querySelectorAll("button")) b.setAttribute("disabled", "");
-    for (const i of card.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) {
-      i.setAttribute("disabled", "");
-      if (i.type === "password" || i.autocomplete === "one-time-code") i.value = "";
-    }
+    for (const i of card.querySelectorAll("input")) i.setAttribute("disabled", "");
     const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped" };
     const el = card.querySelector(".state");
     if (el) el.textContent = label[st] ?? st;

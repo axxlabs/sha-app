@@ -87,8 +87,8 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
 export function itemText(it: Item): string {
   if (it.t === "msg" || it.t === "act") return typeof it.text === "string" ? it.text : "";
   if (it.t === "approval") {
-    const fields = Array.isArray(it.fields) ? (it.fields as { value?: unknown; kind?: unknown }[]) : [];
-    return `${typeof it.title === "string" ? it.title : ""} ${fields.filter((f) => f && f.kind !== "secret").map((f) => String(f.value ?? "")).join(" ")}`;
+    const fields = Array.isArray(it.fields) ? (it.fields as { value?: unknown }[]) : [];
+    return `${typeof it.title === "string" ? it.title : ""} ${fields.filter((f) => f).map((f) => String(f.value ?? "")).join(" ")}`;
   }
   return "";
 }

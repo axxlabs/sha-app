@@ -251,9 +251,6 @@ svg { flex: none; }
 /* A tick's row: the mark first, its words beside it (dense flow puts the dd back on the dt's row). */
 .card dt.tick { grid-column: 2; color: var(--ink); line-height: inherit; } .card dd.tick { grid-column: 1; justify-self: end; color: var(--ok); font-weight: 600; }
 .card dd.long { white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
-.card input { width: 100%; min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; outline: none; }
-.card input:focus { border-bottom-color: var(--ink); }
-.card input[type="checkbox"] { width: 18px; min-height: 0; padding: 0; }
 .card .actions { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
 .card .actions button { min-height: var(--ctl); padding: 0 var(--s3); border: 0; background: none; font-size: calc(17px * var(--f)); color: var(--muted); }
 .card .actions button:hover:not(:disabled) { color: var(--ink); }
@@ -263,7 +260,6 @@ svg { flex: none; }
 .card .always { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl); font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }
 .card .state { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); }
 .card .state:empty { display: none; }
-.card > .btn { align-self: flex-start; }
 @media (max-width: 640px) {
   .card { gap: var(--s3); padding-bottom: var(--s2); }
   .card dl { grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--s3); }
@@ -303,12 +299,6 @@ svg { flex: none; }
 .tip-verdict.lv-warn, .tip-verdict.lv-hot { color: var(--warn); }
 /* A long press shows a tip or the whole title (dom.ts longPress): no text selection or callout menu meanwhile. */
 [data-press] { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
-/* A check card's screenshot takes taps (SPEC §3.4): numbered dots where the person tapped. */
-.tap-frame { position: relative; line-height: 0; }
-.tap-frame img { cursor: crosshair; touch-action: manipulation; }
-.tap { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%;
-  background: var(--accent); color: var(--on-accent); border: 2px solid var(--bg); font: 600 13px/22px system-ui, sans-serif;
-  text-align: center; pointer-events: none; }
 
 .working { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: calc(15px * var(--f)); }
 .working[hidden] { display: none; }

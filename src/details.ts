@@ -6,8 +6,6 @@ import { ICONS, h, icon, openSheet } from "./dom";
 
 // The computer's checks on a draft answer (sha_local/checks.py CLAIM_CHECKS, and a check's report in agent.py).
 const CHECKS: Record<string, string> = {
-  challenge: "it stopped at an \u201care you human?\u201d check without asking you to do it",
-  sign_in_page: "it stopped at a sign-in page without signing in",
   report: "a background check ended without reporting what it found",
 };
 
