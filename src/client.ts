@@ -258,8 +258,6 @@ export interface ModelDownload {
 
 export type ContextSize = "64k" | "128k";
 
-/** The model's context setting, when the model in use has one: in effect now, the window one request gets now
- * (0: not known yet), and a change waiting for sha to be idle. */
 export interface ModelContext {
   value: ContextSize;
   tokens: number;
