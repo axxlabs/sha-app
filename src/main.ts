@@ -565,6 +565,23 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // closes it (SPEC §7.4.125-127).
     const why = typeof it.why === "string" ? it.why.trim() : "";
     if (why) head.append(infoPopup(why, "Why sha asks"));
+    card.append(actions, stateEl);
+    const decline = h("button", { type: "button" }, buttons[buttons.length - 1] ?? "Decline");
+    const disable = (text: string) => {
+      for (const b of actions.querySelectorAll("button")) b.setAttribute("disabled", "");
+      stateEl.textContent = text;
+    };
+    decline.onclick = async () => {
+      if (await client.send({ t: "approval_reply", id, decision: "decline" })) disable("Sending…");
+    };
+    // A hand-over (SPEC §5.8): one item; the page is in the Browser panel. Its first button opens the panel and
+    // sends nothing, Done there approves it, its last declines.
+    if (it.kind === "handover") {
+      const go = h("button", { class: "link", type: "button" }, buttons[0] ?? "Approve");
+      go.onclick = showBrowser;
+      actions.append(go, decline);
+      return card;
+    }
     const img = it.image as { mime?: string; b64?: string } | undefined;
     const shot = isImage(img) ? (h("img", { alt: "Screenshot of the page", src: `data:${img.mime};base64,${img.b64}` }) as HTMLImageElement) : null;
     // A check card (SPEC §3.4, §5.3): the person taps the screenshot where they'd click.
@@ -596,14 +613,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         taps.pop();
         showTaps();
       };
-      card.append(frame, h("p", { class: "fine" }, "Tap the picture where you'd click, then send your taps. When the check is done, tap “It's done”."), undo);
-    } else if (shot) card.append(shot);
+      actions.before(frame, h("p", { class: "fine" }, "Tap the picture where you'd click, then send your taps. When the check is done, tap “It's done”."), undo);
+    } else if (shot) actions.before(shot);
     // "Always allow for this topic" (SPEC §4.1, §5.3): on every action card; ticked, the same action isn't asked
     // again in this topic, its wakeups included, until it's done.
     const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
     // `always_for`: what it covers, named on it (an open card's site: every address on it).
     const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
-    card.append(dl, actions, stateEl);
+    actions.before(dl);
     // A card has two answers, approve or decline (SPEC §5.3). A sign-in card's inputs are open from the start: the
     // person types into them. A check card's only input is the screenshot.
     const openInputs = it.kind === "signin" || it.kind === "check";
@@ -625,14 +642,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return inputs[i]?.value ?? f.value;
     };
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
-    const decline = h("button", { type: "button" }, buttons[buttons.length - 1] ?? "Decline");
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
     actions.append(approve, decline, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
     showTaps();
-    const disable = (text: string) => {
-      for (const b of actions.querySelectorAll("button")) b.setAttribute("disabled", "");
-      stateEl.textContent = text;
-    };
     approve.onclick = async () => {
       const values = fields.map(valueOf);
       const sent = await client.send({ t: "approval_reply", id, decision: "approve", ...(openInputs ? { values } : {}), ...(always?.checked ? { always: true } : {}) });
@@ -641,9 +653,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         if (f.kind === "secret" && inp) inp.value = "";
       });
       if (sent) disable("Sending…");
-    };
-    decline.onclick = async () => {
-      if (await client.send({ t: "approval_reply", id, decision: "decline" })) disable("Sending…");
     };
     if (openInputs) {
       [...dl.querySelectorAll("dd")].forEach((dd, i) => {
@@ -1059,11 +1068,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     closePanes();
     reportUi = openReport(client, () => (reportUi = null));
   };
-  browserBtn.onclick = () => {
-    if (browserUi) return browserUi.shut();
+  browserBtn.onclick = () => (browserUi ? browserUi.shut() : showBrowser());
+  function showBrowser(): void {
+    if (browserUi) return;
     closePanes();
     browserUi = openBrowser(client, () => (browserUi = null));
-  };
+  }
   securityBtn.onclick = () => {
     if (securityUi) return securityUi.close();
     closePanes();
@@ -1106,6 +1116,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
     } else if (settingsUi || promptUi || securityUi || reportUi || records?.isOpen()) closePanes();
+    else if (browserUi?.typing()) (document.activeElement as HTMLElement).blur(); // the keyboard first, then the panel
     else if (browserUi) browserUi.shut();
     else if (other) {
       if (other.dispatchEvent(new Event("cancel", { cancelable: true }))) other.close();

@@ -259,6 +259,7 @@ svg { flex: none; }
 .card .actions button:hover:not(:disabled) { color: var(--ink); }
 .card .actions button.primary { padding: 0 var(--s6); margin-right: var(--s2); border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .card .actions button:disabled { opacity: .5; cursor: default; }
+.card .actions button.link { padding: 0; margin-right: var(--s4); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } /* a hand-over's way to the Browser panel */
 .card .always { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl); font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }
 .card .state { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); }
 .card .state:empty { display: none; }
@@ -465,7 +466,22 @@ body.with-browser #app { padding-top: var(--browser-h, 0px); }
 .browser-view img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .browser-says { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: var(--s4);
   text-align: center; color: var(--muted); }
-.browser-says[hidden], .browser-view img[hidden] { display: none; }
+.browser-says[hidden], .browser-view img[hidden], .browser-bar [hidden], .browser-ask [hidden] { display: none; }
+.browser-view img { transform-origin: 0 0; } /* the local zoom: browser.ts */
+.browser-view.control:has(.browser-sink:focus) { outline: 2px solid var(--accent); outline-offset: -2px; } /* keys go to the page */
+.browser-done { flex: none; min-height: calc(var(--ctl) - 8px); padding: 0 var(--s4); border: 0; border-radius: 22px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* The key sink: focusable, never seen; 16 px so a phone doesn't zoom to it. */
+.browser-sink { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }
+/* The page's own dialog, over the page */
+.browser-ask { position: absolute; top: var(--s4); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 2 * var(--s4)));
+  display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.browser-ask[hidden] { display: none; }
+.browser-ask p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
+.browser-ask input { min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; color: inherit; outline: none; font-size: max(16px, 1em); }
+.browser-ask .actions { display: flex; justify-content: flex-end; gap: var(--s2); }
+.browser-ask button { min-height: var(--ctl); padding: 0 var(--s4); border: 0; border-radius: 22px; background: none; color: var(--muted); }
+.browser-ask button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 /* ---- Settings, Security, Prompt: a sheet over the page, or a pane at 1,400 px or more (SPEC §7.4.49) */
 dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; width: min(560px, 100%); max-height: 88vh; border-radius: 14px 14px 0 0;

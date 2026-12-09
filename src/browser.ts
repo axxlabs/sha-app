@@ -3,6 +3,8 @@
 // The Browser panel (SPEC §5.8, §7.4 "Browser panel"): the page of the person's own browser on their computer, as
 // images, while the panel is open and the app on screen. The right half of a wide window, the top of a narrow one;
 // never modal. Each image is acknowledged once drawn: the computer sends the next only then. Nothing is kept.
+// While the computer says `control` (a hand-over, or no run in the account) the person's pointer and keys go to
+// the page as `browser_input` events; otherwise the panel is view only, and the computer drops events anyway.
 import type { BrowserFrame, BrowserState, Client } from "./client";
 import { ICONS, h, icon } from "./dom";
 
@@ -10,6 +12,7 @@ export interface BrowserUi {
   frame(f: BrowserFrame): void;
   state(s: BrowserState): void;
   online(on: boolean): void; // the computer connected or went
+  typing(): boolean; // the key sink has the focus: keys, Escape included, belong to the page
   shut(): void;
 }
 
@@ -20,21 +23,48 @@ const SAYS: Record<BrowserState["status"], string> = {
   blocked: "This page is not shown.",
 };
 
+// The protocol's limits (SPEC §6.5 "Browser frames"): one `browser_input` per 150 ms, 64 events, 16,000 bytes.
+const EVERY = 150;
+const MAX_EV = 64;
+const MAX_BYTES = 16_000;
+const MAX_TEXT = 2000;
+// Keys the page gets by name; any other key arrives as text through the sink's `input`. Ctrl/Meta with one of
+// LETTERS too (select all, copy, cut, undo, redo); not V: a paste comes as text.
+const KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Space"]);
+const LETTERS = /^[acxzy]$/i;
+const SENTINEL = "."; // the sink's only character: a phone keyboard's Backspace shows as the value going empty
+// Touch (SPEC §7.4): a finger that moves this far within PRESS_MS scrolls; one held still that long presses.
+const SLOP = 8;
+const PRESS_MS = 250;
+const MAX_ZOOM = 4;
+
+type Ev = (string | number | boolean)[];
+type Touch = { mode: "wait" | "scroll" | "press" | "zoom"; x0: number; y0: number; rx: number; ry: number; timer: number };
+
 export function openBrowser(client: Client, onClose: () => void): BrowserUi {
-  const back = h("button", { class: "icon-btn", type: "button", "aria-label": "Back", disabled: "" }, icon(ICONS.back));
-  const forward = h("button", { class: "icon-btn", type: "button", "aria-label": "Forward", disabled: "" }, icon(ICONS.forward));
+  const button = (label: string, path: string) => h("button", { class: "icon-btn", type: "button", "aria-label": label }, icon(path));
+  const back = button("Back", ICONS.back);
+  const forward = button("Forward", ICONS.forward);
   const host = h("span", { class: "browser-host" });
-  const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
+  const keyboard = button("Keyboard", ICONS.keys);
+  keyboard.hidden = !matchMedia("(pointer: coarse)").matches; // a phone's keyboard opens only when asked
+  const done = h("button", { class: "browser-done", type: "button", hidden: "" }, "Done");
+  const close = button("Close", ICONS.close);
   const watching = h("p", { class: "browser-watch", hidden: "" }, "sha is working. You can watch.");
   const img = h("img", { alt: "The page in your browser", hidden: "" }) as HTMLImageElement;
   const says = h("p", { class: "browser-says", role: "status" });
-  const panel = h(
-    "section",
-    { class: "browser", "aria-label": "Browser" },
-    h("div", { class: "browser-bar" }, back, forward, host, close),
-    watching,
-    h("div", { class: "browser-view" }, img, says),
-  );
+  // The page's own alert, confirm or prompt: the stream doesn't show Chromium's dialogs, so it's drawn here.
+  const askText = h("p", {});
+  const askField = h("input", { type: "text", "aria-label": "Answer" }) as HTMLInputElement;
+  const ok = h("button", { class: "primary", type: "button" }, "OK");
+  const cancel = h("button", { type: "button" }, "Cancel");
+  const ask = h("div", { class: "browser-ask", role: "alertdialog", hidden: "" }, askText, askField, h("div", { class: "actions" }, ok, cancel));
+  // The key sink (SPEC §7.4): one hidden password field, never in a form, so the phone's keyboard neither predicts,
+  // learns nor offers to save what's typed, and a dead key's letter arrives composed, as text.
+  const sink = h("input", { class: "browser-sink", type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Type into the page" }) as HTMLInputElement;
+  sink.value = SENTINEL;
+  const box = h("div", { class: "browser-view" }, img, says, ask, sink);
+  const panel = h("section", { class: "browser", "aria-label": "Browser" }, h("div", { class: "browser-bar" }, back, forward, host, keyboard, done, close), watching, box);
   document.body.append(panel);
   document.body.classList.add("with-browser");
   // On a narrow window the chat starts below the panel, whose height follows the page's shape (style.css).
@@ -44,18 +74,253 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   let state: BrowserState | null = null;
   let online = client.computer;
   let drawn = 0; // the newest image drawn
+  let size = { w: 1, h: 1 }; // the drawn image's page size, in CSS px
   let shown = false; // an image of the page that's live now is drawn
+  const live = () => online && state?.status === "live";
+  const control = () => live() && shown && !!state?.control; // input goes to the page
   const view = (on: boolean) => {
     if (client.computer) void client.send({ t: "browser_view", on });
   };
+
+  // ---- Out: acks and events in one frame per EVERY ms at most; the first at once, later ones gathered meanwhile.
+  let queue: Ev[] = [];
+  let ack = 0; // an image drawn, not yet acknowledged
+  let sentAt = 0;
+  let timer = 0;
+  let lastEv = 0; // when the previous event was made: each carries the time since, so a drag keeps its shape
+  const flush = () => {
+    timer = 0;
+    sentAt = Date.now();
+    let ev = queue.slice(0, MAX_EV);
+    while (ev.length > 1 && JSON.stringify(ev).length > MAX_BYTES) ev = ev.slice(0, ev.length >> 1);
+    queue = queue.slice(ev.length);
+    if (!ack && !ev.length) return; // what waited was dropped: control ended
+    void client.send({ t: "browser_input", ...(ack ? { ack } : {}), ...(ev.length ? { ev } : {}) });
+    ack = 0;
+    if (queue.length) soon();
+  };
+  const soon = () => {
+    if (!timer) timer = window.setTimeout(flush, Math.max(0, sentAt + EVERY - Date.now()));
+  };
+  const dt = () => {
+    const now = Date.now();
+    const d = Math.min(500, now - lastEv);
+    lastEv = now;
+    return d;
+  };
+  const send = (e: Ev) => {
+    if (!control()) return;
+    const prev = queue[queue.length - 1];
+    if (e[0] === "w" && prev?.[0] === "w") {
+      // A wheel still waiting takes this one's distance too: a trackpad or a finger sends dozens a second
+      prev[4] = clampDelta(Number(prev[4]) + Number(e[4]));
+      prev[5] = clampDelta(Number(prev[5]) + Number(e[5]));
+    } else queue.push(e);
+    soon();
+  };
+  const at = (cx: number, cy: number): [number, number] => {
+    const r = img.getBoundingClientRect(); // with the local zoom, so any size and zoom map exactly
+    const x = Math.round(((cx - r.left) / r.width) * size.w);
+    const y = Math.round(((cy - r.top) / r.height) * size.h);
+    return [Math.max(0, Math.min(size.w - 1, x)), Math.max(0, Math.min(size.h - 1, y))];
+  };
+  const pointer = (kind: string, e: { clientX: number; clientY: number }) => send([kind, dt(), ...at(e.clientX, e.clientY)]);
+
+  // ---- Mouse and pen: the left button only (another opens Chromium's own menus, which the stream doesn't show).
+  let movedAt = 0;
+  let pressed = false;
+  // ---- Touch: a tap clicks, a moving finger scrolls, a held one presses and drags; two fingers zoom this view only.
+  const fingers = new Map<number, { x: number; y: number }>();
+  let touch: Touch | null = null;
+  let zoom = { s: 1, tx: 0, ty: 0 };
+  let pinch: { d: number; s: number; qx: number; qy: number } | null = null; // qx, qy: the image point under the fingers
+  const middle = () => {
+    const [a, b] = [...fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  };
+  const layout = () => {
+    const r = box.getBoundingClientRect();
+    return { x: r.left + img.offsetLeft, y: r.top + img.offsetTop, w: img.offsetWidth, h: img.offsetHeight };
+  };
+  const setZoom = (s: number, tx: number, ty: number) => {
+    const l = layout();
+    // The image always covers its own place: no panning past its edges.
+    zoom = { s, tx: Math.min(0, Math.max(l.w * (1 - s), tx)), ty: Math.min(0, Math.max(l.h * (1 - s), ty)) };
+    img.style.transform = s === 1 ? "" : `translate(${zoom.tx}px, ${zoom.ty}px) scale(${s})`;
+  };
+
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target !== img) return; // the page's dialog has its own buttons
+    e.preventDefault(); // no drag of the image, no focus moved, no mouse events after
+    if (e.pointerType !== "touch") {
+      if (e.button !== 0 || !control()) return;
+      sink.focus({ preventScroll: true }); // from now every key goes to the page
+      box.setPointerCapture(e.pointerId);
+      pressed = true;
+      pointer("d", e);
+      return;
+    }
+    box.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) {
+      if (touch?.mode === "press") pointer("u", e);
+      if (touch) clearTimeout(touch.timer);
+      touch = { mode: "zoom", x0: 0, y0: 0, rx: 0, ry: 0, timer: 0 };
+      const m = middle();
+      const l = layout();
+      pinch = { d: m.d, s: zoom.s, qx: (m.x - l.x - zoom.tx) / zoom.s, qy: (m.y - l.y - zoom.ty) / zoom.s };
+      return;
+    }
+    if (fingers.size > 1) return;
+    const t: Touch = { mode: "wait", x0: e.clientX, y0: e.clientY, rx: 0, ry: 0, timer: 0 };
+    t.timer = window.setTimeout(() => {
+      if (touch !== t || t.mode !== "wait") return;
+      t.mode = "press"; // held still: pressed where it is; moves now drag
+      const f = fingers.get(e.pointerId) ?? { x: t.x0, y: t.y0 };
+      pointer("m", { clientX: f.x, clientY: f.y });
+      pointer("d", { clientX: f.x, clientY: f.y });
+    }, PRESS_MS);
+    touch = t;
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "touch") {
+      if (e.target !== img && !pressed) return;
+      const now = Date.now();
+      if (now - movedAt < (pressed ? 25 : 50)) return;
+      movedAt = now;
+      pointer("m", e);
+      return;
+    }
+    const f = fingers.get(e.pointerId);
+    if (!f || !touch) return;
+    const [dx, dy] = [e.clientX - f.x, e.clientY - f.y];
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (touch.mode === "zoom" && pinch && fingers.size === 2) {
+      const m = middle();
+      const s = Math.max(1, Math.min(MAX_ZOOM, (pinch.s * m.d) / pinch.d));
+      const l = layout();
+      setZoom(s, m.x - l.x - s * pinch.qx, m.y - l.y - s * pinch.qy);
+    } else if (touch.mode === "wait" && Math.hypot(e.clientX - touch.x0, e.clientY - touch.y0) > SLOP) {
+      clearTimeout(touch.timer);
+      touch.mode = "scroll";
+    }
+    if (touch.mode === "scroll") {
+      // The content follows the finger: its distance in page pixels, the fractions kept for the next move
+      const k = size.w / img.getBoundingClientRect().width;
+      touch.rx -= dx * k;
+      touch.ry -= dy * k;
+      const [wx, wy] = [Math.trunc(touch.rx), Math.trunc(touch.ry)];
+      touch.rx -= wx;
+      touch.ry -= wy;
+      if (wx || wy) send(["w", dt(), ...at(e.clientX, e.clientY), wx, wy]);
+    } else if (touch.mode === "press" && Date.now() - movedAt >= 25) {
+      movedAt = Date.now();
+      pointer("m", e);
+    }
+  });
+  const lift = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") {
+      if (!pressed || (e.type === "pointerup" && e.button !== 0)) return;
+      pressed = false;
+      pointer("u", e);
+      return;
+    }
+    if (!fingers.delete(e.pointerId) || !touch) return;
+    if (touch.mode === "zoom") {
+      if (!fingers.size) [touch, pinch] = [null, null];
+      return;
+    }
+    clearTimeout(touch.timer);
+    if (touch.mode === "wait" && e.type === "pointerup") {
+      pointer("m", e); // a tap: there first, so the page sees the pointer arrive as it would a mouse
+      pointer("d", e);
+      pointer("u", e);
+    } else if (touch.mode === "press") pointer("u", e);
+    touch = null;
+  };
+  box.addEventListener("pointerup", lift);
+  box.addEventListener("pointercancel", lift);
+  box.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.target !== img) return;
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? size.h : 1; // lines, pages, or pixels
+      send(["w", dt(), ...at(e.clientX, e.clientY), clampDelta(e.deltaX * unit), clampDelta(e.deltaY * unit)]);
+    },
+    { passive: false },
+  );
+
+  // ---- Keys. Text, whatever typed it (keyboard, phone, dead key, paste), is the value beyond the sentinel; the value
+  // gone is Backspace. It's cleared at once: nothing typed stays here.
+  const typed = () => {
+    const v = sink.value;
+    sink.value = SENTINEL;
+    sink.setSelectionRange(1, 1);
+    if (!v) return send(["k", dt(), "Backspace", 0]);
+    const text = v.startsWith(SENTINEL) ? v.slice(1) : v;
+    for (let i = 0; i < text.length; i += MAX_TEXT) send(["t", dt(), text.slice(i, i + MAX_TEXT)]);
+  };
+  sink.addEventListener("input", (e) => {
+    if (!(e as InputEvent).isComposing) typed(); // a dead key's accent waits for its letter
+  });
+  sink.addEventListener("compositionend", typed);
+  sink.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+    const key = e.key === " " ? "Space" : e.key;
+    const mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+    const named = KEYS.has(key) ? key : (e.ctrlKey || e.metaKey) && LETTERS.test(key) ? key.toUpperCase() : "";
+    if (!named) return;
+    e.preventDefault(); // Escape and Tab too: they belong to the page, not the app (main.ts skips a prevented key)
+    send(["k", dt(), named, mods]);
+  });
+  keyboard.onclick = () => (document.activeElement === sink ? sink.blur() : sink.focus());
+
+  back.onclick = () => send(["b"]);
+  forward.onclick = () => send(["f"]);
+  const answer = (accept: boolean) => {
+    send(["j", accept, ...(accept && state?.dialog?.kind === "prompt" ? [askField.value.slice(0, MAX_TEXT)] : [])]);
+    askField.value = "";
+    ask.hidden = true; // until the computer says another is open
+  };
+  ok.onclick = () => answer(true);
+  cancel.onclick = () => answer(false);
+  askField.addEventListener("keydown", (e) => {
+    if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
+    e.preventDefault();
+    answer(e.key === "Enter");
+  });
+  // Done ends the hand-over (SPEC §5.8): its card approved, from here.
+  done.onclick = () => {
+    if (state?.handover) void client.send({ t: "approval_reply", id: state.handover, decision: "approve" });
+  };
+
+  let asked = ""; // the dialog drawn: the same one again keeps what's typed in it
   const paint = () => {
-    const live = online && state?.status === "live";
     says.textContent = !online ? "Connection lost." : !state ? SAYS.starting : SAYS[state.status] || (state.site ? "" : "No page is open.");
     says.hidden = !says.textContent;
-    img.hidden = !live || !shown;
-    watching.hidden = !live || state?.control !== false;
-    const insecure = live && !!state?.site && !state.secure;
-    host.replaceChildren(...(insecure ? [h("span", { class: "insecure" }, "http://")] : []), live ? (state?.site ?? "") : "");
+    img.hidden = !live() || !shown;
+    watching.hidden = !live() || state?.control !== false;
+    const insecure = live() && !!state?.site && !state?.secure;
+    host.replaceChildren(...(insecure ? [h("span", { class: "insecure" }, "http://")] : []), live() ? (state?.site ?? "") : "");
+    const can = control();
+    box.classList.toggle("control", can);
+    back.disabled = !can || !state?.back;
+    forward.disabled = !can || !state?.forward;
+    keyboard.disabled = !can;
+    sink.disabled = !can; // which also takes the focus from it: keys go back to the app
+    done.hidden = !online || !state?.handover;
+    if (!can) queue = [];
+    const d = can ? state?.dialog : undefined;
+    const key = d ? `${d.kind}\n${d.text}` : "";
+    if (key === asked) return;
+    asked = key;
+    ask.hidden = !d;
+    askText.textContent = d?.text ?? "";
+    askField.hidden = d?.kind !== "prompt";
+    cancel.hidden = d?.kind === "alert";
+    askField.value = "";
   };
   const seen = () => view(document.visibilityState === "visible"); // a hidden app asks for no images
   document.addEventListener("visibilitychange", seen);
@@ -63,6 +328,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   const shut = () => {
     if (!open) return;
     open = false;
+    clearTimeout(timer);
     view(false);
     document.removeEventListener("visibilitychange", seen);
     height.disconnect();
@@ -83,7 +349,9 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
       img.src = `data:image/jpeg;base64,${f.jpeg}`;
       await img.decode().catch(() => undefined); // drawn, or not an image: either way the next may come
       if (!open) return;
-      void client.send({ t: "browser_input", ack: f.n });
+      size = { w: f.w, h: f.h };
+      ack = f.n; // goes with the next events, or alone
+      soon();
       shown = true;
       paint();
     },
@@ -97,6 +365,9 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
       online = on;
       paint();
     },
+    typing: () => document.activeElement === sink,
     shut,
   };
 }
+
+const clampDelta = (v: number) => Math.max(-10000, Math.min(10000, Math.round(v)));

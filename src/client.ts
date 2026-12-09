@@ -420,6 +420,8 @@ export interface BrowserState {
   back: boolean;
   forward: boolean;
   control: boolean; // the person's input goes to the page
+  handover: string; // the open hand-over card's id, or ""
+  dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
 }
 
 export interface BrowserFrame {
@@ -430,11 +432,15 @@ export interface BrowserFrame {
 }
 
 const STATUSES: readonly string[] = ["starting", "live", "off", "blocked"];
+const DIALOGS: readonly string[] = ["alert", "confirm", "prompt", "beforeunload"];
 
 function browserState(msg: Record<string, unknown>): BrowserState | null {
   if (typeof msg.status !== "string" || !STATUSES.includes(msg.status)) return null;
   const site = typeof msg.site === "string" ? msg.site.slice(0, 255) : "";
-  return { status: msg.status as BrowserState["status"], site, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true };
+  const handover = typeof msg.handover === "string" ? msg.handover.slice(0, 64) : "";
+  const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
+  const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
+  return { status: msg.status as BrowserState["status"], site, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, ...(dialog ? { dialog } : {}) };
 }
 
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
