@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
-// Prompt (SPEC §3.5.19-42, §7.4.152-157): the person's three texts, kept on the computer, in a panel of its own. Your
-// Prompt, at the top of each topic; Wakeups, at the top of each wakeup; About me, at the start of every <context>.
+// Prompt (SPEC §3.5.19-38, §7.4.152-157): the person's two texts, kept on the computer, in a panel of its own. Your
+// Prompt, at the top of each topic; Wakeups, at the top of each wakeup.
 import type { Client } from "./client";
 import { ICONS, h, icon, openSheet } from "./dom";
 
@@ -10,12 +10,10 @@ export interface PromptUi {
   rules(texts: Texts): void; // the texts as the computer kept them
 }
 
-/** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`), About me
- * (`about`). */
+/** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`). */
 export interface Texts {
   text?: string;
   wakeups?: string;
-  about?: string;
 }
 
 /** Each text's limit: the computer refuses more (SPEC §3.5.20-21). */
@@ -59,14 +57,13 @@ function textField(client: Client, title: string, key: keyof Texts) {
 
 export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  const fields = { text: textField(client, "Your Prompt", "text"), wakeups: textField(client, "Wakeups", "wakeups"), about: textField(client, "About me", "about") };
+  const fields = { text: textField(client, "Your Prompt", "text"), wakeups: textField(client, "Wakeups", "wakeups") };
   const content = h(
     "div",
     { class: "sheet-in prompt-pane" },
     h("header", {}, h("h2", {}, "Prompt"), close),
     fields.text.section,
     fields.wakeups.section,
-    fields.about.section,
   );
   const { shut } = openSheet("Prompt", content, onClose);
   close.onclick = shut;
@@ -75,7 +72,7 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
   return {
     close: shut,
     rules(texts) {
-      for (const key of ["text", "wakeups", "about"] as const) {
+      for (const key of ["text", "wakeups"] as const) {
         const text = texts[key];
         if (text !== undefined) fields[key].show(text);
       }

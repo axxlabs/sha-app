@@ -463,7 +463,6 @@ export interface Behind {
 const texts = (msg: Record<string, unknown>): Texts => ({
   ...(typeof msg.text === "string" ? { text: msg.text } : {}),
   ...(typeof msg.wakeups === "string" ? { wakeups: msg.wakeups } : {}),
-  ...(typeof msg.about === "string" ? { about: msg.about } : {}),
 });
 
 const behinds = (list: unknown): Behind[] =>
@@ -475,7 +474,7 @@ export interface Events {
   history(items: Item[]): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
-  rules?(texts: Texts): void; // Your Prompt, Wakeups and About me as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-42)
+  rules?(texts: Texts): void; // Your Prompt and Wakeups as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
