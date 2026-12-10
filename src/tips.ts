@@ -4,7 +4,7 @@
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
 import type { LiveContext, ModelHeld, Stats } from "./client";
-import type { PromptMix } from "./fold";
+import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
 import { loadLevel } from "./stats";
 
 const n = (v: number) => v.toLocaleString();
@@ -55,6 +55,39 @@ function verdict(text: string, level: "ok" | "warn" | "hot" = "ok"): HTMLElement
   return el("div", `tip-verdict lv-${level}`, text);
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+const CHART_W = 272;
+const CHART_H = 64;
+
+function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+function stepChart(points: StepPoint[]): HTMLElement {
+  const x = (i: number) => (i * CHART_W) / (HISTORY_STEPS - 1);
+  const y = (v: number) => CHART_H - (v * CHART_H) / 100;
+  const chart = svg("svg", { viewBox: `0 -2 ${CHART_W} ${CHART_H + 4}`, class: "step-chart", "aria-hidden": "true" });
+  for (const v of [0, 50, 100]) chart.append(svg("line", { x1: 0, x2: CHART_W, y1: y(v), y2: y(v), class: "grid" }));
+  for (const [series, at] of [["fill", 0], ["hit", 1]] as const) {
+    const d = points
+      .map((p, i) => (p[at] === null ? "" : `${i && points[i - 1][at] !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(p[at]!).toFixed(1)}`))
+      .join("");
+    chart.append(svg("path", { d, class: series }));
+    const end = points.length - 1;
+    const v = points[end]?.[at];
+    if (v !== undefined && v !== null) chart.append(svg("circle", { cx: x(end), cy: y(v), r: 2.5, class: series }));
+  }
+  const last = points[points.length - 1];
+  const key = (series: string, name: string, v: number | null | undefined) =>
+    el("span", "", el("i", `tip-dot series ${series}`), `${name} ${v === null || v === undefined ? "–" : `${v}%`}`);
+  const legend = el("div", "tip-legend", key("fill", "Context", last?.[0]), key("hit", "Cache hit", last?.[1]));
+  const wrap = el("div", "step-chart-wrap");
+  wrap.append(chart, el("span", "step-chart-y tip-s", "100%"), el("span", "step-chart-y0 tip-s", "0"));
+  return section(`Last ${HISTORY_STEPS} steps`, wrap, legend);
+}
+
 export const PART_SHORT: Record<string, string> = {
   system: "System prompt",
   tools: "Tools",
@@ -99,7 +132,8 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
         c.sub ? row("Sub-task", c.sub.of === 1 ? "running" : `${c.sub.n} of ${c.sub.of}`) : null,
       )
     : null;
-  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), ...(run && run.childElementCount > 1 ? [run] : []));
+  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit] as StepPoint];
+  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), stepChart(points), ...(run && run.childElementCount > 1 ? [run] : []));
 }
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,

@@ -5,7 +5,7 @@
 // the end-to-end ratchet with the computer, the outbox and sync. The gateway only ever sees ciphertext.
 
 import * as c from "./crypto";
-import { owned, type Snapshot, type TopicMeta } from "./fold";
+import { owned, type Snapshot, type StepPoint, stepHistory, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
 import { type Place, places } from "./security";
 import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersion } from "./version";
@@ -413,6 +413,7 @@ export interface LiveContext {
   unnoted?: number; // of them, cuts of results with no notes kept
   sub?: { n: number; of: number }; // the sub-task running now: a for_each's item, or a delegate's (1 of 1)
   model?: string;
+  history?: StepPoint[];
 }
 
 const count = (v: unknown): v is number => num(v) && v >= 0;
@@ -427,6 +428,8 @@ export function liveContext(raw: unknown): LiveContext | null {
   const sub = m.sub as { n?: unknown; of?: unknown } | undefined;
   if (sub && count(sub.n) && count(sub.of) && sub.of > 0) out.sub = { n: sub.n, of: sub.of };
   if (typeof m.model === "string" && m.model.length <= 128) out.model = m.model;
+  const history = stepHistory(m.history);
+  if (history) out.history = history;
   return out;
 }
 

@@ -297,6 +297,19 @@ svg { flex: none; }
 .tip-stack i + i { box-shadow: -1px 0 0 var(--soft); }
 .tip-verdict { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--fill); font-size: calc(12px * var(--f)); line-height: 1.35; }
 .tip-verdict.lv-warn, .tip-verdict.lv-hot { color: var(--warn); }
+.step-chart-wrap { position: relative; }
+.step-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.step-chart .grid { stroke: var(--line); stroke-width: 1; }
+.step-chart path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.step-chart .fill, .tip-dot.series.fill { stroke: var(--ink); background: var(--ink); }
+.step-chart .hit, .tip-dot.series.hit { stroke: var(--accent); background: var(--accent); }
+.step-chart circle.fill { fill: var(--ink); }
+.step-chart circle.hit { fill: var(--accent); }
+.step-chart-y, .step-chart-y0 { position: absolute; right: 0; line-height: 1; font-size: calc(10px * var(--f)); }
+.step-chart-y { top: -12px; }
+.step-chart-y0 { bottom: -10px; }
+.tip-legend { display: flex; gap: 16px; margin-top: 6px; color: var(--muted); }
+.tip-legend span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* A long press shows a tip or the whole title (dom.ts longPress): no text selection or callout menu meanwhile. */
 [data-press] { -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
 
