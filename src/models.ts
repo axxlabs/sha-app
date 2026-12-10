@@ -20,6 +20,7 @@ export const CONTEXT_WAITS = "Changes when sha is idle.";
 export const CONTEXT_HELP =
   "Pick 128k if it fits on the card. If it doesn't, parts of the model move to RAM and replies get slow; then go back to 64k. A context too small for the task shows as the model going in circles, and as context compressions in the topic.";
 const CONTEXT_SIZES: ContextSize[] = ["64k", "128k"];
+export const VISION_HELP = "More of the card for the model and its context. Reading images gets slower.";
 
 export function contextTokens(n: number): string {
   return n > 0 ? `${n.toLocaleString("en-US")} tokens` : "";
@@ -56,7 +57,14 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const sizes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Context" });
   const contextFine = h("small", {});
   const context = h("div", { class: "row col-row model-context", hidden: "" }, h("span", {}, "Context", h("small", {}, CONTEXT_HELP)), sizes, contextFine);
-  const el = h("div", {}, rows, context, status);
+  const inRam = h("input", { type: "checkbox", "aria-label": "Image model in RAM" }) as HTMLInputElement;
+  const visionFine = h("small", {}, CONTEXT_WAITS);
+  const vision = h("label", { class: "row", hidden: "" }, h("span", {}, "Image model in RAM", h("small", {}, VISION_HELP), visionFine), inRam);
+  inRam.onchange = () => {
+    inRam.disabled = true;
+    void go({ t: "model_vision", vision: inRam.checked ? "ram" : "card" });
+  };
+  const el = h("div", {}, rows, context, vision, status);
   let asked = false; // a download message went out and no listing came back yet
   let last: ModelListing | null = null;
   const note = (text: string) => {
@@ -65,7 +73,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = m.t !== "model_set" && m.t !== "model_context";
+    asked = !["model_set", "model_context", "model_vision"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -134,10 +142,20 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     contextFine.hidden = !contextFine.textContent;
   }
 
+  function showVision(m: ModelListing) {
+    const x = m.vision;
+    vision.hidden = !x;
+    if (!x) return;
+    inRam.checked = (x.want ?? x.value) === "ram";
+    inRam.disabled = m.load?.state === "loading";
+    visionFine.hidden = x.want === undefined || x.want === x.value;
+  }
+
   function show(m: ModelListing) {
     last = m;
     asked = false;
     showContext(m);
+    showVision(m);
     rows.replaceChildren(
       ...m.choices.map((c) => {
         const label = c.fit ? FIT_LABELS[c.fit] : undefined;

@@ -168,7 +168,7 @@ function modelSection(m: ModelHeld, s: Stats): HTMLElement {
     row("Weights", card ? "card, rest in RAM" : "RAM", card && m.fit_target ? `${mib(m.fit_target)} free` : ""),
     kv ? row("KV cache", kv, card ? "" : "RAM") : null,
     m.cache_ram ? row("Prompt cache", `up to ${mib(m.cache_ram)}`, "RAM") : null,
-    m.vision !== undefined ? row("Vision", m.vision ? mib(m.vision) : "", card ? "card" : "RAM") : null,
+    m.vision !== undefined ? row("Vision", m.vision ? mib(m.vision) : "", card && !m.vision_ram ? "card" : "RAM") : null,
     fits(m, s),
   );
 }

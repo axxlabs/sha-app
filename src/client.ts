@@ -264,19 +264,27 @@ export interface ModelContext {
   want?: ContextSize;
 }
 
+export type VisionPlace = "card" | "ram";
+
+export interface ModelVision {
+  value: VisionPlace;
+  want?: VisionPlace;
+}
+
 export interface ModelListing {
   current: string;
   choices: ModelChoice[];
   download?: ModelDownload;
   load?: ModelLoad;
   context?: ModelContext;
+  vision?: ModelVision;
 }
 
 const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -308,6 +316,12 @@ export function modelChoices(raw: unknown): ModelListing {
   if (x && size(x.value)) {
     out.context = { value: x.value, tokens: Math.floor(bytes(x.tokens) ?? 0) };
     if (size(x.want)) out.context.want = x.want;
+  }
+  const place = (v: unknown): v is VisionPlace => v === "card" || v === "ram";
+  const vision = (m.vision ?? null) as Record<string, unknown> | null;
+  if (vision && place(vision.value)) {
+    out.vision = { value: vision.value };
+    if (place(vision.want)) out.vision.want = vision.want;
   }
   return out;
 }
@@ -363,6 +377,7 @@ export interface ModelHeld {
   kv?: [string, string]; // the KV cache's types, K and V
   weights?: number;
   vision?: number; // the vision projector, when the preset has one (0: its size unknown)
+  vision_ram?: true;
 }
 
 const word = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -376,6 +391,7 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
     const v = m[k];
     if (num(v) && v >= 0) out[k] = v;
   }
+  if (m.vision_ram === true) out.vision_ram = true;
   if (Array.isArray(m.kv) && m.kv.length === 2 && m.kv.every((t) => word(t, 12))) out.kv = [m.kv[0], m.kv[1]];
   return out;
 }

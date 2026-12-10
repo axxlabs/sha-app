@@ -42,6 +42,6 @@ export function modelLines(m: ModelHeld): string[] {
   out.push(card ? ["Weights: card, rest in RAM (fit)", m.fit_target ? `${mib(m.fit_target)} kept free` : ""].filter(Boolean).join(" · ") : "Weights: RAM (no card)");
   if (m.kv) out.push(`KV cache ${m.kv[0] === m.kv[1] ? m.kv[0] : `K ${m.kv[0]}, V ${m.kv[1]}`}${card ? "" : " · RAM"}`);
   if (m.cache_ram) out.push(`Prompt cache up to ${mib(m.cache_ram)} · RAM`);
-  if (m.vision !== undefined) out.push([`Vision${m.vision ? ` ${mib(m.vision)}` : ""}`, card ? "card" : "RAM"].join(" · "));
+  if (m.vision !== undefined) out.push([`Vision${m.vision ? ` ${mib(m.vision)}` : ""}`, card && !m.vision_ram ? "card" : "RAM"].join(" · "));
   return out;
 }
