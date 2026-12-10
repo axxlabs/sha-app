@@ -10,7 +10,7 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { watchMotion } from "./motion";
 import { finder } from "./find";
-import { BUILD, ICONS, ask, h, homeName, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
+import { BUILD, ICONS, ask, h, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
@@ -244,19 +244,20 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     }
   }
 
-  // The state of the computer (SPEC §7.4.48): a dot and its name. Its tip: online or not, the encryption, the
-  // live load of the computer (SPEC §7.4.43), which has no chips in the header, and what the model server holds
-  // (SPEC §7.4.129-135).
-  const statusText = h("span", {});
-  const home = homeName(identity.home);
-  const dot = h("span", { class: "dot" });
-  const statusBox = h("div", { class: "status" }, dot, statusText);
-  let statusWords = "Connecting…";
+  // The state of the computer: the wordmark's dot. Its tip: the computer's name and state, the encryption, the
+  // live load of the computer (SPEC §7.4.43), and what the model server holds (SPEC §7.4.129-135).
+  const statusBox = mark();
+  statusBox.classList.add("status");
+  statusBox.firstElementChild!.append(icon(ICONS.unlinked), h("i"), h("i"), h("i"));
+  const link = { connected: false, computer: false };
   let loadLines: string[] = [];
   let lastStats: Stats | null = null;
   const statusTip = () => {
+    const state = !link.connected ? "connecting" : !link.computer ? "offline" : lastStats?.busy ? "working" : "online";
+    statusBox.dataset.state = state;
+    const statusWords = `${identity.home} · ${state === "connecting" ? "connecting…" : state}`;
     tip(statusBox, statusTipOf(statusWords, lastStats)); // drawn: bars, meters, one verdict (tips.ts)
-    statusBox.setAttribute("aria-label", [statusWords, ...loadLines].join("; "));
+    statusBox.setAttribute("aria-label", [`sha: ${statusWords}`, ...loadLines].join("; "));
   };
   statusTip();
   // One menu button, top right at each width (SPEC §7.4.48): Filter, Browser, Security, Prompt, Memory, Feedback, Settings.
@@ -405,7 +406,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let searchId = 0; // only the answer to what's typed now counts
   let searchTimer = 0;
   app.replaceChildren(
-    h("header", { class: "top" }, mark(), pageTitle, h("div", { class: "right" }, statusBox, topMenu.button), topMenu.list),
+    h("header", { class: "top" }, statusBox, pageTitle, h("div", { class: "right" }, topMenu.button), topMenu.list),
     filterBar,
     installHint,
     banner,
@@ -601,10 +602,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   }
 
   function setStatus(connected: boolean, computer: boolean): void {
-    dot.className = `dot${computer ? " on" : ""}`;
-    if (!connected) statusText.textContent = "Connecting…";
-    else statusText.replaceChildren(home);
-    statusWords = !connected ? "Connecting…" : `${identity.home} · ${computer ? "online" : "offline"}`;
+    Object.assign(link, { connected, computer });
     if (!computer) {
       loadLines = [];
       lastStats = null;
@@ -676,7 +674,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
           d.close();
         }
       }
-      app.classList.toggle("app-behind", appBehind); // the header shows only the mark and the state (style.css)
+      app.classList.toggle("app-behind", appBehind); // the header shows only the wordmark (style.css)
       versionUi.show(state);
     },
     status(s) {

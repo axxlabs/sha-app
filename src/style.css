@@ -63,13 +63,13 @@ a { color: inherit; text-underline-offset: 3px; }
 #app { height: 100%; display: flex; flex-direction: column; }
 svg { flex: none; }
 
-/* ---- Header: the wordmark, the page's title, the state of the computer and the menu (SPEC §7.4.48) */
+/* ---- Header: the wordmark, its dot the state of the computer, the page's title and the menu (SPEC §7.4.48) */
 .top { position: relative; flex: none; display: flex; align-items: center; gap: var(--s2); height: calc(var(--row) + 4px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--s3) 0 var(--gutter); background: var(--bg); }
 .mark { display: flex; align-items: center; gap: var(--s2); font-size: calc(20px * var(--f)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
 .mark-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
 .page-title { position: absolute; left: 50%; transform: translateX(-50%); top: env(safe-area-inset-top); height: var(--ctl); margin-top: 4px;
-  max-width: min(var(--col), calc(100% - 400px)); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); border: 0;
+  max-width: min(var(--col), calc(100% - 240px)); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); border: 0;
   background: none; font-size: calc(15px * var(--f)); font-weight: 600; color: var(--muted); }
 .page-title .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-title svg { width: 14px; height: 14px; stroke-width: 1.7; }
@@ -77,12 +77,22 @@ svg { flex: none; }
 /* A different topic needs input or has something new, while the list is hidden. */
 .page-title .elsewhere { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .right { margin-left: auto; display: flex; align-items: center; gap: var(--s1); min-width: 0; }
-.status { display: flex; align-items: center; gap: var(--s2); font-size: calc(15px * var(--f)); color: var(--muted); min-width: 0; cursor: default; }
-/* The computer's name: at most 12 characters show; a long press slides the rest along (main.ts). */
-.status .home { display: inline-block; max-width: 12ch; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
-.dot.on { background: var(--ok); }
-.status:focus-visible, .status.tip-on { outline: none; color: var(--ink); }
+.mark.status { --dot: 9px; --slot: 16px; cursor: default; }
+.mark.status:focus-visible { outline: none; }
+.mark.status .mark-dot { width: var(--slot); height: var(--slot); margin: 0 calc((var(--dot) - var(--slot)) / 2); display: flex; align-items: center;
+  justify-content: center; gap: calc(var(--dot) / 8); background: none; }
+.mark.status .mark-dot::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--accent); }
+.mark.status .mark-dot svg { display: none; width: var(--slot); height: var(--slot); color: var(--muted); }
+.mark.status .mark-dot i { display: none; width: calc(var(--dot) / 2); height: calc(var(--dot) / 2); border-radius: 50%; background: var(--accent);
+  animation: blink 1.2s infinite both; }
+.mark.status .mark-dot i:nth-of-type(2) { animation-delay: .2s; } .mark.status .mark-dot i:nth-of-type(3) { animation-delay: .4s; }
+.mark.status:is([data-state="offline"], [data-state="working"]) .mark-dot::before { display: none; }
+.mark.status[data-state="offline"] .mark-dot svg { display: block; }
+.mark.status[data-state="working"] .mark-dot i { display: block; }
+.mark.status[data-state="connecting"] .mark-dot::before { background: none; border: 2px solid var(--accent); border-top-color: transparent;
+  animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .mark.status[data-state="connecting"] .mark-dot::before { animation: none; border-top-color: var(--accent); } }
 .menu-btn, .icon-btn { width: var(--ctl); height: var(--ctl); flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: none; color: var(--ink); padding: 0; }
 .menu-btn { color: var(--muted); }
@@ -101,10 +111,10 @@ svg { flex: none; }
   /* The phone's list: the wordmark large; in a topic, only its dot. */
   #app:not(.in-topic) > .top { height: auto; padding-top: calc(var(--s4) + env(safe-area-inset-top)); }
   #app:not(.in-topic) > .top .mark { font-size: calc(28px * var(--f)); }
-  #app:not(.in-topic) > .top .mark-dot { width: 11px; height: 11px; }
-  #app.in-topic > .top .mark .word, #app.in-topic > .top .status { display: none; }
+  #app:not(.in-topic) > .top .mark { --dot: 11px; --slot: 20px; }
+  #app.in-topic > .top .mark .word { display: none; }
+  #app.in-topic > .top .mark { min-width: var(--ctl); min-height: var(--ctl); }
 }
-@media (max-width: 350px) { .status .home { max-width: 8ch; } }
 
 /* ---- Notices under the header: in the column, no box */
 .banner { margin: 0 auto; max-width: calc(var(--col) + 2 * var(--gutter)); width: 100%; padding: var(--s2) var(--gutter); font-size: calc(15px * var(--f)); color: var(--ink); }
@@ -113,8 +123,8 @@ svg { flex: none; }
 .version[hidden] { display: none; }
 .version code { white-space: nowrap; }
 #app.wrong-version > :not(header):not(.version) { display: none; }
-/* This app behind the computer (SPEC §7.4): nothing works, so the header shows only the mark and the state. */
-#app.app-behind > .top > :not(.mark):not(.right), #app.app-behind > .top .right > :not(.status) { display: none; }
+/* This app behind the computer (SPEC §7.4): nothing works, so the header shows only the wordmark. */
+#app.app-behind > .top > :not(.mark) { display: none; }
 
 /* ---- The page: one column, bottom first (stick.ts); overflow-anchor: none, as stick.ts keeps the view */
 .chat { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; display: flex; flex-direction: column;
@@ -135,10 +145,10 @@ svg { flex: none; }
 .fold .title > span { display: inline; }
 .fold time { flex: none; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* A long press scrolls the whole title along, then back (view.ts). */
-.fold .title.reveal, .status .home.reveal { text-overflow: clip; }
-.fold .title.reveal > span, .status .home.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
+.fold .title.reveal { text-overflow: clip; }
+.fold .title.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
 @keyframes reveal { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift, 0)); } }
-@media (prefers-reduced-motion: reduce) { .fold .title.reveal { white-space: normal; } .fold .title.reveal > span, .status .home.reveal > span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fold .title.reveal { white-space: normal; } .fold .title.reveal > span { animation: none; } }
 /* The state glyphs: ✓ done, a clock, ••• active, ! failed, an accent dot for waiting on the person. */
 .fold .state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: calc(13px * var(--f)); font-weight: 700;
   color: var(--muted); line-height: 1; }
@@ -318,7 +328,7 @@ svg { flex: none; }
 .working i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite both; }
 .working i:nth-child(2) { animation-delay: .2s; } .working i:nth-child(3) { animation-delay: .4s; }
 @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .working i, .fold .state-icon.running i { animation: none; opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .working i, .fold .state-icon.running i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
 
 /* Quick replies (SPEC §7.4.32): under sha's latest message; a tap sends the text. */
 .quick-replies { display: flex; flex-wrap: wrap; gap: var(--s2); }

@@ -347,6 +347,7 @@ export interface Stats {
   mem?: { used: number; total: number };
   gpu?: { load: number; temp: number; mem: number; mem_total: number };
   model?: ModelHeld;
+  busy?: true;
 }
 
 /** What the model server holds (SPEC §7.4.129-135): its preset and how it was loaded. Sizes in MiB. */
@@ -393,6 +394,7 @@ export function stats(raw: unknown): Stats {
   if (num(gpu.load) && num(gpu.temp) && num(gpu.mem) && num(gpu.mem_total)) out.gpu = { load: gpu.load, temp: gpu.temp, mem: gpu.mem, mem_total: gpu.mem_total };
   const model = modelHeld(m.model);
   if (model) out.model = model;
+  if ((raw as { busy?: unknown } | null)?.busy === true) out.busy = true;
   return out;
 }
 

@@ -39,6 +39,7 @@ export const ICONS = {
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   back: '<path d="M15 6l-6 6 6 6"/>', // the page's title: back to the list; the Browser panel's Back
   forward: '<path d="M9 6l6 6-6 6"/>',
+  unlinked: '<path d="M18.8 12.3l1.7-1.7a5 5 0 00-7.1-7.1l-1.7 1.7M5.2 11.7l-1.7 1.7a5 5 0 007.1 7.1l1.7-1.7M8 2v3M2 8h3M16 19v3M19 16h3"/>',
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 };
 
@@ -110,14 +111,6 @@ export function reveal(box: HTMLElement): boolean {
   box.classList.add("reveal");
   box.onanimationend = () => box.classList.remove("reveal");
   return true;
-}
-
-/** The computer's name in the top bar: cut at 12 characters (style.css `.status .home`); a long press slides the rest
- * into view, as on a topic's title. */
-export function homeName(name: string): HTMLElement {
-  const el = h("span", { class: "home" }, h("span", {}, name));
-  longPress(el, () => reveal(el));
-  return el;
 }
 
 function fill(): void {
