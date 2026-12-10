@@ -197,7 +197,8 @@ svg { flex: none; }
 .sha pre { background: var(--soft); padding: var(--s2) var(--s3); overflow-x: auto; }
 .sha table { border-collapse: collapse; font-size: calc(15px * var(--f)); display: block; overflow-x: auto; }
 .sha th, .sha td { border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3) var(--s2) 0; text-align: left; }
-.sha img.shot, .card img { display: block; max-width: 100%; border: 1px solid var(--line); }
+.shot-box { max-width: min(100%, 360px); max-height: min(50vh, 420px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; }
+.shot-box img { display: block; width: 100%; }
 .sha .msg-time { display: block; margin-top: var(--s1); font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
 /* One of the person's own accounts, named in a reply (SPEC §7.4.6-9): a faint fill in the text. */
 .label { display: inline; padding: 0 4px; background: var(--soft); white-space: nowrap; }

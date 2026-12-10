@@ -65,6 +65,10 @@ function mark(): HTMLElement {
   return h("div", { class: "mark", "aria-label": "sha" }, h("span", { class: "mark-dot", "aria-hidden": "true" }), h("span", { class: "word" }, "sha"));
 }
 
+function screenshotBox(image: { mime: string; b64: string }, alt: string): HTMLElement {
+  return h("div", { class: "shot-box", tabindex: "0" }, h("img", { alt, src: `data:${image.mime};base64,${image.b64}` }));
+}
+
 function screen(...children: (Node | string)[]): HTMLElement {
   app.replaceChildren(h("div", { class: "screen" }, ...children));
   return app;
@@ -504,7 +508,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       const el = h("div", { class: "sha" });
       el.innerHTML = render(text, accounts); // html disabled; labels
       const img = it.image as { mime?: string; b64?: string } | undefined;
-      if (isImage(img)) el.append(h("img", { class: "shot", alt: "Screenshot", src: `data:${img.mime};base64,${img.b64}` }));
+      if (isImage(img)) el.append(screenshotBox(img, "Screenshot"));
       // When it came, at its foot (SPEC §7.4): the open topic's line no longer says it.
       if (text.trim() || img) el.append(h("time", { class: "msg-time" }, stamp(it.ts)));
       // What a request did shows as its ✓ lines, where it happened, and its record's row after them (SPEC §7.4.34-37).
@@ -575,7 +579,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return card;
     }
     const img = it.image as { mime?: string; b64?: string } | undefined;
-    if (isImage(img)) actions.before(h("img", { alt: "Screenshot of the page", src: `data:${img.mime};base64,${img.b64}` }));
+    if (isImage(img)) actions.before(screenshotBox(img, "Screenshot of the page"));
     // "Always allow for this topic" (SPEC §4.1, §5.3): on every action card; ticked, the same action isn't asked
     // again in this topic, its wakeups included, until it's done.
     const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
