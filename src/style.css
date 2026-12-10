@@ -77,7 +77,7 @@ svg { flex: none; }
 /* A different topic needs input or has something new, while the list is hidden. */
 .page-title .elsewhere { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .right { margin-left: auto; display: flex; align-items: center; gap: var(--s1); min-width: 0; }
-.mark.status { --dot: 9px; --slot: 16px; cursor: default; }
+.mark.status { --dot: 9px; --slot: 16px; cursor: default; gap: var(--s3); }
 .mark.status:focus-visible { outline: none; }
 .mark.status .mark-dot { width: var(--slot); height: var(--slot); margin: 0 calc((var(--dot) - var(--slot)) / 2); display: flex; align-items: center;
   justify-content: center; gap: calc(var(--dot) / 8); background: none; }
