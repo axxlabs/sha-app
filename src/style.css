@@ -197,8 +197,7 @@ svg { flex: none; }
 .sha pre { background: var(--soft); padding: var(--s2) var(--s3); overflow-x: auto; }
 .sha table { border-collapse: collapse; font-size: calc(15px * var(--f)); display: block; overflow-x: auto; }
 .sha th, .sha td { border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3) var(--s2) 0; text-align: left; }
-.shot-box { margin-inline: auto; max-width: min(100%, 360px); max-height: min(50vh, 420px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; }
-.shot-box img { display: block; width: 100%; }
+.picture { display: block; margin-inline: auto; max-width: min(100%, 360px); max-height: min(50vh, 420px); border: 1px solid var(--line); border-radius: 12px; }
 .sha .msg-time { display: block; margin-top: var(--s1); font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
 /* One of the person's own accounts, named in a reply (SPEC §7.4.6-9): a faint fill in the text. */
 .label { display: inline; padding: 0 4px; background: var(--soft); white-space: nowrap; }
@@ -269,7 +268,7 @@ svg { flex: none; }
 .card .actions button:hover:not(:disabled) { color: var(--ink); }
 .card .actions button.primary { padding: 0 var(--s6); margin-right: var(--s2); border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .card .actions button:disabled { opacity: .5; cursor: default; }
-.card .actions button.link { padding: 0; margin-right: var(--s4); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } /* a hand-over's way to the Browser panel */
+.card .actions button.link { padding: 0; margin-right: var(--s4); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } /* the way to the Browser panel */
 .card .always { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl); font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }
 .card .state { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); }
 .card .state:empty { display: none; }

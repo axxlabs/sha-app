@@ -65,8 +65,8 @@ function mark(): HTMLElement {
   return h("div", { class: "mark", "aria-label": "sha" }, h("span", { class: "mark-dot", "aria-hidden": "true" }), h("span", { class: "word" }, "sha"));
 }
 
-function screenshotBox(image: { mime: string; b64: string }, alt: string): HTMLElement {
-  return h("div", { class: "shot-box", tabindex: "0" }, h("img", { alt, src: `data:${image.mime};base64,${image.b64}` }));
+function picture(image: { mime: string; b64: string }, alt: string): HTMLElement {
+  return h("img", { class: "picture", alt, src: `data:${image.mime};base64,${image.b64}` });
 }
 
 function screen(...children: (Node | string)[]): HTMLElement {
@@ -508,7 +508,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       const el = h("div", { class: "sha" });
       el.innerHTML = render(text, accounts); // html disabled; labels
       const img = it.image as { mime?: string; b64?: string } | undefined;
-      if (isImage(img)) el.append(screenshotBox(img, "Screenshot"));
+      if (isImage(img)) el.append(picture(img, "Image"));
       // When it came, at its foot (SPEC §7.4): the open topic's line no longer says it.
       if (text.trim() || img) el.append(h("time", { class: "msg-time" }, stamp(it.ts)));
       // What a request did shows as its ✓ lines, where it happened, and its record's row after them (SPEC §7.4.34-37).
@@ -573,13 +573,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // A hand-over (SPEC §5.8): one item; the page is in the Browser panel. Its first button opens the panel and
     // sends nothing, Done there approves it, its last declines.
     if (it.kind === "handover") {
-      const go = h("button", { class: "link", type: "button" }, buttons[0] ?? "Approve");
-      go.onclick = showBrowser;
-      actions.append(go, decline);
+      actions.append(browserLink(buttons[0] ?? "Open browser"), decline);
       return card;
     }
     const img = it.image as { mime?: string; b64?: string } | undefined;
-    if (isImage(img)) actions.before(screenshotBox(img, "Screenshot of the page"));
+    if (isImage(img) && it.kind !== "action" && it.kind !== "browser") actions.before(picture(img, "Photo"));
     // "Always allow for this topic" (SPEC §4.1, §5.3): on every action card; ticked, the same action isn't asked
     // again in this topic, its wakeups included, until it's done.
     const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
@@ -589,11 +587,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // A card has two answers, approve or decline (SPEC §5.3).
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
-    actions.append(approve, decline, ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
+    actions.append(approve, decline, ...(it.kind === "browser" ? [browserLink("Open browser")] : []), ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
     approve.onclick = async () => {
       if (await client.send({ t: "approval_reply", id, decision: "approve", ...(always?.checked ? { always: true } : {}) })) disable("Sending…");
     };
     return card;
+  }
+
+  function browserLink(text: string): HTMLElement {
+    const go = h("button", { class: "link", type: "button" }, text);
+    go.onclick = showBrowser;
+    return go;
   }
 
   /** A card's answer, on the card (the view calls it once per card). */
