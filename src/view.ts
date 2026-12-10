@@ -535,6 +535,7 @@ export function chatView(d: ViewDeps) {
   // the run as it goes on. A press shows the other lines, with the fade of what opens (motion.ts); a second press
   // folds them again. Each group keeps its choice, by its first line. A run's row right after the group ends its
   // opened list (SPEC §7.4.37); alone, it shows.
+  const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .act-more[aria-expanded='true'], .task-edit .quiet") ?? [])];
   const unfolded = new WeakSet<HTMLElement>();
   const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement }>();
   function foldActs(want: Node[]): Node[] {
@@ -766,6 +767,8 @@ export function chatView(d: ViewDeps) {
     runOf: (n: number | null) => (n === null ? undefined : listed.find((x) => x.n === n)?.run),
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
     opened: () => open,
+    expanded: () => openParts().length > 0,
+    collapse: () => openParts().reverse().forEach((el) => el.click()),
     /** Open topic n (or collapse every topic, null). */
     open(n: number | null): void {
       setOpen(n);

@@ -23,8 +23,6 @@ export interface Place {
 export interface SecurityUi {
   close(): void;
   show(items: Place[], openAny?: boolean): void;
-  /** Esc and Back clear the filter first, then close the pane (2026-12-03); false if it was empty. */
-  clearFilter(): boolean;
   showBrowser(list: BrowserSite[]): void;
   browserNote(text: string): void;
 }
@@ -137,25 +135,12 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
     ),
   );
-  const { shut } = openSheet("Security", content, onClose);
-  const clearFilter = (): boolean => {
-    if (!filterBox.value) return false;
+  const clearFilter = () => {
     filterBox.value = "";
     ui.show(last);
-    return true;
   };
+  const { shut } = openSheet("Security", content, onClose, [() => !!filterBox.value, clearFilter]);
   filterBox.oninput = () => ui.show(last);
-  // Esc inside the pane: the filter first, then the pane (2026-12-03).
-  content.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key === "Escape" && clearFilter()) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    },
-    true,
-  );
   close.onclick = shut;
   void client.send({ t: "security_request" });
   void client.send({ t: "browser_request" });
@@ -180,7 +165,6 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
 
   ui = {
     close: shut,
-    clearFilter,
     browserNote(text) {
       siteNote.textContent = text;
       siteNote.hidden = !text;

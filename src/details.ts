@@ -348,7 +348,6 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
   }
 
   return {
-    /** Whether a run's record is open: Escape and Back close it first, as a pane (SPEC §7.4.54). */
     isOpen: () => sheet !== null,
     close(): void {
       sheet?.shut();

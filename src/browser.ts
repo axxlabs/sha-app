@@ -13,7 +13,6 @@ export interface BrowserUi {
   frame(f: BrowserFrame): void;
   state(s: BrowserState): void;
   online(on: boolean): void; // the computer connected or went
-  typing(): boolean; // the key sink has the focus: keys, Escape included, belong to the page
   shut(): void;
 }
 
@@ -275,7 +274,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     const mods = (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
     const named = KEYS.has(key) ? key : (e.ctrlKey || e.metaKey) && LETTERS.test(key) ? key.toUpperCase() : "";
     if (!named) return;
-    e.preventDefault(); // Escape and Tab too: they belong to the page, not the app (main.ts skips a prevented key)
+    e.preventDefault();
     send(["k", dt(), named, mods]);
   });
   keyboard.onclick = () => (document.activeElement === sink ? sink.blur() : sink.focus());
@@ -284,7 +283,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   forward.onclick = () => send(["f"]);
   address.addEventListener("keydown", (e) => {
     if (e.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
-    e.preventDefault(); // Escape leaves the field, not the panel
+    e.preventDefault();
     const to = e.key === "Enter" ? toAddress(address.value) : "";
     if (e.key === "Enter" && !to) return;
     if (to) send(["n", to]);
@@ -349,7 +348,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     view(false);
     document.removeEventListener("visibilitychange", seen);
     onClose();
-  });
+  }, [() => document.activeElement === sink, () => sink.blur()]);
   close.onclick = shut;
   paint();
   view(true);
@@ -377,7 +376,6 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
       online = on;
       paint();
     },
-    typing: () => document.activeElement === sink,
     shut,
   };
 }

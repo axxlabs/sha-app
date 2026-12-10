@@ -10,7 +10,7 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { watchMotion } from "./motion";
 import { finder } from "./find";
-import { BUILD, ICONS, ask, h, icon, infoPopup, topMenu as makeTopMenu, tell, tip } from "./dom";
+import { BUILD, type Closer, ICONS, ask, h, icon, infoPopup, modalCloser, paneCloser, tell, tip, tipCloser, topMenu as makeTopMenu } from "./dom";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
@@ -308,33 +308,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1.23-24).
   const composer = h("div", { class: "composer-in" }, attachment, form);
   const footer = h("footer", { class: "composer" }, composer);
-  // The page's title in the header goes back to the list; on a desktop (a fine pointer that hovers) Escape does too.
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
   if (desktop) {
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (topMenu.isOpen()) {
-        e.preventDefault(); // the menu first
-        topMenu.show(false);
-        return;
-      }
-      if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
-      // Settings or Prompt open: the first Escape closes it, wherever the focus is; the next collapses
-      // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
-      if (settingsUi || promptUi || memoryUi || securityUi || reportUi || browserUi || records?.isOpen()) {
-        e.preventDefault();
-        if (!securityUi?.clearFilter()) closePanes(); // Security's filter first, then the pane (2026-12-03)
-        return;
-      }
-      if (document.querySelector("dialog[open]")) return; // any other dialog or popup takes Escape itself
-      if (view.opened() !== null) {
-        e.preventDefault();
-        view.open(null);
-      } else if (filterBox.value) {
-        e.preventDefault();
-        clearFilter(); // the last thing Escape does (2026-12-02)
-      }
-    });
     // Moving around by keyboard (2026-11-29), each said in the margin (keysHint).
     document.addEventListener("keydown", (e) => {
       if (wrongVersion || e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return; // the mode: nothing to move to
@@ -369,7 +344,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     ["Ctrl F / Alt F", "filter topics"],
     ["Ctrl G / Ctrl ⇧ G", "next / previous match"],
     ["Ctrl Enter", "send"],
-    ["Esc", "close Settings, then the topic"],
+    ["Esc", "close the topic, the filter, then the panel"],
   ]);
   keysHint.hidden = !desktop;
   // Above the message box's line, however tall the box grows (2026-12-01: the line crossed the hint).
@@ -384,7 +359,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // answers at once from what it keeps; the computer then answers from the whole history.
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter topics", "aria-label": "Filter topics", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
   // Its words marked where they show, and ▲ ▼ from one to the next, as a browser's find bar (find.ts).
-  const find = finder(filterBox, col, () => clearFilter());
+  const find = finder(filterBox, col);
   if (desktop) tip(filterBox, "Enter or ↓ next match, Shift+Enter or ↑ previous; Ctrl+G, Ctrl+Shift+G anywhere; Esc clears");
   // Shown from the menu (Filter), Ctrl+F or Alt+F, and while it holds a phrase.
   const filterBar = h("div", { class: "filter-bar", hidden: "" }, h("div", { class: "filter-row" }, filterBox, find.el));
@@ -1019,11 +994,31 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     securityUi = openSecurity(client, () => (securityUi = null));
   };
 
-  // Back (Android's edge swipe, the browser's button) does what Escape does on a desktop, one thing at a time: a
-  // question is cancelled, Settings or Prompt closes, the open topic collapses, and last the filter is cleared
-  // (2026-12-02). With all that done it leaves the app, as Back does anywhere (2026-11-30). So a history entry of our own sits on top only while something is
+  const closers: Closer[] = [
+    [topMenu.isOpen, () => topMenu.show(false)],
+    modalCloser,
+    [() => !!records?.isOpen(), () => records?.close()],
+    [view.expanded, view.collapse],
+    [() => view.opened() !== null, () => view.open(null)],
+    [() => !filterBar.hidden, () => {
+      clearFilter();
+      filterBox.blur();
+      filterBar.hidden = true;
+    }],
+    paneCloser,
+  ];
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+    const closer = [tipCloser, ...closers].find(([isOpen]) => isOpen());
+    if (!closer) return;
+    e.preventDefault();
+    closer[1]();
+  });
+
+  // Back (Android's edge swipe, the browser's button) closes what Escape closes, one thing at a time, and with all
+  // closed leaves the app, as Back does anywhere. So a history entry of our own sits on top only while something is
   // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => topMenu.isOpen() || view.opened() !== null || !!records?.isOpen() || !!settingsUi || !!promptUi || !!memoryUi || !!securityUi || !!reportUi || !!browserUi || !!filterBox.value || !!document.querySelector("dialog[open]");
+  const anyOpen = () => closers.some(([isOpen]) => isOpen());
   let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
   let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
   const holdBack = () => {
@@ -1048,18 +1043,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return;
     }
     held = false;
-    const dialog = document.querySelector<HTMLDialogElement>("dialog.ask[open]");
-    const other = document.querySelector<HTMLDialogElement>("dialog[open]:not(.sheet)");
-    if (dialog) dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
-    else if (topMenu.isOpen()) topMenu.show(false);
-    else if (securityUi?.clearFilter()) {
-      // Security's filter first, then the pane (2026-12-03)
-    } else if (browserUi?.typing()) (document.activeElement as HTMLElement).blur(); // the keyboard first, then the panel
-    else if (settingsUi || promptUi || memoryUi || securityUi || reportUi || browserUi || records?.isOpen()) closePanes();
-    else if (other) {
-      if (other.dispatchEvent(new Event("cancel", { cancelable: true }))) other.close();
-    } else if (view.opened() !== null) view.open(null);
-    else if (filterBox.value) clearFilter();
+    closers.find(([isOpen]) => isOpen())?.[1]();
     holdBack(); // more left open: Back again closes the next
   });
   // Looked at again: drawn again (a day may have turned, so "Today" and "Yesterday" move); where it was scrolled

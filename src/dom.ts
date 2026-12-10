@@ -249,14 +249,14 @@ function listen(): void {
   on("contextmenu", (e) => {
     if (pressed && e.target instanceof Node && pressed.contains(e.target)) e.preventDefault(); // a long touch isn't a menu
   });
-  on("keydown", (e) => {
+  on("keydown", () => {
     byPointer = false;
-    if (e.key !== "Escape" || !anchor) return;
-    e.preventDefault(); // this Escape closed the tip, nothing else
-    e.stopPropagation();
-    hide();
   });
 }
+
+export type Closer = [isOpen: () => boolean, close: () => void];
+
+export const tipCloser: Closer = [() => !!anchor, () => hide()];
 
 /** A small (i) button with its tip (SPEC §7.4): a card's "why". */
 /** A menu button (⋯) and its menu: the one framed surface (style.css .menu). A press on the button opens or closes
@@ -327,12 +327,6 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
   button.addEventListener("focus", (e) => {
     // The keyboard came to it; not back from the menu (Escape).
     if (!tapped && !list.contains(e.relatedTarget as Node | null) && button.matches(":focus-visible")) show(true, false);
-  });
-  button.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && isOpen()) {
-      e.preventDefault();
-      show(false);
-    }
   });
   list.addEventListener("click", (e) => {
     if ((e.target as Element).closest("[role=menuitem]")) show(false);
@@ -426,9 +420,11 @@ export function tell(text: string): Promise<void> {
 
 /** A panel (Settings, Prompt): a pane beside the chat on a wide screen, which stays usable; on a narrow one, a
  * sheet over it. One opened from another goes over it. `shut` closes and removes it, then calls `onClose`. */
-export function openSheet(label: string, content: Node, onClose: () => void): { dialog: HTMLDialogElement; shut: () => void } {
+export function openSheet(label: string, content: Node, onClose: () => void, inner?: Closer): { dialog: HTMLDialogElement; shut: () => void } {
   const dialog = h("dialog", { class: "sheet", "aria-label": label }, content) as HTMLDialogElement;
   document.body.append(dialog);
+  const sheet = { dialog, inner };
+  sheets.push(sheet);
   const wide = matchMedia(PANE_MEDIA);
   const place = () => {
     if (dialog.open) dialog.close();
@@ -444,6 +440,7 @@ export function openSheet(label: string, content: Node, onClose: () => void): { 
   const shut = () => {
     if (shutting) return;
     shutting = true;
+    sheets.splice(sheets.indexOf(sheet), 1);
     stuck?.stop();
     wide.removeEventListener("change", place);
     dialog.close();
@@ -456,11 +453,19 @@ export function openSheet(label: string, content: Node, onClose: () => void): { 
     e.preventDefault();
     shut();
   });
-  dialog.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !e.defaultPrevented && !dialog.matches(":modal")) {
-      e.preventDefault(); // this Escape closed the pane: it doesn't also collapse the open topic
-      shut();
-    }
-  });
   return { dialog, shut };
 }
+
+const sheets: { dialog: HTMLDialogElement; inner?: Closer }[] = [];
+
+function closeStep(dialog: HTMLDialogElement): void {
+  const inner = sheets.find((s) => s.dialog === dialog)?.inner;
+  if (inner?.[0]()) inner[1]();
+  else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+}
+
+const topModal = () => [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].filter((d) => d.matches(":modal")).pop();
+
+export const modalCloser: Closer = [() => !!topModal(), () => closeStep(topModal()!)];
+
+export const paneCloser: Closer = [() => sheets.length > 0, () => closeStep(sheets[sheets.length - 1].dialog)];

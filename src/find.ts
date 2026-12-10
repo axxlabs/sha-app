@@ -119,7 +119,7 @@ const chevron = (up: boolean) => icon(up ? '<path d="M6 15l6-6 6 6"/>' : '<path 
 
 /** The ▲ ▼ and "3 of 12" for the filter `box` over what `root` shows. The stops: every mark on screen, in order;
  * a collapsed topic's messages aren't drawn, so its matches aren't stops. */
-export function finder(box: HTMLInputElement, root: HTMLElement, clear: () => void): Finder {
+export function finder(box: HTMLInputElement, root: HTMLElement): Finder {
   const count = document.createElement("span");
   count.className = "find-count";
   count.setAttribute("aria-live", "polite");
@@ -194,13 +194,6 @@ export function finder(box: HTMLInputElement, root: HTMLElement, clear: () => vo
     refresh();
   });
   box.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      box.blur(); // Escape leaves the field, and clears it first
-      if (!box.value) return;
-      e.preventDefault();
-      e.stopPropagation(); // the filter, not the open topic
-      return clear();
-    }
     if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     const back = e.key === "ArrowUp" || (e.key === "Enter" && e.shiftKey);
     const on = e.key === "ArrowDown" || (e.key === "Enter" && !e.shiftKey);
