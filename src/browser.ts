@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Axxlabs Limited
 // The Browser panel (SPEC §5.8, §7.4 "Browser panel"): the page of the person's own browser on their computer, as
-// images, while the panel is open and the app on screen. The right half of a wide window, the top of a narrow one;
-// never modal. Each image is acknowledged once drawn: the computer sends the next only then. Nothing is kept.
+// images, while the panel is open and the app on screen. A sheet or the pane, as the other items of the menu. Each
+// image is acknowledged once drawn: the computer sends the next only then. Nothing is kept.
 // While the computer says `control` (a hand-over, or no run in the account) the person's pointer and keys go to
 // the page as `browser_input` events; otherwise the panel is view only, and the computer drops events anyway.
 // The address field follows the same rule: editable with control, read-only otherwise.
 import type { BrowserFrame, BrowserState, Client } from "./client";
-import { ICONS, h, icon } from "./dom";
+import { ICONS, h, icon, openSheet } from "./dom";
 
 export interface BrowserUi {
   frame(f: BrowserFrame): void;
@@ -67,12 +67,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   const sink = h("input", { class: "browser-sink", type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Type into the page" }) as HTMLInputElement;
   sink.value = SENTINEL;
   const box = h("div", { class: "browser-view" }, img, says, ask, sink);
-  const panel = h("section", { class: "browser", "aria-label": "Browser" }, h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard, done, close), watching, box);
-  document.body.append(panel);
-  document.body.classList.add("with-browser");
-  // On a narrow window the chat starts below the panel, whose height follows the page's shape (style.css).
-  const height = new ResizeObserver(() => document.body.style.setProperty("--browser-h", `${panel.offsetHeight}px`));
-  height.observe(panel);
+  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard, done), watching, box);
 
   let state: BrowserState | null = null;
   let online = client.computer;
@@ -343,18 +338,13 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   const seen = () => view(document.visibilityState === "visible"); // a hidden app asks for no images
   document.addEventListener("visibilitychange", seen);
   let open = true;
-  const shut = () => {
-    if (!open) return;
+  const { shut } = openSheet("Browser", content, () => {
     open = false;
     clearTimeout(timer);
     view(false);
     document.removeEventListener("visibilitychange", seen);
-    height.disconnect();
-    panel.remove();
-    document.body.classList.remove("with-browser");
-    document.body.style.removeProperty("--browser-h");
     onClose();
-  };
+  });
   close.onclick = shut;
   paint();
   view(true);
@@ -363,7 +353,6 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     async frame(f) {
       if (!open || f.n <= drawn) return;
       drawn = f.n;
-      panel.style.setProperty("--ratio", String(f.h / f.w));
       img.src = `data:image/jpeg;base64,${f.jpeg}`;
       await img.decode().catch(() => undefined); // drawn, or not an image: either way the next may come
       if (!open) return;

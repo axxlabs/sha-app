@@ -27,21 +27,20 @@
    body text, about 1 pt less at each step down; --f: the same steps as a factor, for every other text size. --d:
    the spacing, 1 at Large and .7 at Normal and Small; it scales every gap and padding (--s1 to --s8, 4 to 32 px at
    Large) and the padding of a row (--row), a control (--ctl) and a pill button (--pill). The sizes are made again
-   at the root of each sheet, dialog, menu, tip and the Browser panel, which keep Large's: the text size is the
-   conversation's only. */
-:root, dialog, .menu, .tip, .keys-hint, .browser {
+   at the root of each sheet, dialog, menu and tip, which keep Large's: the text size is the conversation's only. */
+:root, dialog, .menu, .tip, .keys-hint {
   --row: calc(28px + 20px * var(--d)); --ctl: calc(24px + 20px * var(--d)); --pill: calc(24px + 12px * var(--d));
   --s1: calc(4px * var(--d)); --s2: calc(8px * var(--d)); --s3: calc(12px * var(--d)); --s4: calc(16px * var(--d));
   --s5: calc(20px * var(--d)); --s6: calc(24px * var(--d)); --s8: calc(32px * var(--d));
   --base: calc(18px + var(--step)); --lh: 1.55; --block: calc(24px * var(--d)); --gutter: calc(24px * var(--d));
 }
-@media (max-width: 640px) { :root, dialog, .menu, .tip, .keys-hint, .browser { --base: calc(17px + var(--step)); --lh: 1.5; --block: calc(20px * var(--d)); } }
-:root, dialog, .menu, .tip, .keys-hint, .browser { --step: 0px; --f: 1; --d: 1; }
+@media (max-width: 640px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(17px + var(--step)); --lh: 1.5; --block: calc(20px * var(--d)); } }
+:root, dialog, .menu, .tip, .keys-hint { --step: 0px; --f: 1; --d: 1; }
 :root[data-size="normal"] { --step: -1.33px; --f: .926; --d: .7; }
 :root[data-size="small"] { --step: -2.67px; --f: .852; --d: .7; }
 /* The body's text and letter spacing as at Large (inherited as lengths, so made again here). */
-dialog, .menu, .keys-hint, .browser { font-size: var(--base); }
-dialog, .menu, .tip, .keys-hint, .browser { letter-spacing: calc(var(--base) * -0.01); }
+dialog, .menu, .keys-hint { font-size: var(--base); }
+dialog, .menu, .tip, .keys-hint { letter-spacing: calc(var(--base) * -0.01); }
 /* Below Large, a card's labels take the line height of their values, so the two stay on one baseline. */
 :root[data-size] .card dt { line-height: calc(var(--base) * var(--lh)); }
 /* The column grows with the space the page has (the window, less an open pane), to 1,080 px, with 300 px of
@@ -49,8 +48,8 @@ dialog, .menu, .tip, .keys-hint, .browser { letter-spacing: calc(var(--base) * -
    --pane is set. */
 body { --col: clamp(600px, calc(100vw - var(--pane) - 648px), 1080px); }
 /* At the widest steps, the text a little larger and more open, so a line keeps to about 90 characters. */
-@media (min-width: 1840px) { :root, dialog, .menu, .tip, .keys-hint, .browser { --base: calc(19px + var(--step)); --lh: 1.6; } }
-@media (min-width: 2100px) { :root, dialog, .menu, .tip, .keys-hint, .browser { --base: calc(20px + var(--step)); --lh: 1.65; } }
+@media (min-width: 1840px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(19px + var(--step)); --lh: 1.6; } }
+@media (min-width: 2100px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(20px + var(--step)); --lh: 1.65; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
   font: var(--base)/var(--lh) -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
@@ -434,18 +433,10 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); }
 .screen input { min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; text-align: center; color: inherit; }
 .screen .primary:disabled, .btn:disabled { opacity: .45; cursor: not-allowed; }
 
-/* ---- The Browser panel (SPEC §7.4 "Browser panel"): the right half of a window of 1,000 px or more, the chat
-   centred in the left half; on a smaller one, the top of the window, as tall as the page's shape asks to 60 % of
-   it, the chat below. Never modal. --ratio: the page's height over its width; --browser-h: the panel's height. */
-.browser { position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: min(60dvh, calc(var(--ctl) + var(--s2) + 100vw * var(--ratio, 2.04)));
-  display: flex; flex-direction: column; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
-body.with-browser #app { padding-top: var(--browser-h, 0px); }
-@media (min-width: 1000px) {
-  body.with-browser { --pane: 50vw; }
-  body.with-browser #app { margin-right: var(--pane); padding-top: 0; }
-  .browser { left: auto; width: var(--pane); height: 100%; border-bottom: 0; border-left: 1px solid var(--line); }
-}
-.browser-bar { flex: none; display: flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); }
+/* ---- The Browser panel */
+dialog.sheet:has(> .browser) { height: 88vh; }
+.sheet-in.browser { height: 100%; gap: var(--s2); }
+.browser-bar { flex: none; display: flex; align-items: center; gap: var(--s1); }
 /* 16 px at least: a phone doesn't zoom to it */
 .browser-address { flex: 1; min-width: 0; min-height: calc(var(--ctl) - 8px); padding: 0 var(--s2); border: 1px solid transparent; border-radius: 8px;
   background: none; color: var(--muted); font: inherit; font-size: max(16px, calc(15px * var(--f))); text-overflow: ellipsis; }
@@ -455,7 +446,7 @@ body.with-browser #app { padding-top: var(--browser-h, 0px); }
 .browser-tabs { flex: none; min-width: 20px; padding: 0 3px; border: 1.5px solid currentColor; border-radius: 5px; text-align: center;
   font-size: 12px; font-weight: 600; line-height: 17px; color: var(--muted); }
 .browser-bar .icon-btn:disabled { opacity: .35; cursor: default; }
-.browser-watch { flex: none; margin: 0; padding: 0 var(--s4) var(--s1); text-align: center; font-size: calc(13px * var(--f)); color: var(--muted); }
+.browser-watch { flex: none; margin: 0; text-align: center; font-size: calc(13px * var(--f)); color: var(--muted); }
 .browser-watch[hidden] { display: none; }
 .browser-view { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; align-items: flex-start; justify-content: center;
   background: var(--soft); touch-action: none; }

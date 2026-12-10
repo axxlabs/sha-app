@@ -316,17 +316,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (document.querySelector("dialog.ask[open]")) return; // a question (dom.ts ask) takes Escape: Cancel
       // Settings or Prompt open: the first Escape closes it, wherever the focus is; the next collapses
       // (2026-11-29: with the focus in the chat, Escape did nothing while Settings was open beside it).
-      if (settingsUi || promptUi || memoryUi || securityUi || reportUi || records?.isOpen()) {
+      if (settingsUi || promptUi || memoryUi || securityUi || reportUi || browserUi || records?.isOpen()) {
         e.preventDefault();
         if (!securityUi?.clearFilter()) closePanes(); // Security's filter first, then the pane (2026-12-03)
         return;
       }
       if (document.querySelector("dialog[open]")) return; // any other dialog or popup takes Escape itself
-      if (browserUi) {
-        e.preventDefault(); // then the Browser panel (SPEC §7.4.54)
-        browserUi.shut();
-        return;
-      }
       if (view.opened() !== null) {
         e.preventDefault();
         view.open(null);
@@ -1053,9 +1048,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else if (topMenu.isOpen()) topMenu.show(false);
     else if (securityUi?.clearFilter()) {
       // Security's filter first, then the pane (2026-12-03)
-    } else if (settingsUi || promptUi || memoryUi || securityUi || reportUi || records?.isOpen()) closePanes();
-    else if (browserUi?.typing()) (document.activeElement as HTMLElement).blur(); // the keyboard first, then the panel
-    else if (browserUi) browserUi.shut();
+    } else if (browserUi?.typing()) (document.activeElement as HTMLElement).blur(); // the keyboard first, then the panel
+    else if (settingsUi || promptUi || memoryUi || securityUi || reportUi || browserUi || records?.isOpen()) closePanes();
     else if (other) {
       if (other.dispatchEvent(new Event("cancel", { cancelable: true }))) other.close();
     } else if (view.opened() !== null) view.open(null);
