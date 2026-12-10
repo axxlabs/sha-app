@@ -437,7 +437,7 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); }
 /* ---- The Browser panel (SPEC §7.4 "Browser panel"): the right half of a window of 1,000 px or more, the chat
    centred in the left half; on a smaller one, the top of the window, as tall as the page's shape asks to 60 % of
    it, the chat below. Never modal. --ratio: the page's height over its width; --browser-h: the panel's height. */
-.browser { position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: min(60dvh, calc(var(--ctl) + var(--s2) + 100vw * var(--ratio, .64)));
+.browser { position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: min(60dvh, calc(var(--ctl) + var(--s2) + 100vw * var(--ratio, 2.04)));
   display: flex; flex-direction: column; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
 body.with-browser #app { padding-top: var(--browser-h, 0px); }
 @media (min-width: 1000px) {
