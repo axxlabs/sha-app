@@ -460,39 +460,45 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); }
 
 /* ---- The Browser panel */
 dialog.sheet:has(> .browser) { height: 88vh; }
-.sheet-in.browser { height: 100%; gap: var(--s2); }
-.browser-bar { flex: none; display: flex; align-items: center; gap: var(--s1); }
-/* 16 px at least: a phone doesn't zoom to it */
-.browser-address { flex: 1; min-width: 0; min-height: calc(var(--ctl) - 8px); padding: 0 var(--s2); border: 1px solid transparent; border-radius: 8px;
-  background: none; color: var(--muted); font: inherit; font-size: max(16px, calc(15px * var(--f))); text-overflow: ellipsis; }
-.browser-address:not([readonly]) { background: var(--soft); }
-.browser-address:focus { border-color: var(--accent); outline: none; color: var(--ink); }
-.browser-address.insecure:not(:focus) { color: var(--hot); }
-.browser-tabs { flex: none; min-width: 20px; padding: 0 3px; border: 1.5px solid currentColor; border-radius: 5px; text-align: center;
-  font-size: 12px; font-weight: 600; line-height: 17px; color: var(--muted); }
-.browser-bar .icon-btn:disabled { opacity: .35; cursor: default; }
-.browser-watch { flex: none; margin: 0; text-align: center; font-size: calc(13px * var(--f)); color: var(--muted); }
-.browser-watch[hidden] { display: none; }
-.browser-view { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; align-items: flex-start; justify-content: center;
-  background: var(--soft); touch-action: none; }
-.browser-view img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none; }
-.browser-says { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: var(--s4);
-  text-align: center; color: var(--muted); }
-.browser-says[hidden], .browser-view img[hidden], .browser-bar [hidden], .browser-ask [hidden] { display: none; }
-.browser-view img { transform-origin: 0 0; } /* the local zoom: browser.ts */
-.browser-view.control:has(.browser-sink:focus) { outline: 2px solid var(--accent); outline-offset: -2px; } /* keys go to the page */
+.sheet-in.browser { height: 100%; gap: var(--s3); }
+.sheet-in.browser > header { gap: var(--s2); justify-content: flex-start; }
+.browser-watch { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(13px * var(--f)); color: var(--muted); }
+.sheet-in.browser > header > h2:has(+ .browser-watch[hidden]) { margin-right: auto; }
 .browser-done { flex: none; min-height: calc(var(--ctl) - 8px); padding: 0 var(--s4); border: 0; border-radius: 22px;
   background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.browser-bar { flex: none; display: flex; align-items: center; gap: var(--s1); margin-left: calc((18px - var(--ctl)) / 2); }
+/* 16 px at least: a phone doesn't zoom to it */
+.browser-address { flex: 1; min-width: 0; height: calc(var(--ctl) - 6px); padding: 0 var(--s3); border: 1px solid transparent; border-radius: 10px;
+  background: var(--soft); color: var(--muted); font: inherit; font-size: max(16px, calc(15px * var(--f))); text-overflow: ellipsis; }
+.browser-address:not([readonly]) { color: var(--ink); }
+.browser-address:focus { border-color: var(--accent); background: var(--bg); outline: none; }
+.browser-address.insecure:not(:focus) { color: var(--hot); }
+.browser-tabs { flex: none; min-width: 22px; height: 22px; margin: 0 var(--s1); padding: 0 4px; border: 1.5px solid currentColor; border-radius: 6px;
+  text-align: center; font-size: 12px; font-weight: 600; line-height: 19px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.browser-bar .icon-btn:disabled { opacity: .3; cursor: default; }
+.browser-watch[hidden], .browser-done[hidden], .browser-bar [hidden], .browser-screen [hidden] { display: none; }
+/* The page as a phone's screen: as large as the space allows, never enlarged; the hairline a shadow, outside the hit area. */
+.browser-view { flex: 1; min-height: 0; position: relative; container-type: size; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.browser-screen { position: relative; flex: none; overflow: hidden; border-radius: 16px; background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); }
+.browser-screen:has(> img[hidden]) { width: min(100cqw, 412px, 100cqh * 412 / 839); aspect-ratio: 412 / 839; }
+.browser-screen img { display: block; max-width: 100cqw; max-height: 100cqh; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; } /* transform: the local zoom, browser.ts */
+.browser-view.control:has(.browser-sink:focus) .browser-screen { box-shadow: 0 0 0 2px var(--accent), 0 8px 24px rgba(0,0,0,.08); } /* keys go to the page */
+.browser-says { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: var(--s4);
+  text-align: center; font-size: calc(15px * var(--f)); color: var(--muted); }
+.browser-says[hidden] { display: none; }
 /* The key sink: focusable, never seen; 16 px so a phone doesn't zoom to it. */
 .browser-sink { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }
-/* The page's own dialog, over the page */
-.browser-ask { position: absolute; top: var(--s4); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 2 * var(--s4)));
-  display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+/* The page's own dialog, over the page as a phone draws it */
+.browser-screen:has(> .browser-ask:not([hidden]))::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.3); }
+.browser-ask { position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 2 * var(--s4)));
+  display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.12); font-size: calc(15px * var(--f)); }
 .browser-ask[hidden] { display: none; }
 .browser-ask p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
 .browser-ask input { min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; color: inherit; outline: none; font-size: max(16px, 1em); }
 .browser-ask .actions { display: flex; justify-content: flex-end; gap: var(--s2); }
-.browser-ask button { min-height: var(--ctl); padding: 0 var(--s4); border: 0; border-radius: 22px; background: none; color: var(--muted); }
+.browser-ask button { min-height: calc(var(--ctl) - 8px); padding: 0 var(--s4); border: 0; border-radius: 22px; background: none; color: var(--muted); }
 .browser-ask button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 /* ---- Settings, Security, Prompt: a sheet over the page, or a pane at 1,400 px or more (SPEC §7.4.49) */

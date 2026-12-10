@@ -66,8 +66,9 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   // learns nor offers to save what's typed, and a dead key's letter arrives composed, as text.
   const sink = h("input", { class: "browser-sink", type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Type into the page" }) as HTMLInputElement;
   sink.value = SENTINEL;
-  const box = h("div", { class: "browser-view" }, img, says, ask, sink);
-  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard, done), watching, box);
+  const screen = h("div", { class: "browser-screen" }, img, says, ask);
+  const box = h("div", { class: "browser-view" }, screen, sink);
+  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), box);
 
   let state: BrowserState | null = null;
   let online = client.computer;
@@ -122,6 +123,10 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     const y = Math.round(((cy - r.top) / r.height) * size.h);
     return [Math.max(0, Math.min(size.w - 1, x)), Math.max(0, Math.min(size.h - 1, y))];
   };
+  const onPage = (e: MouseEvent) => {
+    const r = screen.getBoundingClientRect();
+    return !img.hidden && !ask.contains(e.target as Node) && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+  };
   const pointer = (kind: string, e: { clientX: number; clientY: number }) => send([kind, dt(), ...at(e.clientX, e.clientY)]);
 
   // ---- Mouse and pen: the left button only (another opens Chromium's own menus, which the stream doesn't show).
@@ -137,8 +142,8 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
   };
   const layout = () => {
-    const r = box.getBoundingClientRect();
-    return { x: r.left + img.offsetLeft, y: r.top + img.offsetTop, w: img.offsetWidth, h: img.offsetHeight };
+    const r = screen.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: img.offsetWidth, h: img.offsetHeight };
   };
   const setZoom = (s: number, tx: number, ty: number) => {
     const l = layout();
@@ -148,7 +153,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   };
 
   box.addEventListener("pointerdown", (e) => {
-    if (e.target !== img) return; // the page's dialog has its own buttons
+    if (!onPage(e)) return; // the page's dialog has its own buttons
     e.preventDefault(); // no drag of the image, no focus moved, no mouse events after
     if (e.pointerType !== "touch") {
       if (e.button !== 0 || !control()) return;
@@ -182,7 +187,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   });
   box.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "touch") {
-      if (e.target !== img && !pressed) return;
+      if (!onPage(e) && !pressed) return;
       const now = Date.now();
       if (now - movedAt < (pressed ? 25 : 50)) return;
       movedAt = now;
@@ -242,7 +247,7 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   box.addEventListener(
     "wheel",
     (e) => {
-      if (e.target !== img) return;
+      if (!onPage(e)) return;
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? size.h : 1; // lines, pages, or pixels
       send(["w", dt(), ...at(e.clientX, e.clientY), clampDelta(e.deltaX * unit), clampDelta(e.deltaY * unit)]);
