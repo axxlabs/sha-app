@@ -66,8 +66,8 @@ svg { flex: none; }
 /* ---- Header: the wordmark, its dot the state of the computer, the page's title and the menu (SPEC §7.4.48) */
 .top { position: relative; flex: none; display: flex; align-items: center; gap: var(--s2); height: calc(var(--row) + 4px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--s3) 0 var(--gutter); background: var(--bg); }
-.mark { display: flex; align-items: center; gap: var(--s2); font-size: calc(20px * var(--f)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
-.mark-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.mark { display: flex; align-items: baseline; gap: var(--s2); font-size: calc(20px * var(--f)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.mark-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); transform: translateY(calc(50% - .5ex)); }
 .page-title { position: absolute; left: 50%; transform: translateX(-50%); top: env(safe-area-inset-top); height: var(--ctl); margin-top: 4px;
   max-width: min(var(--col), calc(100% - 240px)); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); border: 0;
   background: none; font-size: calc(15px * var(--f)); font-weight: 600; color: var(--muted); }
@@ -82,6 +82,7 @@ svg { flex: none; }
 .mark.status .mark-dot { width: var(--slot); height: var(--slot); margin: 0 calc((var(--dot) - var(--slot)) / 2); display: flex; align-items: center;
   justify-content: center; gap: calc(var(--dot) / 8); background: none; }
 .mark.status .mark-dot::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--accent); }
+.mark.status .mark-dot::after { content: ""; order: -1; align-self: flex-end; margin-right: calc(var(--dot) / -8); }
 .mark.status .mark-dot svg { display: none; width: var(--slot); height: var(--slot); color: var(--muted); }
 .mark.status .mark-dot i { display: none; width: calc(var(--dot) / 2); height: calc(var(--dot) / 2); border-radius: 50%; background: var(--accent);
   animation: blink 1.2s infinite both; }
@@ -113,7 +114,8 @@ svg { flex: none; }
   #app:not(.in-topic) > .top .mark { font-size: calc(28px * var(--f)); }
   #app:not(.in-topic) > .top .mark { --dot: 11px; --slot: 20px; }
   #app.in-topic > .top .mark .word { display: none; }
-  #app.in-topic > .top .mark { min-width: var(--ctl); min-height: var(--ctl); }
+  #app.in-topic > .top .mark { min-width: var(--ctl); min-height: var(--ctl); align-items: center; }
+  #app.in-topic > .top .mark .mark-dot { transform: none; }
 }
 
 /* ---- Notices under the header: in the column, no box */
