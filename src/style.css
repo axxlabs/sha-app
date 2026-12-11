@@ -78,7 +78,6 @@ svg { flex: none; }
 .page-title svg { width: 14px; height: 14px; stroke-width: 1.7; }
 .page-title:hover, .page-title:focus-visible { color: var(--ink); outline: none; }
 /* A different topic needs input or has something new, while the list is hidden. */
-.page-title .elsewhere { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .right { margin-left: auto; display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .mark.status { --dot: 9px; --slot: 16px; cursor: default; gap: var(--s3); }
 .mark.status:focus-visible { outline: none; }

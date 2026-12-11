@@ -273,8 +273,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
-  const elsewhereDot = h("span", { class: "elsewhere", hidden: "" });
-  const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, icon(ICONS.back), elsewhereDot, pageTitleText);
+  const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, icon(ICONS.back), pageTitleText);
   pageTitle.onclick = () => view.open(null);
   const banner = h("div", { class: "banner", hidden: "" });
   // The computer's release against the gateway's and this app's (version.ts): a banner, or, in version-mismatch
@@ -421,7 +420,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       pageTitle.hidden = title === null;
       if (pageTitleText.textContent !== (title ?? "")) pageTitleText.textContent = title ?? "";
       pageTitle.setAttribute("aria-label", title === null ? "" : `${title}. Back to the topics${elsewhere ? ". A different topic needs a look" : ""}`);
-      elsewhereDot.hidden = !elsewhere;
       if (topicSeen.open !== (title !== null) || topicSeen.elsewhere !== elsewhere) {
         Object.assign(topicSeen, { open: title !== null, elsewhere });
         statusTip();
