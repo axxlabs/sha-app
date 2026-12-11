@@ -21,6 +21,8 @@ export const CONTEXT_HELP =
   "Pick 128k if it fits on the card. If it doesn't, parts of the model move to RAM and replies get slow; then go back to 64k. A context too small for the task shows as the model going in circles, and as context compressions in the topic.";
 const CONTEXT_SIZES: ContextSize[] = ["64k", "128k"];
 export const VISION_HELP = "More of the card for the model and its context. Reading images gets slower.";
+export const CACHE_HELP = "More: fewer re-reads of long prompts. Less: more free RAM.";
+const CACHE_STEP = 256;
 
 export function contextTokens(n: number): string {
   return n > 0 ? `${n.toLocaleString("en-US")} tokens` : "";
@@ -29,7 +31,7 @@ export function contextTokens(n: number): string {
 /** How a model suits the computer: a label, never a block. */
 export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
 /** The `error` codes about models that Settings → Model says something about. */
-export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file"];
+export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache"];
 
 /** What the app says for a download that failed or couldn't start. */
 export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "free">): string {
@@ -39,6 +41,7 @@ export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "fr
   if (code === "download_busy") return "Another download is running.";
   if (code === "wont_fit") return "This computer can't run that model.";
   if (code === "bad_model") return "That model isn't on the computer yet.";
+  if (code === "bad_cache") return "That size doesn't fit this computer.";
   return "Download failed. Try again.";
 }
 
@@ -64,7 +67,18 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     inRam.disabled = true;
     void go({ t: "model_vision", vision: inRam.checked ? "ram" : "card" });
   };
-  const el = h("div", {}, rows, context, vision, status);
+  const cacheSlider = h("input", { type: "range", class: "hue", min: "0", step: String(CACHE_STEP), "aria-label": "Prompt cache" }) as HTMLInputElement;
+  const cacheValue = h("span", {});
+  const cacheFine = h("small", {}, CONTEXT_WAITS);
+  const cache = h("div", { class: "row col-row", hidden: "" }, h("span", {}, h("span", { class: "cache-head" }, "Prompt cache", cacheValue), h("small", {}, CACHE_HELP), cacheFine), cacheSlider);
+  cacheSlider.oninput = () => {
+    cacheValue.textContent = `${cacheSlider.value} MiB`;
+  };
+  cacheSlider.onchange = () => {
+    cacheSlider.disabled = true;
+    void go({ t: "model_cache", cache: Number(cacheSlider.value) });
+  };
+  const el = h("div", {}, rows, context, vision, cache, status);
   let asked = false; // a download message went out and no listing came back yet
   let last: ModelListing | null = null;
   const note = (text: string) => {
@@ -73,7 +87,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = !["model_set", "model_context", "model_vision"].includes(m.t as string);
+    asked = !["model_set", "model_context", "model_vision", "model_cache"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -151,11 +165,24 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     visionFine.hidden = x.want === undefined || x.want === x.value;
   }
 
+  function showCache(m: ModelListing) {
+    const x = m.cache;
+    cache.hidden = !x;
+    if (!x) return;
+    const chosen = x.want ?? x.value;
+    cacheSlider.max = String(x.max);
+    cacheSlider.value = String(chosen);
+    cacheSlider.disabled = m.load?.state === "loading";
+    cacheValue.textContent = `${chosen} MiB`;
+    cacheFine.hidden = x.want === undefined || x.want === x.value;
+  }
+
   function show(m: ModelListing) {
     last = m;
     asked = false;
     showContext(m);
     showVision(m);
+    showCache(m);
     rows.replaceChildren(
       ...m.choices.map((c) => {
         const label = c.fit ? FIT_LABELS[c.fit] : undefined;

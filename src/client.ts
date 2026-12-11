@@ -271,6 +271,12 @@ export interface ModelVision {
   want?: VisionPlace;
 }
 
+export interface ModelCache {
+  value: number;
+  max: number;
+  want?: number;
+}
+
 export interface ModelListing {
   current: string;
   choices: ModelChoice[];
@@ -278,13 +284,14 @@ export interface ModelListing {
   load?: ModelLoad;
   context?: ModelContext;
   vision?: ModelVision;
+  cache?: ModelCache;
 }
 
 const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown; cache?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -322,6 +329,12 @@ export function modelChoices(raw: unknown): ModelListing {
   if (vision && place(vision.value)) {
     out.vision = { value: vision.value };
     if (place(vision.want)) out.vision.want = vision.want;
+  }
+  const mib = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+  const cache = (m.cache ?? null) as Record<string, unknown> | null;
+  if (cache && mib(cache.value) && mib(cache.max)) {
+    out.cache = { value: cache.value, max: cache.max };
+    if (mib(cache.want)) out.cache.want = cache.want;
   }
   return out;
 }
