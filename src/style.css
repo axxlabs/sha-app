@@ -67,7 +67,10 @@ svg { flex: none; }
 .top { position: relative; flex: none; display: flex; align-items: center; gap: var(--s2); height: calc(var(--row) + 4px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--s3) 0 var(--gutter); background: var(--bg); }
 .mark { display: flex; align-items: baseline; gap: var(--s2); font-size: calc(20px * var(--f)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
-.mark-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); transform: translateY(calc(50% - .5ex)); }
+.mark-dot { transform: translateY(calc(50% - .5ex)); }
+.mark .a { display: inline-block; }
+.mark .a::after { content: ""; display: inline-block; position: relative; left: calc(-50% - .15ex); top: -1.16ex; width: .3ex; height: .3ex;
+  margin-right: -.3ex; border-radius: 50%; background: var(--accent); }
 .page-title { position: absolute; left: 50%; transform: translateX(-50%); top: env(safe-area-inset-top); height: var(--ctl); margin-top: 4px;
   max-width: min(var(--col), calc(100% - 240px)); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); border: 0;
   background: none; font-size: calc(15px * var(--f)); font-weight: 600; color: var(--muted); }
@@ -87,7 +90,7 @@ svg { flex: none; }
 .mark.status .mark-dot i { display: none; width: calc(var(--dot) / 2); height: calc(var(--dot) / 2); border-radius: 50%; background: var(--accent);
   animation: blink 1.2s infinite both; }
 .mark.status .mark-dot i:nth-of-type(2) { animation-delay: .2s; } .mark.status .mark-dot i:nth-of-type(3) { animation-delay: .4s; }
-.mark.status:is([data-state="offline"], [data-state="working"]) .mark-dot::before { display: none; }
+.mark.status:not([data-state="connecting"], [data-state="unread"]) .mark-dot::before { display: none; }
 .mark.status[data-state="offline"] .mark-dot svg { display: block; }
 .mark.status[data-state="working"] .mark-dot i { display: block; }
 .mark.status[data-state="connecting"] .mark-dot::before { background: none; border: 2px solid var(--accent); border-top-color: transparent;
@@ -454,7 +457,6 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); }
 .screen .error { color: var(--warn); }
 .screen code { background: var(--soft); padding: 1px 4px; }
 .screen .mark { align-self: center; font-size: calc(28px * var(--f)); }
-.screen .mark .mark-dot { width: 11px; height: 11px; }
 .screen input { min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; text-align: center; color: inherit; }
 .screen .primary:disabled, .btn:disabled { opacity: .45; cursor: not-allowed; }
 

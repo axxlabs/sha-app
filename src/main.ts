@@ -60,9 +60,9 @@ async function shrinkPhoto(file: File): Promise<Photo> {
   throw new Error("photo too large");
 }
 
-/** The wordmark: an accent dot, then "sha". */
+/** The wordmark: "sha", the logo's ball over the a. */
 function mark(): HTMLElement {
-  return h("div", { class: "mark", "aria-label": "sha" }, h("span", { class: "mark-dot", "aria-hidden": "true" }), h("span", { class: "word" }, "sha"));
+  return h("div", { class: "mark", "aria-label": "sha" }, h("span", { class: "word" }, "sh", h("span", { class: "a" }, "a")));
 }
 
 function picture(image: { mime: string; b64: string }, alt: string): HTMLElement {
@@ -252,16 +252,18 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // live load of the computer (SPEC §7.4.43), and what the model server holds (SPEC §7.4.129-135).
   const statusBox = mark();
   statusBox.classList.add("status");
-  statusBox.firstElementChild!.append(icon(ICONS.unlinked), h("i"), h("i"), h("i"));
+  statusBox.prepend(h("span", { class: "mark-dot", "aria-hidden": "true" }, icon(ICONS.unlinked), h("i"), h("i"), h("i")));
   const link = { connected: false, computer: false };
   let loadLines: string[] = [];
   let lastStats: Stats | null = null;
+  const topicSeen = { open: false, elsewhere: false };
   const statusTip = () => {
     const state = !link.connected ? "connecting" : !link.computer ? "offline" : lastStats?.busy ? "working" : "online";
-    statusBox.dataset.state = state;
+    statusBox.dataset.state = state === "connecting" || state === "offline" ? state : topicSeen.open ? (topicSeen.elsewhere ? "unread" : "") : lastStats?.busy ? "working" : "";
     const statusWords = `${identity.home} · ${state === "connecting" ? "connecting…" : state}`;
-    tip(statusBox, statusTipOf(statusWords, lastStats)); // drawn: bars, meters, one verdict (tips.ts)
-    statusBox.setAttribute("aria-label", [`sha: ${statusWords}`, ...loadLines].join("; "));
+    const unreadWords = topicSeen.elsewhere ? "Unread in other topics" : "";
+    tip(statusBox, statusTipOf(statusWords, lastStats, unreadWords)); // drawn: bars, meters, one verdict (tips.ts)
+    statusBox.setAttribute("aria-label", [`sha: ${statusWords}`, unreadWords, ...loadLines].filter(Boolean).join("; "));
   };
   statusTip();
   // One menu button, top right at each width (SPEC §7.4.48): Filter, Browser, Security, Prompt, Memory, Feedback, Settings.
@@ -420,6 +422,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (pageTitleText.textContent !== (title ?? "")) pageTitleText.textContent = title ?? "";
       pageTitle.setAttribute("aria-label", title === null ? "" : `${title}. Back to the topics${elsewhere ? ". A different topic needs a look" : ""}`);
       elsewhereDot.hidden = !elsewhere;
+      if (topicSeen.open !== (title !== null) || topicSeen.elsewhere !== elsewhere) {
+        Object.assign(topicSeen, { open: title !== null, elsewhere });
+        statusTip();
+      }
     },
     remove(n) {
       void ask(`Delete this topic? Its messages go from your computer and all your devices, and it stops anything it was checking on.`, "Delete topic").then((yes) => {

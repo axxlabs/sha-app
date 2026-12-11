@@ -138,9 +138,9 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
  * with one line on whether its context fits the card. */
-export function statusTip(words: string, s: Stats | null): HTMLElement {
-  const head = el("div", "tip-title", words, el("span", "tip-s", "End-to-end encrypted"));
-  if (!s) return el("div", "tip-rich", head);
+export function statusTip(words: string, s: Stats | null, note: string): HTMLElement {
+  const head = [el("div", "tip-title", words, el("span", "tip-s", "End-to-end encrypted")), ...(note ? [el("div", "tip-sub", note)] : [])];
+  if (!s) return el("div", "tip-rich", ...head);
   const load = section(
     "Load",
     s.cpu?.load !== undefined ? metered("CPU", `${s.cpu.load}%`, s.cpu.temp !== undefined ? `${s.cpu.temp}°C` : "", s.cpu.load, loadLevel(s.cpu.load)) : null,
@@ -153,7 +153,7 @@ export function statusTip(words: string, s: Stats | null): HTMLElement {
   );
   const m = s.model;
   const model = m ? modelSection(m, s) : null;
-  return el("div", "tip-rich", head, ...[load, memory, model].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
+  return el("div", "tip-rich", ...head, ...[load, memory, model].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
 }
 
 function modelSection(m: ModelHeld, s: Stats): HTMLElement {
