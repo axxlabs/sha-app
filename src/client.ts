@@ -378,6 +378,7 @@ export interface ModelHeld {
   weights?: number;
   vision?: number; // the vision projector, when the preset has one (0: its size unknown)
   vision_ram?: true;
+  layers?: { card: number; total: number };
 }
 
 const word = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -392,6 +393,8 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
     if (num(v) && v >= 0) out[k] = v;
   }
   if (m.vision_ram === true) out.vision_ram = true;
+  const l = (m.layers ?? {}) as Record<string, unknown>;
+  if (num(l.card) && num(l.total) && l.card >= 0 && l.card <= l.total) out.layers = { card: l.card, total: l.total };
   if (Array.isArray(m.kv) && m.kv.length === 2 && m.kv.every((t) => word(t, 12))) out.kv = [m.kv[0], m.kv[1]];
   return out;
 }

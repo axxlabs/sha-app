@@ -5,7 +5,7 @@
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
 import type { LiveContext, ModelHeld, Stats } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
-import { loadLevel } from "./stats";
+import { layersOnCard, loadLevel } from "./stats";
 
 const n = (v: number) => v.toLocaleString();
 /** The last call's share of its prompt found in the cache, in whole percent; null when unknown. */
@@ -168,6 +168,7 @@ function modelSection(m: ModelHeld, s: Stats): HTMLElement {
     m.name ? row("File", m.weights ? mib(m.weights) : "") : null,
     m.name ? el("div", "tip-sub", m.name) : null,
     row("Weights", card ? "card, rest in RAM" : "RAM", card && m.fit_target ? `${mib(m.fit_target)} free` : ""),
+    m.layers ? row("Layers", layersOnCard(m.layers)) : null,
     kv ? row("KV cache", kv, card ? "" : "RAM") : null,
     m.cache_ram ? row("Prompt cache", `up to ${mib(m.cache_ram)}`, "RAM") : null,
     m.vision !== undefined ? row("Vision", m.vision ? mib(m.vision) : "", card && !m.vision_ram ? "card" : "RAM") : null,
