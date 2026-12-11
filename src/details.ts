@@ -39,7 +39,7 @@ function itemsOf(a: Record<string, unknown>): string[] {
 }
 
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
- * its items, one a line; a delegate's instruction. Null: its arguments as they are. */
+ * its items, one a line; a web mission. Null: its arguments as they are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
   const a = argsOf(raw);
   if (!a) return null;
@@ -48,7 +48,7 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
     const list = items.map((x, i) => `${i + 1}. ${x}`).join("\n");
     return { label: `For each of ${plural(items.length, "item")}`, text: [String(a.instruction ?? "").trim(), list].filter(Boolean).join("\n\n") };
   }
-  if (name === "delegate") return { label: "Sub-task", text: String(a.instruction ?? "").trim() };
+  if (name === "web") return { label: "Web", text: String(a.mission ?? "").trim() };
   return null;
 }
 
@@ -57,7 +57,7 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
 function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
   if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
-  if (name === "delegate") return "Result of the sub-task";
+  if (name === "web") return "Result from the web";
   return null;
 }
 
@@ -182,7 +182,7 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
 
 type Sub = { n: number; of: number; item: string; name: string; sub: unknown };
 
-/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a `delegate`'s or a
+/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a web agent's or a
  * wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, two deep at most. */
 function subOf(raw: unknown): Sub | null {
   const sub = raw as { n?: unknown; of?: unknown; item?: unknown; name?: unknown; sub?: unknown } | undefined;
@@ -194,7 +194,7 @@ function itemOf(e: TraceEvent): Sub | null {
   return subOf(e.sub);
 }
 
-const SUB_TITLES: Record<string, string> = { delegate: "Sub-task", wakeup: "Wakeup" };
+const SUB_TITLES: Record<string, string> = { delegate: "Sub-task", web: "Web", wakeup: "Wakeup" };
 
 /** The collapsed group of one sub-task in `where`: the last one if it's the same, else a new one. */
 function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?: TraceEvent[] } {
@@ -207,7 +207,7 @@ function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?:
 }
 
 /** Add a record to an open record. A sub-task's records go under it, one collapsed group each (an item of a
- * `for_each`, a `delegate`, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
+ * `for_each`, a web agent, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
  * sub-task's own sub-tasks in groups inside its group (two levels). */
 export function addRow(body: HTMLElement, e: TraceEvent, fulls: FullResults): void {
   let where = body;

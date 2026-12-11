@@ -429,7 +429,7 @@ export interface LiveContext {
   steps?: number; // the step limit
   cuts?: number;
   unnoted?: number; // of them, cuts of results with no notes kept
-  sub?: { n: number; of: number }; // the sub-task running now: a for_each's item, or a delegate's (1 of 1)
+  sub?: { n: number; of: number }; // the sub-task running now: a for_each's item, or a web agent's (1 of 1)
   model?: string;
   history?: StepPoint[];
 }
