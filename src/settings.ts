@@ -42,7 +42,8 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     historyNote.hidden = !text;
   };
   note(client.computer ? "" : "Your computer is offline: these need it online.");
-  const notify = h("button", { class: "btn", type: "button" }, client.settings.notifications ? "On" : "Turn on");
+  const notify = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Notifications" });
+  const notifyHint = h("small", { hidden: "" });
   // Open links (links.ts): only the installed app on a phone can choose.
   const linkModes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Open links" });
   for (const [id, name] of [["app", "In the app"], ["browser", "In my browser"]] as const) {
@@ -121,7 +122,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         {},
         h("h4", {}, "This device"),
         h("div", { class: "row col-row" }, h("span", {}, "Enter key", h("small", {}, "With Sends, Shift+Enter is a new line. Ctrl/Cmd+Enter always sends.")), enterSends),
-        h("div", { class: "row" }, h("span", {}, "Notifications", h("small", {}, "They only say “New message from sha”.")), notify),
+        h("div", { class: "row" }, h("span", {}, "Notifications", h("small", {}, "They only say “New message from sha”."), notifyHint), notify),
         h("div", { class: "row col-row" }, h("span", {}, "Open links", h("small", {}, "In the installed app on a phone: over the app, or in your phone's browser.")), linkModes),
       ),
       h(
@@ -199,22 +200,40 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       clearHistory.disabled = false;
     }
   };
-  notify.onclick = async () => {
-    if (!("Notification" in window) || !("serviceWorker" in navigator) || !client.vapid) {
-      notify.textContent = "Not available here";
-      return;
-    }
-    if ((await Notification.requestPermission()) !== "granted") {
-      notify.textContent = "Blocked in browser settings";
-      return;
-    }
+  const notifyNote = (text: string) => {
+    notifyHint.textContent = text;
+    notifyHint.hidden = !text;
+  };
+  const showNotify = () => {
+    for (const o of notify.children) o.setAttribute("aria-checked", String((o === notify.lastChild) === !!client.settings.notifications));
+  };
+  const setNotifications = async (on: boolean, push: unknown) => {
+    client.settings = { ...client.settings, notifications: on };
+    await store.put("settings", client.settings);
+    await client.send({ t: "hello", name: client.identity.deviceName, version: `${APP_VERSION} (${BUILD})`, push });
+    showNotify();
+  };
+  const turnOn = async () => {
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !client.vapid) return notifyNote("Not available here");
+    if ((await Notification.requestPermission()) !== "granted") return notifyNote("Blocked in browser settings");
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlDecode(client.vapid) as BufferSource });
-    client.settings = { ...client.settings, notifications: true };
-    await store.put("settings", client.settings);
-    await client.send({ t: "hello", name: client.identity.deviceName, version: `${APP_VERSION} (${BUILD})`, push: sub.toJSON() });
-    notify.textContent = "On";
+    await setNotifications(true, sub.toJSON());
   };
+  const turnOff = async () => {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+    await (await reg?.pushManager.getSubscription())?.unsubscribe();
+    await setNotifications(false, null);
+  };
+  for (const [on, name] of [[false, "Off"], [true, "On"]] as const) {
+    const b = h("button", { type: "button", role: "radio" }, name);
+    b.onclick = async () => {
+      notifyNote("");
+      if (on !== !!client.settings.notifications) await (on ? turnOn() : turnOff());
+    };
+    notify.append(b);
+  }
+  showNotify();
   unpair.onclick = async () => {
     if (!(await ask("Unpair this device? It won't be able to reach sha any more, and its keys and cached messages will be deleted. Pair it again with a new QR code.", "Unpair"))) return;
     await client.send({ t: "revoke_device", device: client.dev });

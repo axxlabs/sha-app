@@ -676,7 +676,7 @@ export class Client {
   }
 
   private async pushField(): Promise<{ push?: unknown }> {
-    if (!this.settings.notifications || !("serviceWorker" in navigator)) return {};
+    if (!this.settings.notifications || !("serviceWorker" in navigator)) return { push: null };
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
     return sub ? { push: sub.toJSON() } : {};
