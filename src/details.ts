@@ -38,18 +38,22 @@ function itemsOf(a: Record<string, unknown>): string[] {
   return items.map((x) => x.trim()).filter(Boolean);
 }
 
+const AGENTS: Record<string, { label: string; result: string }> = {
+  web: { label: "Web", result: "Result from the web" },
+  private: { label: "Private", result: "Result from your accounts" },
+};
+
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
- * its items, one a line; a web mission. Null: its arguments as they are. */
+ * its items, one a line; an agent's mission and its items. Null: its arguments as they are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
   const a = argsOf(raw);
   if (!a) return null;
-  if (name === "for_each") {
-    const items = itemsOf(a);
-    const list = items.map((x, i) => `${i + 1}. ${x}`).join("\n");
-    return { label: `For each of ${plural(items.length, "item")}`, text: [String(a.instruction ?? "").trim(), list].filter(Boolean).join("\n\n") };
-  }
-  if (name === "web") return { label: "Web", text: String(a.mission ?? "").trim() };
-  return null;
+  const agent = AGENTS[name];
+  if (name !== "for_each" && !agent) return null;
+  const items = itemsOf(a);
+  const list = items.map((x, i) => `${i + 1}. ${x}`).join("\n");
+  const text = [String((agent ? a.mission : a.instruction) ?? "").trim(), list].filter(Boolean).join("\n\n");
+  return { label: agent ? agent.label : `For each of ${plural(items.length, "item")}`, text };
 }
 
 /** A tool row's title, where the call's own row already says what it was given (SPEC §7.4.37-39). Null: the
@@ -57,8 +61,8 @@ export function callWords(name: string, raw: unknown): { label: string; text: st
 function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
   if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
-  if (name === "web") return "Result from the web";
-  return null;
+  if (!AGENTS[name]) return null;
+  return a && itemsOf(a).length ? `Results of ${plural(itemsOf(a).length, "item")}` : AGENTS[name].result;
 }
 
 type FullRef = { topic: number; id: string; chars: number };
@@ -194,7 +198,7 @@ function itemOf(e: TraceEvent): Sub | null {
   return subOf(e.sub);
 }
 
-const SUB_TITLES: Record<string, string> = { delegate: "Sub-task", web: "Web", wakeup: "Wakeup" };
+const SUB_TITLES: Record<string, string> = { delegate: "Sub-task", web: "Web", private: "Private", wakeup: "Wakeup" };
 
 /** The collapsed group of one sub-task in `where`: the last one if it's the same, else a new one. */
 function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?: TraceEvent[] } {
