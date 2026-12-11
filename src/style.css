@@ -596,6 +596,8 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .prompt-pane .rules-count { font-variant-numeric: tabular-nums; }
 .prompt-pane .rules-state { flex: 1; min-width: 0; }
 .prompt-pane .rules-foot .btn { flex: none; min-width: 112px; }
+.prompt-pane .segmented { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: var(--s2); }
+.prompt-pane .segmented[hidden] { display: none; }
 
 /* Security (SPEC §5.7): one row per place: who, how often it asked, the trust */
 .security .places { display: flex; flex-direction: column; }

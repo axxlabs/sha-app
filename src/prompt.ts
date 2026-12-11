@@ -8,13 +8,19 @@ import { ICONS, h, icon, openSheet } from "./dom";
 export interface PromptUi {
   close(): void;
   rules(texts: Texts): void; // the texts as the computer kept them
-  prompt(parts: Part[]): void; // what the model receives, as the computer builds it
+  prompt(agents: Agent[]): void; // what each agent's model receives, as the computer builds it
 }
 
 /** A part of the prompt as the model receives it, in order (SPEC §7.4). */
 export interface Part {
   label: string;
   text: string;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+  parts: Part[];
 }
 
 /** The person's texts, by the key the computer keeps each under: Your Prompt (`text`), Wakeups (`wakeups`). */
@@ -66,7 +72,9 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
   // What the model receives: shown once the computer sends it (an older one never does), asked again after each save.
   const view = h("pre", { class: "prompt-view" });
-  const sent = h("section", { hidden: "" }, h("h4", {}, "What sha sends"), view);
+  const tabs = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Agent" });
+  const sent = h("section", { hidden: "" }, h("h4", {}, "What sha sends"), tabs, view);
+  let chosen = "";
   const fields = { text: textField(client, "Your Prompt", "text"), wakeups: textField(client, "Wakeups", "wakeups") };
   const content = h(
     "div",
@@ -89,9 +97,22 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
       }
       void client.send({ t: "prompt_request" });
     },
-    prompt(parts) {
-      view.replaceChildren(...parts.flatMap((p, i) => [h("b", {}, `${i ? "\n\n" : ""}${p.label}\n`), p.text]));
-      sent.hidden = false;
+    prompt(agents) {
+      const show = (agent: Agent) => {
+        chosen = agent.id;
+        for (const b of tabs.children) b.setAttribute("aria-checked", String(b.getAttribute("data-id") === chosen));
+        view.replaceChildren(...agent.parts.flatMap((p, i) => [h("b", {}, `${i ? "\n\n" : ""}${p.label}\n`), p.text]));
+      };
+      tabs.replaceChildren(
+        ...agents.map((agent) => {
+          const b = h("button", { type: "button", role: "radio", "data-id": agent.id }, agent.name);
+          b.onclick = () => show(agent);
+          return b;
+        }),
+      );
+      tabs.hidden = agents.length < 2;
+      sent.hidden = !agents.length;
+      if (agents.length) show(agents.find((a) => a.id === chosen) ?? agents[0]);
     },
   };
 }
