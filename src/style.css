@@ -316,10 +316,13 @@ svg { flex: none; }
 .step-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .step-chart .grid { stroke: var(--line); stroke-width: 1; }
 .step-chart path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.step-chart .fill, .tip-dot.series.fill { stroke: var(--ink); background: var(--ink); }
-.step-chart .hit, .tip-dot.series.hit { stroke: var(--accent); background: var(--accent); }
-.step-chart circle.fill { fill: var(--ink); }
-.step-chart circle.hit { fill: var(--accent); }
+.step-chart .fill, .tip-dot.series.fill { --series: var(--ink); }
+.step-chart .fill.sub, .tip-dot.series.fill.sub { --series: #E8A33D; }
+.step-chart .hit, .tip-dot.series.hit { --series: #4C8BD8; }
+.step-chart .hit.sub, .tip-dot.series.hit.sub { --series: #3FA36B; }
+.step-chart path { stroke: var(--series); }
+.step-chart circle { fill: var(--series); }
+.tip-dot.series { background: var(--series); }
 .step-chart-y, .step-chart-y0 { position: absolute; right: 0; line-height: 1; font-size: calc(10px * var(--f)); }
 .step-chart-y { top: -12px; }
 .step-chart-y0 { bottom: -10px; }

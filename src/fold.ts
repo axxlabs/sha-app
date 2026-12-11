@@ -65,7 +65,7 @@ export interface PromptMix {
   history?: StepPoint[];
 }
 
-export type StepPoint = [number, number | null];
+export type StepPoint = [number, number | null, number?];
 export const HISTORY_STEPS = 100;
 
 export function stepHistory(raw: unknown): StepPoint[] | undefined {

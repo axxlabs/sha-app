@@ -70,19 +70,21 @@ function stepChart(points: StepPoint[]): HTMLElement {
   const y = (v: number) => CHART_H - (v * CHART_H) / 100;
   const chart = svg("svg", { viewBox: `0 -2 ${CHART_W} ${CHART_H + 4}`, class: "step-chart", "aria-hidden": "true" });
   for (const v of [0, 50, 100]) chart.append(svg("line", { x1: 0, x2: CHART_W, y1: y(v), y2: y(v), class: "grid" }));
-  for (const [series, at] of [["fill", 0], ["hit", 1]] as const) {
-    const d = points
-      .map((p, i) => (p[at] === null ? "" : `${i && points[i - 1][at] !== null ? "L" : "M"}${x(i).toFixed(1)} ${y(p[at]!).toFixed(1)}`))
-      .join("");
-    chart.append(svg("path", { d, class: series }));
+  const at = (i: number, series: 0 | 1) => `${x(i).toFixed(1)} ${y(points[i][series]!).toFixed(1)}`;
+  for (const [series, n] of [["fill", 0], ["hit", 1]] as const) {
+    const d = ["", ""];
+    points.forEach((p, i) => {
+      if (p[n] !== null) d[p[2] ? 1 : 0] += i && points[i - 1][n] !== null ? `M${at(i - 1, n)}L${at(i, n)}` : `M${at(i, n)}`;
+    });
+    chart.append(svg("path", { d: d[0], class: series }), svg("path", { d: d[1], class: `${series} sub` }));
     const end = points.length - 1;
-    const v = points[end]?.[at];
-    if (v !== undefined && v !== null) chart.append(svg("circle", { cx: x(end), cy: y(v), r: 2.5, class: series }));
+    if (points[end] && points[end][n] !== null) chart.append(svg("circle", { cx: x(end), cy: y(points[end][n]!), r: 2.5, class: `${series}${points[end][2] ? " sub" : ""}` }));
   }
   const last = points[points.length - 1];
   const key = (series: string, name: string, v: number | null | undefined) =>
     el("span", "", el("i", `tip-dot series ${series}`), `${name} ${v === null || v === undefined ? "–" : `${v}%`}`);
-  const legend = el("div", "tip-legend", key("fill", "Context", last?.[0]), key("hit", "Cache hit", last?.[1]));
+  const subTask = el("span", "", el("i", "tip-dot series fill sub"), el("i", "tip-dot series hit sub"), "Sub-task");
+  const legend = el("div", "tip-legend", key("fill", "Context", last?.[0]), key("hit", "Cache hit", last?.[1]), ...(points.some((p) => p[2]) ? [subTask] : []));
   const wrap = el("div", "step-chart-wrap");
   wrap.append(chart, el("span", "step-chart-y tip-s", "100%"), el("span", "step-chart-y0 tip-s", "0"));
   return section(`Last ${HISTORY_STEPS} steps`, wrap, legend);
