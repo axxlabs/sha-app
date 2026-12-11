@@ -195,6 +195,7 @@ export interface Look {
   theme?: string;
   appearance?: "auto" | "light" | "dark";
   size?: "small" | "normal" | "large";
+  vars?: Record<string, string>;
 }
 
 export function readLook(): Look {
@@ -208,7 +209,7 @@ export function readLook(): Look {
 
 export function saveLook(look: Look): void {
   try {
-    localStorage.setItem(LOOK, JSON.stringify({ theme: look.theme, appearance: look.appearance, size: look.size }));
+    localStorage.setItem(LOOK, JSON.stringify(look));
   } catch {
     // no storage (private mode): the look comes from IndexedDB a moment later
   }

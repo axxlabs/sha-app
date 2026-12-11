@@ -3,7 +3,6 @@
 //
 // The sha app (SPEC §7.4): your topics with your own computer, one open at a time, end-to-end encrypted.
 
-import "./style.css";
 import { applyTheme } from "./themes";
 import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
@@ -33,7 +32,7 @@ import { workingLine } from "./working";
 const app = document.getElementById("app") as HTMLElement;
 
 // The look at once, from the copy kept in localStorage: this module runs before DOMContentLoaded, when Firefox
-// reads the web app manifest (themes.ts), and before the first paint. boot() applies the stored settings after.
+// reads the web app manifest (themes.ts). boot() applies the stored settings after.
 const look = readLook();
 applyTheme(look.theme, look.appearance, look.size);
 // What opens or closes fades in, shortly (motion.ts).

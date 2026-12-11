@@ -75,10 +75,12 @@ const VARS = { accent: "accent", onAccent: "on-accent", accentSoft: "accent-soft
 export function applyTheme(theme: string | undefined, mode: Appearance | undefined = "auto", size: TextSize | undefined = "large"): void {
   const stop = stopFor(theme);
   const root = document.documentElement;
+  const vars: Record<string, string> = {};
   for (const m of ["light", "dark"] as const) {
     const p = palette(stop, m);
-    for (const [k, v] of Object.entries(VARS)) root.style.setProperty(`--${m[0]}-${v}`, p[k as keyof typeof VARS]);
+    for (const [k, v] of Object.entries(VARS)) vars[`--${m[0]}-${v}`] = p[k as keyof typeof VARS];
   }
+  for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   if (mode === "light" || mode === "dark") root.dataset.mode = mode;
   else delete root.dataset.mode;
   if (size === "small" || size === "normal") root.dataset.size = size;
@@ -88,7 +90,7 @@ export function applyTheme(theme: string | undefined, mode: Appearance | undefin
     meta.content = dark ? BACKGROUND.dark : BACKGROUND.light;
   }
   current = mode;
-  saveLook({ theme: String(stop), appearance: mode, size });
+  saveLook({ theme: String(stop), appearance: mode, size, vars });
   setManifest();
   if (!watching) {
     watching = true; // on Auto, the manifest follows the system while the app is open
