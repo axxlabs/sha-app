@@ -588,6 +588,9 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .model-progress > span { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .model-progress progress { width: 96px; height: 6px; accent-color: var(--accent); }
 .cache-head { display: flex; justify-content: space-between; gap: var(--s2); }
+.segmented.two { grid-template-columns: repeat(2, 1fr); }
+.model-key input { flex: 1; min-width: 0; min-height: var(--ctl); font-size: 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); }
+.model-key .model-progress { flex: 1; }
 .note-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--s3) 0; display: flex; flex-direction: column; gap: var(--s2); }
 .note-box p { margin: 0; }
 /* Prompt (prompt.ts, SPEC §7.4): the person's three texts, each a field with its count and Save. */

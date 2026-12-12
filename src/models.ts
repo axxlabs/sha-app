@@ -3,7 +3,7 @@
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
 // computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is
 // tried first ("Trying…", Cancel); one that doesn't load leaves the one before.
-import type { ContextSize, ModelChoice, ModelDownload, ModelListing } from "./client";
+import type { ContextSize, ModelChoice, ModelDownload, ModelListing, RemoteListing } from "./client";
 import { h } from "./dom";
 
 const GB = 1e9;
@@ -31,7 +31,9 @@ export function contextTokens(n: number): string {
 /** How a model suits the computer: a label, never a block. */
 export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
 /** The `error` codes about models that Settings → Model says something about. */
-export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache"];
+export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model"];
+export const LOCAL = "local";
+export const toProvider = (agent: string, provider: string) => `Everything the ${agent} reads goes to ${provider}.`;
 
 /** What the app says for a download that failed or couldn't start. */
 export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "free">): string {
@@ -42,6 +44,8 @@ export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "fr
   if (code === "wont_fit") return "This computer can't run that model.";
   if (code === "bad_model") return "That model isn't on the computer yet.";
   if (code === "bad_cache") return "That size doesn't fit this computer.";
+  if (code === "bad_key") return "That key wasn't taken.";
+  if (code === "bad_agent_model") return "That model isn't available.";
   return "Download failed. Try again.";
 }
 
@@ -78,7 +82,28 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     cacheSlider.disabled = true;
     void go({ t: "model_cache", cache: Number(cacheSlider.value) });
   };
-  const el = h("div", {}, rows, context, vision, cache, status);
+  const local = h("div", {}, rows, context, vision, cache);
+  const remote = h("div", { hidden: "" });
+  const agents = h("div", {});
+  const told = h("p", { class: "fine", hidden: "" });
+  let tab: "local" | "remote" = "local";
+  const tabs = h("div", { class: "segmented two", role: "radiogroup", "aria-label": "Models", hidden: "" });
+  const drawTabs = () => {
+    tabs.replaceChildren(
+      ...(["local", "remote"] as const).map((id) => {
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(id === tab) }, id === "local" ? "Local" : "Remote");
+        b.onclick = () => {
+          tab = id;
+          drawTabs();
+        };
+        return b;
+      }),
+    );
+    local.hidden = tab !== "local";
+    remote.hidden = tab !== "remote";
+  };
+  drawTabs();
+  const el = h("div", {}, tabs, local, remote, agents, told, status);
   let asked = false; // a download message went out and no listing came back yet
   let last: ModelListing | null = null;
   const note = (text: string) => {
@@ -87,7 +112,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = !["model_set", "model_context", "model_vision", "model_cache"].includes(m.t as string);
+    asked = !["model_set", "model_context", "model_vision", "model_cache", "model_key", "model_agent"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -177,8 +202,65 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     cacheFine.hidden = x.want === undefined || x.want === x.value;
   }
 
+  function keyRow(id: string, name: string, set: boolean): HTMLElement {
+    const label = `${name} API key`;
+    if (set) {
+      const replace = h("button", { class: "btn", type: "button" }, "Replace");
+      const remove = h("button", { class: "btn", type: "button" }, "Remove");
+      const row = h("div", { class: "row" }, h("span", {}, label, h("small", {}, "Key set")), h("span", { class: "model-progress" }, replace, remove));
+      replace.onclick = () => row.replaceWith(keyRow(id, name, false));
+      remove.onclick = () => {
+        remove.disabled = true;
+        void go({ t: "model_key", provider: id, key: "" });
+      };
+      return row;
+    }
+    const entry = h("input", { type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": label }) as HTMLInputElement;
+    const save = h("button", { class: "btn", type: "button" }, "Save");
+    save.onclick = () => {
+      const key = entry.value.trim();
+      entry.value = "";
+      if (!key) return;
+      save.disabled = true;
+      void go({ t: "model_key", provider: id, key });
+    };
+    return h("div", { class: "row col-row model-key" }, h("span", {}, label), h("span", { class: "model-progress" }, entry, save));
+  }
+
+  function showRemote(r: RemoteListing) {
+    tabs.hidden = false;
+    remote.replaceChildren(
+      ...r.providers.flatMap((p) => [
+        keyRow(p.id, p.name, p.key),
+        ...p.models.map((x) => {
+          const about = [x.window ? `${x.window >= 2 ** 20 ? `${Math.round(x.window / 2 ** 20)}M` : `${Math.round(x.window / 1024)}k`} context` : "", x.images ? "" : "No images"].filter(Boolean).join(" · ");
+          return h("div", { class: "row model-row" }, h("span", {}, x.name, ...(about ? [h("small", {}, about)] : [])));
+        }),
+      ]),
+    );
+    const choices: [string, string, string][] = [[LOCAL, "Local", ""], ...r.providers.flatMap((p) => p.models.map((x): [string, string, string] => [`${p.id}/${x.id}`, x.name, p.name]))];
+    agents.replaceChildren(
+      h("p", { class: "fine" }, "Model of each agent"),
+      ...r.agents.map((a) => {
+        const pick = h("select", { "aria-label": `${a.name} model` }) as HTMLSelectElement;
+        for (const [id, label] of choices) pick.append(h("option", { value: id }, label));
+        if (!choices.some(([id]) => id === a.model)) pick.append(h("option", { value: a.model }, a.model));
+        pick.value = a.model;
+        pick.onchange = () => {
+          const provider = choices.find(([id]) => id === pick.value)?.[2];
+          told.textContent = a.model === LOCAL && provider ? toProvider(a.name, provider) : "";
+          told.hidden = !told.textContent;
+          pick.disabled = true;
+          void go({ t: "model_agent", agent: a.id, model: pick.value });
+        };
+        return h("div", { class: "row" }, h("span", {}, a.name), pick);
+      }),
+    );
+  }
+
   function show(m: ModelListing) {
     last = m;
+    if (m.remote) showRemote(m.remote);
     asked = false;
     showContext(m);
     showVision(m);

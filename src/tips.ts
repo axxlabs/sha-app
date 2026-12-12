@@ -3,7 +3,7 @@
 // The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
-import type { LiveContext, ModelHeld, Stats } from "./client";
+import type { LiveContext, ModelHeld, RemoteUse, Stats } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
 import { layersOnCard, loadLevel } from "./stats";
 
@@ -141,7 +141,9 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
  * with one line on whether its context fits the card. */
 export function statusTip(words: string, s: Stats | null, note: string): HTMLElement {
-  const head = [el("div", "tip-title", words, el("span", "tip-s", "End-to-end encrypted")), ...(note ? [el("div", "tip-sub", note)] : [])];
+  const providers = [...new Set((s?.remote ?? []).map((r) => r.provider))];
+  const secure = ["End-to-end encrypted", ...(providers.length ? [`Remote: ${providers.join(", ")}`] : [])].join(" · ");
+  const head = [el("div", "tip-title", words, el("span", "tip-s", secure)), ...(note ? [el("div", "tip-sub", note)] : [])];
   if (!s) return el("div", "tip-rich", ...head);
   const load = section(
     "Load",
@@ -155,7 +157,20 @@ export function statusTip(words: string, s: Stats | null, note: string): HTMLEle
   );
   const m = s.model;
   const model = m ? modelSection(m, s) : null;
-  return el("div", "tip-rich", ...head, ...[load, memory, model].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
+  const remote = (s.remote ?? []).map(remoteSection);
+  return el("div", "tip-rich", ...head, ...[load, memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
+}
+
+function remoteSection(r: RemoteUse): HTMLElement {
+  return section(
+    "Remote model",
+    el("div", "tip-name", `${r.provider} · ${r.model}`),
+    row("Window", `${Math.round(r.window / 1024)}k`),
+    row("Agents", r.agents.join(", ")),
+    row("Tokens in", n(r.in)),
+    row("Cached", n(r.cached)),
+    row("Tokens out", n(r.out)),
+  );
 }
 
 function modelSection(m: ModelHeld, s: Stats): HTMLElement {

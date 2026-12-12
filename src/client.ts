@@ -277,7 +277,33 @@ export interface ModelCache {
   want?: number;
 }
 
+export interface RemoteModel {
+  id: string;
+  name: string;
+  images: boolean;
+  window: number;
+}
+
+export interface RemoteProvider {
+  id: string;
+  name: string;
+  key: boolean;
+  models: RemoteModel[];
+}
+
+export interface AgentModel {
+  id: string;
+  name: string;
+  model: string;
+}
+
+export interface RemoteListing {
+  providers: RemoteProvider[];
+  agents: AgentModel[];
+}
+
 export interface ModelListing {
+  remote?: RemoteListing;
   current: string;
   choices: ModelChoice[];
   download?: ModelDownload;
@@ -291,7 +317,7 @@ const bytes = (v: unknown): number | undefined => (typeof v === "number" && Numb
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown; cache?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown; cache?: unknown; remote?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -336,7 +362,30 @@ export function modelChoices(raw: unknown): ModelListing {
     out.cache = { value: cache.value, max: cache.max };
     if (mib(cache.want)) out.cache.want = cache.want;
   }
+  const remote = remoteListing(m.remote);
+  if (remote) out.remote = remote;
   return out;
+}
+
+const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => !!x && typeof x === "object") : []);
+
+function remoteListing(raw: unknown): RemoteListing | undefined {
+  const r = (raw ?? null) as { providers?: unknown; agents?: unknown } | null;
+  if (!r || !Array.isArray(r.providers) || !Array.isArray(r.agents)) return undefined;
+  const providers = list(r.providers)
+    .filter((p) => word(p.id, 32) && word(p.name, 64))
+    .map((p) => ({
+      id: p.id as string,
+      name: p.name as string,
+      key: p.key === true,
+      models: list(p.models)
+        .filter((x) => word(x.id, 64) && word(x.name, 64))
+        .map((x) => ({ id: x.id as string, name: x.name as string, images: x.images === true, window: count(x.window) ? x.window : 0 })),
+    }));
+  const agents = list(r.agents)
+    .filter((a) => word(a.id, 32) && word(a.name, 64) && word(a.model, 100))
+    .map((a) => ({ id: a.id as string, name: a.name as string, model: a.model as string }));
+  return { providers, agents };
 }
 
 /** One record of the task behind a message (SPEC §3.8, ⋯ → Show details): a model call, a tool, a check… */
@@ -374,7 +423,18 @@ export interface Stats {
   mem?: { used: number; total: number };
   gpu?: { load: number; temp: number; mem: number; mem_total: number };
   model?: ModelHeld;
+  remote?: RemoteUse[];
   busy?: true;
+}
+
+export interface RemoteUse {
+  provider: string;
+  model: string;
+  window: number;
+  agents: string[];
+  in: number;
+  cached: number;
+  out: number;
 }
 
 /** What the model server holds (SPEC §7.4.129-135): its preset and how it was loaded. Sizes in MiB. */
@@ -426,6 +486,10 @@ export function stats(raw: unknown): Stats {
   if (num(gpu.load) && num(gpu.temp) && num(gpu.mem) && num(gpu.mem_total)) out.gpu = { load: gpu.load, temp: gpu.temp, mem: gpu.mem, mem_total: gpu.mem_total };
   const model = modelHeld(m.model);
   if (model) out.model = model;
+  const remote = list((raw as { remote?: unknown } | null)?.remote)
+    .filter((x) => word(x.provider, 64) && word(x.model, 64) && count(x.window) && count(x.in) && count(x.cached) && count(x.out) && Array.isArray(x.agents))
+    .map((x) => ({ provider: x.provider as string, model: x.model as string, window: x.window as number, agents: (x.agents as unknown[]).filter((a): a is string => word(a, 64)), in: x.in as number, cached: x.cached as number, out: x.out as number }));
+  if (remote.length) out.remote = remote;
   if ((raw as { busy?: unknown } | null)?.busy === true) out.busy = true;
   return out;
 }

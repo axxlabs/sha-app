@@ -739,7 +739,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       browserUi?.frame(f);
     },
     stats(s) {
-      loadLines = [...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model) : [])];
+      loadLines = [...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model) : []), ...(s.remote ?? []).map((r) => `${r.provider} ${r.model}: ${r.agents.join(", ")}`)];
       lastStats = s;
       statusTip();
     },
