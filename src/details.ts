@@ -41,6 +41,8 @@ function itemsOf(a: Record<string, unknown>): string[] {
 const AGENTS: Record<string, { label: string; result: string }> = {
   web: { label: "Web", result: "Result from the web" },
   private: { label: "Private", result: "Result from your accounts" },
+  private_read: { label: "Private reader", result: "Read from your accounts" },
+  private_write: { label: "Private writer", result: "Done in your accounts" },
 };
 
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
@@ -198,7 +200,14 @@ function itemOf(e: TraceEvent): Sub | null {
   return subOf(e.sub);
 }
 
-const SUB_TITLES: Record<string, string> = { delegate: "Sub-task", web: "Web", private: "Private", wakeup: "Wakeup" };
+const SUB_TITLES: Record<string, string> = {
+  delegate: "Sub-task",
+  web: "Web",
+  private: "Private",
+  private_read: "Private reader",
+  private_write: "Private writer",
+  wakeup: "Wakeup",
+};
 
 /** The collapsed group of one sub-task in `where`: the last one if it's the same, else a new one. */
 function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?: TraceEvent[] } {
