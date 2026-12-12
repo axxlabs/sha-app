@@ -116,7 +116,8 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
   let meta = "";
   if (e.kind === "model") {
     // `side`: a question of the computer's own at the end of the prompt (what to keep before a cut, SPEC §4)
-    title = `Model · ${String(e.model ?? "")}${e.side === "notes" ? " · asked what to keep" : ""}`;
+    const asked: Record<string, string> = { notes: " · asked what to keep", inspector: " · safety inspector" };
+    title = `Model · ${String(e.model ?? "")}${asked[String(e.side)] ?? ""}`;
     const t = (e.timings ?? {}) as Record<string, number>;
     meta = [
       seconds(e.ms),
