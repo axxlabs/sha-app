@@ -31,8 +31,11 @@ export function contextTokens(n: number): string {
 /** How a model suits the computer: a label, never a block. */
 export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
 /** The `error` codes about models that Settings → Model says something about. */
-export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model"];
+export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model", "bad_remote_context"];
 export const LOCAL = "local";
+export const REMOTE_CONTEXT_HELP = "Bigger: fewer cuts, each step costs more.";
+const between = (min: number, max: number) => `Between ${min}k and ${max}k.`;
+let remoteRange = "";
 export const toProvider = (agent: string, provider: string) => `Everything the ${agent} reads goes to ${provider}.`;
 
 /** What the app says for a download that failed or couldn't start. */
@@ -46,6 +49,7 @@ export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "fr
   if (code === "bad_cache") return "That size doesn't fit this computer.";
   if (code === "bad_key") return "That key wasn't taken.";
   if (code === "bad_agent_model") return "That model isn't available.";
+  if (code === "bad_remote_context") return remoteRange || "Out of range.";
   return "Download failed. Try again.";
 }
 
@@ -112,7 +116,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = !["model_set", "model_context", "model_vision", "model_cache", "model_key", "model_agent"].includes(m.t as string);
+    asked = !["model_set", "model_context", "model_vision", "model_cache", "model_key", "model_agent", "model_remote_context"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -227,6 +231,25 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     return h("div", { class: "row col-row model-key" }, h("span", {}, label), h("span", { class: "model-progress" }, entry, save));
   }
 
+  function contextRow(c: NonNullable<RemoteListing["context"]>): HTMLElement {
+    remoteRange = between(c.min, c.max);
+    const entry = h("input", { type: "number", inputmode: "numeric", min: String(c.min), max: String(c.max), step: "1", value: String(c.value), "aria-label": "Remote context in k" }) as HTMLInputElement;
+    const save = h("button", { class: "btn", type: "button" }, "Save");
+    const fine = h("small", {}, REMOTE_CONTEXT_HELP);
+    save.onclick = () => {
+      const k = Number(entry.value);
+      if (!Number.isInteger(k) || k < c.min || k > c.max) {
+        fine.textContent = remoteRange;
+        return;
+      }
+      fine.textContent = REMOTE_CONTEXT_HELP;
+      if (k === c.value) return;
+      save.disabled = true;
+      void go({ t: "model_remote_context", context: k });
+    };
+    return h("div", { class: "row col-row model-key" }, h("span", {}, "Context", fine), h("span", { class: "model-progress" }, entry, h("span", {}, "k"), save));
+  }
+
   function showRemote(r: RemoteListing) {
     tabs.hidden = false;
     remote.replaceChildren(
@@ -237,6 +260,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
           return h("div", { class: "row model-row" }, h("span", {}, x.name, ...(about ? [h("small", {}, about)] : [])));
         }),
       ]),
+      ...(r.context ? [contextRow(r.context)] : []),
     );
     const choices: [string, string, string][] = [[LOCAL, "Local", ""], ...r.providers.flatMap((p) => p.models.map((x): [string, string, string] => [`${p.id}/${x.id}`, x.name, p.name]))];
     agents.replaceChildren(
