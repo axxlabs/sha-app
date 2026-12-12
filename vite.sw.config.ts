@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The service worker is built on its own, as one classic script at /sw.js (all imports inlined).
 import { defineConfig } from "vite";

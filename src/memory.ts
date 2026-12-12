@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Memory (SPEC §7.4): the knowledge database sha keeps about the person, newest first, to read only. sha adds and
 // deletes entries itself; the computer sends the list again after each change, so the open pane follows.

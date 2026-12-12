@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
 // The device side of the protocol (SPEC §6.3–§6.6): QR pairing, the authenticated connection to the gateway,

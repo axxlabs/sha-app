@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Bottom first, for everything that scrolls (SPEC §7.4.46-47, 2026-12-06): at the bottom when something
 // changes, it stays at the bottom; anywhere else, what's on screen stays exactly where it is, whatever grows above

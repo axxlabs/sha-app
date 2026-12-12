@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 Axxlabs Limited
 # Build and publish the app for one channel (SPEC §7.4, §10.2), from the public repo:
 #   sha-app-update release                   the newest signed release-N tag above the published one → /srv/sha-app,

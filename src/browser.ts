@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The Browser panel (SPEC §5.8, §7.4 "Browser panel"): the page of the person's own browser on their computer, as
 // images, while the panel is open and the app on screen. A sheet or the pane, as the other items of the menu. Each

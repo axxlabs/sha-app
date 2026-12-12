@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 Axxlabs Limited
 # Create the sha app's own server on Hetzner Cloud (SPEC §7.4), separate from the gateway's. Needs `hcloud` with the project selected.
 #   deploy/hetzner/create.sh <ssh-key-name> [server-name] [type] [location]

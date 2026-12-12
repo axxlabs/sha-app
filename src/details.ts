@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Each run's full record (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
 import { type Client, type FullResultPart, type TraceEvent, traceTime } from "./client";

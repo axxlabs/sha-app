@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
 // computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Feedback (SPEC §7.4.80, §7.7): the problem report, in a pane of its own from the menu. The menu shows it only
 // while the gateway takes reports: the sync says `reports` (SPEC §7.7.11).

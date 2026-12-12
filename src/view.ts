@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The chat view (SPEC §4.1, §7.4). `items` is the only state; draw() derives everything shown from it: with no
 // topic open, the list of topics, oldest to newest by their last message, grouped by day, then Needs input, one

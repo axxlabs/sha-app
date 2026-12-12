@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
 // The look (SPEC §7.4): one colour from the slider (hue.ts), an appearance and a text size. The colour's palette, for

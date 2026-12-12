@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Prompt (SPEC §3.5.19-38, §7.4.152-157): the person's two texts, kept on the computer, in a panel of its own. Your
 // Prompt, at the top of each topic; Wakeups, at the top of each wakeup.

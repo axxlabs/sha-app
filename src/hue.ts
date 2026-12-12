@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The colour slider (SPEC §7.4): one position makes the whole palette. Position 0 is grey; then the hues as pastels;
 // then the hues again, saturated. Each palette is computed in OKLCH (even lightness across hues), brought into

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where

@@ -40,5 +40,5 @@ See `SECURITY.md`. The protocol code hasn't had an external review yet.
 
 ## Licence
 
-Copyright (C) 2026 Axxlabs Limited. GNU Affero General Public License, version 3 or (at your option) any later
-version: see `LICENSE`.
+Copyright (C) 2026 Axxlabs Limited. PolyForm Noncommercial License 1.0.0: see `LICENSE`. Free for personal use.
+Commercial use needs a licence: hello@axxlabs.ai.

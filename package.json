@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "sha, a self-hosted assistant: the end-to-end encrypted chat app",
-  "license": "AGPL-3.0-or-later",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

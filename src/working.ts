@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The working line (SPEC §7.4.27): three dots and one random word, "Mining…", picked at random for each run and
 // changed at most every 8 s while it works, with the fade of what changes (motion.ts). Its name stays "Working".

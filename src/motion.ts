@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // What opens or closes shows with a short fade (SPEC §7.4.92-93): the list and a topic (view.ts), and anything
 // shown by its `hidden` or `open` attribute (a <details>, a folded action list, the ⋯ menu, the filter, a sheet).

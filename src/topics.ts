@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // A topic that checks on its own (SPEC §7.4.10-25): under its title, a strip with when it wakes next,
 // how often and until what, and Run now, Edit and Stop; the person's own actions, so no card.

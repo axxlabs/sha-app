@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Settings (SPEC §7.4).
 import { APPEARANCES, SIZES, applyTheme, stopFor } from "./themes";
@@ -164,7 +164,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
           h("code", { class: "fp" }, client.identity.fp ? shortFingerprint(client.identity.fp) : "—"),
         ),
       ),
-      h("p", { class: "fine" }, `sha ${APP_VERSION} (${BUILD}) · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source (AGPL-3.0)")),
+      h("p", { class: "fine" }, `sha ${APP_VERSION} (${BUILD}) · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source")),
     );
   const { shut } = openSheet("Settings", content, () => {
     connect.close();
