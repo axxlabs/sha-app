@@ -372,6 +372,24 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   filterBox.addEventListener("blur", () => {
     if (!filterBox.value) filterBar.hidden = true;
   });
+  const FILTER_PULL_PX = 48;
+  let filterPull = 0;
+  let touchY = 0;
+  let filterTop = 0;
+  scroller.addEventListener("scroll", () => (filterTop = scroller.scrollTop), { passive: true });
+  const pullFilter = (delta: number) => {
+    filterPull = Math.sign(delta) === Math.sign(filterPull) ? filterPull + delta : delta;
+    if (filterPull > 0 && Math.max(filterTop, scroller.scrollTop) > 0) filterPull = 0;
+    if (filterPull >= FILTER_PULL_PX) filterBar.hidden = false;
+    if (filterPull <= -FILTER_PULL_PX && !filterBox.value && document.activeElement !== filterBox) filterBar.hidden = true;
+  };
+  scroller.addEventListener("wheel", (e) => pullFilter(-e.deltaY * (e.deltaMode ? 16 : 1)), { passive: true });
+  scroller.addEventListener("touchstart", (e) => (touchY = e.touches[0]!.clientY), { passive: true });
+  scroller.addEventListener("touchmove", (e) => {
+    const y = e.touches[0]!.clientY;
+    pullFilter(y - touchY);
+    touchY = y;
+  }, { passive: true });
   // Before find.ts's own: a hidden field takes no focus.
   document.addEventListener(
     "keydown",
