@@ -147,9 +147,6 @@ export function actTexts(all: Item[]): Map<string, ActState> {
   return out;
 }
 
-/** A group of action lines longer than this folds to its newest line (SPEC §7.4.34). */
-export const FOLD_OVER = 3;
-
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
   const els = new Map<number, HTMLElement>();
@@ -536,10 +533,6 @@ export function chatView(d: ViewDeps) {
     return el;
   }
 
-  // A group of more than 3 action lines folds (SPEC §7.4.34): "N more", then the group's newest line, which follows
-  // the run as it goes on. A press shows the other lines, with the fade of what opens (motion.ts); a second press
-  // folds them again. Each group keeps its choice, by its first line. A run's row right after the group ends its
-  // opened list (SPEC §7.4.37); alone, it shows.
   const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .act-more[aria-expanded='true'], .task-edit .quiet") ?? [])];
   const unfolded = new WeakSet<HTMLElement>();
   const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement }>();
@@ -558,12 +551,19 @@ export function chatView(d: ViewDeps) {
       const group = want.slice(i, j) as HTMLElement[];
       const tail = isRow(want[j]) ? [want[j] as HTMLElement] : [];
       i = j + tail.length;
-      if (group.length <= FOLD_OVER) {
-        for (const g of [...group, ...tail]) g.hidden = false;
+      const lines = group.flatMap((g) => [g, ...g.querySelectorAll<HTMLElement>(".act")]);
+      const first = group[0];
+      const folded = lines.length > 1 && !unfolded.has(first);
+      const newest = lines.reduce((a, b) => (Number(b.dataset.seq) > Number(a.dataset.seq) ? b : a));
+      for (const l of lines) {
+        l.hidden = folded && !l.contains(newest);
+        l.classList.toggle("via", folded && l !== newest && l.contains(newest));
+      }
+      for (const r of tail) r.hidden = folded;
+      if (lines.length === 1) {
         out.push(...group, ...tail);
         continue;
       }
-      const first = group[0];
       let f = folders.get(first);
       if (!f) {
         const button = document.createElement("button");
@@ -583,13 +583,10 @@ export function chatView(d: ViewDeps) {
         };
         folders.set(first, (f = { button, words }));
       }
-      const shown = unfolded.has(first);
-      const rest = group.length - 1;
-      f.button.setAttribute("aria-expanded", String(shown));
-      f.words.textContent = shown ? "Fewer" : `${rest} more`;
-      f.button.setAttribute("aria-label", shown ? "Show only the newest action line" : `Show ${rest} more action lines`);
-      group.forEach((g, k) => (g.hidden = !shown && k < group.length - 1));
-      for (const r of tail) r.hidden = !shown;
+      const rest = lines.length - 1;
+      f.button.setAttribute("aria-expanded", String(!folded));
+      f.words.textContent = folded ? `${rest} more` : "Fewer";
+      f.button.setAttribute("aria-label", folded ? `Show ${rest} more action lines` : "Show only the newest action line");
       out.push(f.button, ...group, ...tail);
     }
     return out;
