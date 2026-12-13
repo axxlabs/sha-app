@@ -301,6 +301,12 @@ svg { flex: none; }
 .tip-v { text-align: right; white-space: nowrap; }
 .tip-s { text-align: right; white-space: nowrap; color: var(--muted); font-size: calc(12px * var(--f)); }
 .tip-name { font-weight: 600; overflow-wrap: anywhere; }
+.tip-tok { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 3.4em); column-gap: 8px; align-items: baseline; }
+.tip-tok.tip-s > span { text-align: right; }
+.tip-agent { flex-direction: column; align-items: flex-start; gap: 0; }
+.tip-agent small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(11px * var(--f)); }
+.tip-total { font-weight: 600; }
+.tip-total .tip-k { color: inherit; }
 .tip-sub { margin-top: -2px; font-size: calc(12px * var(--f)); color: var(--muted); overflow-wrap: anywhere; }
 .tip-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .tip-meter, .tip-stack { grid-column: 1 / -1; display: flex; height: 6px; margin: 2px 0 4px; border-radius: 3px; background: var(--fill); overflow: hidden; }

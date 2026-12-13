@@ -746,6 +746,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     context(c) {
       view.context(c);
     },
+    usage(topic, u) {
+      view.usage(topic, u);
+    },
     idle(seconds) {
       setIdleAfter(seconds);
     },

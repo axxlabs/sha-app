@@ -9,9 +9,9 @@ import { longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { fadeIn } from "./motion";
-import { barTip } from "./tips";
+import { barTip, tokenTotal } from "./tips";
 import type { Item } from "./store";
-import type { LiveContext } from "./client";
+import type { LiveContext, Usage } from "./client";
 
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
@@ -62,7 +62,7 @@ export function cacheHit(c: { cached?: number; new?: number } | undefined): numb
 /** The context bar's tip (SPEC §7.4.40-42): the total and every part of the window, then, from a task's
  * latest model call, its cache, speeds, step and the sub-task running. `stored`: the topic's
  * latest request, its last call's cache, for when no call came since the computer started (SPEC §7.4.128). */
-export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix): string[] {
+export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix, usage?: Usage): string[] {
   const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
   const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
   const out = [
@@ -72,6 +72,11 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
   const call = c ?? stored; // no call since the computer started: the one kept with the topic (SPEC §7.4.128)
   const hit = cacheHit(call);
   if (hit !== null) out.push(`Last call: cached ${call!.cached!.toLocaleString()}, new ${call!.new!.toLocaleString()} (${hit}% hit)`);
+  const said = (v?: number) => (v === undefined ? "not reported" : v.toLocaleString());
+  for (const [name, rows] of [["Request tokens", usage?.request], ["Topic tokens", usage?.all]] as const) {
+    const t = rows?.length ? tokenTotal(rows) : null;
+    if (t) out.push(`${name}: new ${said(t.in)}, cached ${said(t.cached)}, out ${said(t.out)}`);
+  }
   if (!c) return out;
   const speeds = [c.read !== undefined ? `reading ${c.read.toLocaleString()} tok/s` : "", c.write !== undefined ? `writing ${c.write.toLocaleString()} tok/s` : ""].filter(Boolean).join(", ");
   if (speeds) out.push(speeds[0].toUpperCase() + speeds.slice(1));
@@ -158,6 +163,7 @@ export function chatView(d: ViewDeps) {
   const replyRows = new Map<number, HTMLElement>(); // quick replies, by the message's seq
   const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
   const lives = new Map<number, LiveContext>(); // each topic's latest model call, from the computer (SPEC §7.4)
+  const usages = new Map<number, Usage>();
   let syncedAt = 0; // the last item it was made at: a cached `topic` item up to it never beats it (SPEC §6.6)
   const frame = d.frame ?? ((fn: () => void) => requestAnimationFrame(fn));
   let open: number | null = null;
@@ -609,8 +615,8 @@ export function chatView(d: ViewDeps) {
       el.append(bar);
       bars.set(t.n, (b = { el, bar }));
     }
-    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt)].join("; "); // its number first (SPEC §7.4)
-    tip(b.el, barTip(t.n, size, parts, c, t.prompt)); // drawn, wherever on the bar it's hovered or tapped
+    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt, usages.get(t.n))].join("; "); // its number first (SPEC §7.4)
+    tip(b.el, barTip(t.n, size, parts, c, t.prompt, usages.get(t.n))); // drawn, wherever on the bar it's hovered or tapped
     b.el.setAttribute("aria-label", full);
     const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];
     b.bar.replaceChildren(
@@ -862,7 +868,12 @@ export function chatView(d: ViewDeps) {
     /** A topic's latest model call (SPEC §7.4.40-42): its bar follows, mid-task too. */
     context(c: LiveContext): void {
       lives.set(c.topic, c);
+      if (c.usage) usages.set(c.topic, c.usage);
       if (c.topic === open) invalidate();
+    },
+    usage(topic: number, u: Usage): void {
+      usages.set(topic, u);
+      if (topic === open) invalidate();
     },
     /** The person may be looking again (the window got the focus back): what's on screen is seen. */
     look: seeSoon,

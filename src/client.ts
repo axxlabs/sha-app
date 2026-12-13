@@ -514,9 +514,40 @@ export interface LiveContext {
   sub?: { n: number; of: number }; // the sub-task running now: a for_each's item, or a web agent's (1 of 1)
   model?: string;
   history?: StepPoint[];
+  usage?: Usage;
+}
+
+export interface TokenRow {
+  agent: string;
+  model: string;
+  in?: number;
+  cached?: number;
+  out?: number;
+}
+
+export interface Usage {
+  request: TokenRow[];
+  all: TokenRow[];
 }
 
 const count = (v: unknown): v is number => num(v) && v >= 0;
+
+function tokenRows(raw: unknown): TokenRow[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((r): r is Record<string, unknown> => !!r && typeof r.agent === "string" && r.agent.length <= 32 && typeof r.model === "string" && r.model.length <= 128)
+    .map((r) => {
+      const row: TokenRow = { agent: r.agent as string, model: r.model as string };
+      for (const k of ["in", "cached", "out"] as const) if (count(r[k])) row[k] = r[k] as number;
+      return row;
+    });
+}
+
+export function usageOf(raw: unknown): Usage | undefined {
+  const u = raw as Record<string, unknown> | null;
+  if (!u || typeof u !== "object" || (!Array.isArray(u.request) && !Array.isArray(u.all))) return undefined;
+  return { request: tokenRows(u.request), all: tokenRows(u.all) };
+}
 
 /** The computer's `context`, keeping only well-formed fields (an unknown one is dropped, a newer computer's). */
 export function liveContext(raw: unknown): LiveContext | null {
@@ -530,6 +561,8 @@ export function liveContext(raw: unknown): LiveContext | null {
   if (typeof m.model === "string" && m.model.length <= 128) out.model = m.model;
   const history = stepHistory(m.history);
   if (history) out.history = history;
+  const usage = usageOf(m.usage);
+  if (usage) out.usage = usage;
   return out;
 }
 
@@ -627,6 +660,7 @@ export interface Events {
   fullResult?(part: FullResultPart): void;
   stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4.43)
   context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4.40-42)
+  usage?(topic: number, u: Usage): void;
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
   idle?(seconds: number): void; // how long checks wait for no one using sha (SPEC §3.4), as the computer says
   browserState?(s: BrowserState): void; // the Browser panel's page and whether it takes input (SPEC §5.8)
@@ -812,6 +846,10 @@ export class Client {
         for (const v of Array.isArray(msg.context) ? msg.context : []) {
           const ctx = liveContext(v);
           if (ctx) this.on.context?.(ctx);
+        }
+        for (const v of Array.isArray(msg.usage) ? msg.usage : []) {
+          const u = usageOf(v);
+          if (u && count(v.topic)) this.on.usage?.(v.topic, u);
         }
         this.on.reports?.(msg.reports === true); // Feedback in the menu (SPEC §7.7.11)
         // A new device's days come in pages (SPEC §6.6): ask for the one before the oldest item until the window is full.
