@@ -835,7 +835,7 @@ export function chatView(d: ViewDeps) {
       for (const [seq, it] of items) if (which(it)) els.delete(seq);
       invalidate();
     },
-    oldest: () => (items.size ? Math.min(...items.keys()) : Infinity),
+    oldest: (n?: number) => Math.min(...[...items.values()].filter((it) => n === undefined || it.topic === n).map((it) => it.seq)),
     /** Topic n was seen up to seq, on another device or as the computer keeps it. */
     seen(n: number, seq: number): void {
       if (seq <= (seenHere.get(n) ?? 0)) return;

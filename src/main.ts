@@ -398,6 +398,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (SPEC §6.6: sent again at each sync)
   let behind = new Map<number, number>(); // topic → the topic its message waits for (SPEC §4.1)
   let historyStart = 1; // the first message the computer still holds (SPEC §3.8.10-15)
+  const wholeTopics = new Set<number>();
+  const askingTopics = new Set<number>();
+  function askTopic(n: number | null): void {
+    if (n === null || wholeTopics.has(n) || askingTopics.has(n) || !client.computer) return;
+    askingTopics.add(n);
+    const held = view.oldest(n);
+    void client.send({ t: "history_request", topic: n, before: held === Infinity ? client.last + 1 : held, limit: 50 });
+  }
   // The chat view (src/view.ts): the items are its only state, and it draws everything from them.
   const view = chatView({
     col,
@@ -433,6 +441,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       input.placeholder = n ? "Reply" : "New topic";
       switchDraft(n ?? 0);
       queueMicrotask(showStop); // Stop shows only in the topic sha works in
+      askTopic(n);
     },
     see(n, seq) {
       void client.send({ t: "seen", topic: n, seq });
@@ -666,7 +675,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     status(s) {
       setStatus(s.connected, s.computer);
       browserUi?.online(s.computer);
-      if (s.computer) watchStats(); // a reconnected computer has forgotten who's watching
+      if (s.computer) {
+        watchStats(); // a reconnected computer has forgotten who's watching
+        askingTopics.clear();
+        askTopic(view.opened());
+      }
       if (s.computer && !askedAccounts) {
         askedAccounts = true;
         void client.send({ t: "connections_request" });
@@ -677,9 +690,15 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         if (note) note.textContent = s.computer ? "Sending…" : "Waiting for your computer";
       }
     },
-    history(older) {
+    history(older, topic, more) {
       view.add(older); // the view keeps what's on screen in place as older messages go in above
-      loadingOlder = false;
+      if (topic === undefined) {
+        loadingOlder = false;
+        return;
+      }
+      askingTopics.delete(topic);
+      if (more) askTopic(topic);
+      else wholeTopics.add(topic);
     },
     historyStart(start) {
       historyStart = Math.max(historyStart, start);

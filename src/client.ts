@@ -638,7 +638,7 @@ const behinds = (list: unknown): Behind[] =>
 export interface Events {
   item(it: Item, live: boolean): void;
   status(s: { connected: boolean; computer: boolean }): void;
-  history(items: Item[]): void;
+  history(items: Item[], topic?: number, more?: boolean): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
   knowledge?(entries: Entry[]): void; // Memory: the knowledge database, on asking and after each change (SPEC §7.4)
@@ -876,7 +876,7 @@ export class Client {
         break;
       }
       case "history":
-        this.on.history((msg.items ?? []) as Item[]);
+        this.on.history((msg.items ?? []) as Item[], count(msg.topic) ? msg.topic : undefined, msg.more === true);
         break;
       case "rules":
         this.on.rules?.(texts(msg));
