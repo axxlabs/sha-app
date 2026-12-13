@@ -33,7 +33,7 @@ export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this c
 /** The `error` codes about models that Settings → Model says something about. */
 export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model", "bad_remote_context"];
 export const LOCAL = "local";
-export const REMOTE_CONTEXT_HELP = "Bigger: fewer cuts, each step costs more.";
+export const REMOTE_CONTEXT_HELP = "Bigger: longer topics, each step costs more.";
 const between = (min: number, max: number) => `Between ${min}k and ${max}k.`;
 let remoteRange = "";
 export const toProvider = (agent: string, provider: string) => `Everything the ${agent} reads goes to ${provider}.`;

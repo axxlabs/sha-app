@@ -150,19 +150,6 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
     title = `${e.error ? "\u2717 " : ""}${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · didn't work" : ""}`;
     const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
     parts.push(named ? null : block("Arguments", e.args, false), opened, resultBlock(e, fulls));
-  } else if (e.kind === "cut") {
-    // The prompt outgrew its budget (SPEC §4.2.7-10): older results became their first lines
-    const cut = Array.isArray(e.results) ? (e.results as unknown[]).map(String) : [];
-    title = "Prompt cut";
-    meta = [
-      cut.length ? `${cut.length} older result${cut.length === 1 ? "" : "s"} (${cut.join(", ")})` : "",
-      e.turns ? "older messages of the topic" : "",
-      typeof e.before === "number" && typeof e.after === "number" ? `~${e.before.toLocaleString()} → ~${e.after.toLocaleString()} tokens` : "",
-      cut.length && typeof e.notes === "string" && !e.notes.trim() ? "no notes" : "", // cut anyway (SPEC §4.2)
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    parts.push(block("Notes kept", e.notes));
   } else if (e.kind === "check") {
     title = "Check";
     meta = `Sent the draft back: ${CHECKS[String(e.name)] ?? String(e.name)}`;
