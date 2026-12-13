@@ -43,6 +43,7 @@ const AGENTS: Record<string, { label: string; result: string }> = {
   private: { label: "Private", result: "Result from your accounts" },
   private_read: { label: "Private reader", result: "Read from your accounts" },
   private_write: { label: "Private writer", result: "Done in your accounts" },
+  delegate: { label: "Sub-task", result: "Result of the sub-task" },
 };
 
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and

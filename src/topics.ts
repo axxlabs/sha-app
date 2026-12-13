@@ -103,8 +103,8 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
   edit.onclick = () => {
     const field = (label: string, input: HTMLElement) => h("label", {}, h("span", {}, label), input);
     const title = h("input", { type: "text", value: s.waiting_for, maxlength: "120" }) as HTMLInputElement;
-    const box = h("textarea", { rows: "5", maxlength: "2000" }, s.prompt) as HTMLTextAreaElement;
-    const doneWhen = h("input", { type: "text", value: s.done_when, maxlength: "300", placeholder: "What ends it, or never" }) as HTMLInputElement;
+    const box = h("textarea", { rows: "5" }, s.prompt) as HTMLTextAreaElement;
+    const doneWhen = h("input", { type: "text", value: s.done_when, placeholder: "What ends it, or never" }) as HTMLInputElement;
     const every = h("input", { type: "number", min: "5", step: "1", value: String(Math.round(s.every / 60)) }) as HTMLInputElement;
     // The computer's own words for set times (background.parse_checks): "daily 08:00", "once 2026-12-24 09:00"…
     const at = h("input", { type: "text", value: s.at?.length ? `${s.repeat ?? "daily"} ${s.at.join(", ")}` : "", placeholder: "daily 08:00 · weekly Mon 08:00 · monthly 15 08:00 · once 2026-12-24 09:00", autocapitalize: "off" }) as HTMLInputElement;
