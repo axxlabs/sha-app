@@ -78,7 +78,10 @@ export function tip(el: HTMLElement, content: string | Node, opts: { press?: boo
   }
   if (!el.matches("button, a[href], input, select, textarea") && !el.hasAttribute("tabindex")) el.tabIndex = 0;
   if (opts.press) longPress(el, () => show(el, true));
-  if (anchor === el) fill();
+  if (anchor === el) {
+    fill();
+    place();
+  }
   return el;
 }
 
@@ -162,20 +165,22 @@ function follow(): void {
   else hide();
 }
 
-// Under what it's about, or above when there's no room below: the chat's own area clips it (the message box under
-// it). Kept inside the window's width.
+// Under what it's about, or above when it fits only there; fitting neither, on the side with more room, as tall as
+// that room and scrolled inside. The chat's own area clips it (the message box under it). Kept inside the window's width.
 function place(): void {
   if (!popup || !anchor) return;
-  popup.classList.remove("up");
   const at = anchor.getBoundingClientRect();
-  const box = popup.getBoundingClientRect();
   const { top: areaTop, bottom } = areaOf(anchor);
-  let top = at.bottom + 6;
-  if (top + box.height > bottom - 4 && at.top - areaTop > box.height + 8) {
-    top = at.top - box.height - 6;
-    popup.classList.add("up");
-  }
-  const left = Math.max(8, Math.min(at.left + at.width / 2 - box.width / 2, window.innerWidth - box.width - 8));
+  const height = popup.scrollHeight + popup.offsetHeight - popup.clientHeight;
+  const below = bottom - at.bottom - 10;
+  const above = at.top - areaTop - 8;
+  const up = height > below && (height <= above || above > below);
+  const room = up ? above : below;
+  popup.classList.toggle("up", up);
+  popup.style.maxHeight = height > room ? `${Math.floor(room)}px` : "";
+  const top = up ? at.top - Math.min(height, room) - 6 : at.bottom + 6;
+  const width = popup.getBoundingClientRect().width;
+  const left = Math.max(8, Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - 8));
   popup.style.top = `${Math.round(top)}px`;
   popup.style.left = `${Math.round(left)}px`;
 }
@@ -227,7 +232,8 @@ function listen(): void {
   });
   on("pointerup", cancelPress);
   on("pointercancel", cancelPress);
-  on("scroll", () => {
+  on("scroll", (e) => {
+    if (popup?.contains(e.target as Node)) return;
     cancelPress();
     follow();
   });

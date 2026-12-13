@@ -285,8 +285,9 @@ svg { flex: none; }
   .card .actions button { flex: 1; }
   .card .actions button.primary { flex-basis: 100%; min-height: calc(var(--ctl) + 4px); border-radius: 24px; margin: 0 0 var(--s1); font-size: var(--base); }
 }
-/* The tip (dom.ts tip): one popup for the whole app, under what it's about, or above it (.up) with no room below. */
-.tip { position: fixed; z-index: 30; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0;
+/* The tip (dom.ts tip): one popup for the whole app, under what it's about, or above it (.up); too tall for both sides,
+   on the side with more room, scrolled inside. */
+.tip { position: fixed; z-index: 30; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0; overflow-y: auto; overscroll-behavior: contain;
   font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--ink); background: var(--soft); border: 1px solid var(--line);
   border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
 .tip[hidden] { display: none; }
@@ -396,6 +397,10 @@ svg { flex: none; }
 .prompt-line { height: 16px; box-sizing: border-box; display: flex; align-items: flex-start; cursor: default; }
 .topic-box > .prompt-line { margin-top: 0; }
 .prompt-line:focus-visible, .prompt-line.tip-on { outline: none; }
+@media (pointer: coarse) {
+  .prompt-line { position: relative; }
+  .prompt-line::after { content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter)) calc(-1 * (var(--block) + env(safe-area-inset-bottom))); }
+}
 .prompt-line:focus-visible .prompt-bar, .prompt-line.tip-on .prompt-bar { height: 4px; }
 .prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
 .prompt-bar .part { height: 100%; flex: none; }
