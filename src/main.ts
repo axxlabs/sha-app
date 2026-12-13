@@ -7,7 +7,7 @@ import { applyTheme } from "./themes";
 import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
-import { watchMotion } from "./motion";
+import { EASE, FADE_MS, reducedMotion, watchMotion } from "./motion";
 import { finder } from "./find";
 import { BUILD, type Closer, ICONS, ask, h, icon, infoPopup, modalCloser, paneCloser, tell, tip, tipCloser, topMenu as makeTopMenu } from "./dom";
 import { runRecords } from "./details";
@@ -362,7 +362,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const find = finder(filterBox, col);
   if (desktop) tip(filterBox, "Enter or ↓ next match, Shift+Enter or ↑ previous; Ctrl+G, Ctrl+Shift+G anywhere; Esc clears");
   // Shown from the menu (Filter), Ctrl+F or Alt+F, and while it holds a phrase.
-  const filterBar = h("div", { class: "filter-bar", hidden: "" }, h("div", { class: "filter-row" }, filterBox, find.el));
+  const filterRow = h("div", { class: "filter-row" }, filterBox, find.el);
+  const filterBar = h("div", { class: "filter-bar", hidden: "" }, filterRow);
   const showFilter = () => {
     filterBar.hidden = false;
     filterBox.focus();
@@ -373,23 +374,63 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (!filterBox.value) filterBar.hidden = true;
   });
   const FILTER_PULL_PX = 48;
+  const FILTER_DRAG_FULL_PX = 120;
+  const FILTER_DRAG_OPEN_PX = 60;
   let filterPull = 0;
   let touchY = 0;
   let filterTop = 0;
+  let dragFrom: number | null = null;
+  let dragBy = 0;
   scroller.addEventListener("scroll", () => (filterTop = scroller.scrollTop), { passive: true });
-  const pullFilter = (delta: number) => {
+  const pullFilter = (delta: number, reveal: boolean) => {
     filterPull = Math.sign(delta) === Math.sign(filterPull) ? filterPull + delta : delta;
     if (filterPull > 0 && Math.max(filterTop, scroller.scrollTop) > 0) filterPull = 0;
-    if (filterPull >= FILTER_PULL_PX) filterBar.hidden = false;
+    if (reveal && filterPull >= FILTER_PULL_PX) filterBar.hidden = false;
     if (filterPull <= -FILTER_PULL_PX && !filterBox.value && document.activeElement !== filterBox) filterBar.hidden = true;
   };
-  scroller.addEventListener("wheel", (e) => pullFilter(-e.deltaY * (e.deltaMode ? 16 : 1)), { passive: true });
-  scroller.addEventListener("touchstart", (e) => (touchY = e.touches[0]!.clientY), { passive: true });
+  const sizeFilter = (px: number | null) => {
+    filterBar.style.height = px === null ? "" : `${px}px`;
+    filterBar.style.overflow = px === null ? "" : "hidden";
+  };
+  const dragFilter = (by: number) => {
+    dragBy = Math.max(0, by);
+    const reach = Math.min(1, dragBy / FILTER_DRAG_FULL_PX);
+    filterBar.hidden = dragBy === 0;
+    sizeFilter(filterRow.offsetHeight * (1 - (1 - reach) ** 2));
+  };
+  const releaseFilter = () => {
+    dragFrom = null;
+    if (!dragBy) return sizeFilter(null);
+    const open = dragBy >= FILTER_DRAG_OPEN_PX;
+    const from = filterBar.offsetHeight;
+    dragBy = 0;
+    const settle = () => {
+      if (!open && !filterBox.value && document.activeElement !== filterBox) filterBar.hidden = true;
+      sizeFilter(null);
+    };
+    if (reducedMotion() || typeof filterBar.animate !== "function") return settle();
+    const slide = filterBar.animate([{ height: `${from}px` }, { height: `${open ? filterRow.offsetHeight : 0}px` }], { duration: FADE_MS, easing: EASE, fill: "forwards" });
+    slide.onfinish = () => {
+      settle();
+      slide.cancel();
+    };
+  };
+  scroller.addEventListener("wheel", (e) => pullFilter(-e.deltaY * (e.deltaMode ? 16 : 1), true), { passive: true });
+  scroller.addEventListener("touchstart", (e) => {
+    touchY = e.touches[0]!.clientY;
+    dragFrom = filterBar.hidden && scroller.scrollTop <= 0 && e.touches.length === 1 ? touchY : null;
+  }, { passive: true });
   scroller.addEventListener("touchmove", (e) => {
     const y = e.touches[0]!.clientY;
-    pullFilter(y - touchY);
+    if (dragFrom !== null && (!e.cancelable || e.touches.length > 1 || (y <= dragFrom && !dragBy))) dragFrom = null;
+    if (dragFrom !== null) {
+      e.preventDefault();
+      dragFilter(y - dragFrom);
+    } else pullFilter(y - touchY, false);
     touchY = y;
-  }, { passive: true });
+  }, { passive: false });
+  scroller.addEventListener("touchend", releaseFilter, { passive: true });
+  scroller.addEventListener("touchcancel", releaseFilter, { passive: true });
   // Before find.ts's own: a hidden field takes no focus.
   document.addEventListener(
     "keydown",

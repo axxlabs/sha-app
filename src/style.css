@@ -446,9 +446,9 @@ svg { flex: none; }
 .strip .task-edit-actions { display: flex; justify-content: flex-end; gap: var(--s4); }
 
 /* ---- The topic filter (SPEC §7.4.51-53): a field under the header, from the menu */
-.filter-bar { flex: none; background: var(--bg); padding: 0 var(--gutter); }
+.filter-bar { flex: none; display: flex; flex-direction: column; justify-content: flex-end; background: var(--bg); padding: 0 var(--gutter); }
 .filter-bar[hidden] { display: none; }
-.filter-bar .filter-row { display: flex; align-items: center; max-width: var(--col); margin: 0 auto; border-bottom: 1px solid var(--line); }
+.filter-bar .filter-row { flex: none; display: flex; align-items: center; width: 100%; max-width: var(--col); margin: 0 auto; border-bottom: 1px solid var(--line); }
 .filter-bar .filter { display: block; flex: 1; min-width: 0; width: 100%; height: var(--ctl); font-size: calc(15px * var(--f)); padding: 0; border: 0;
   background: transparent; color: var(--ink); outline: none; }
 /* ▲ ▼ from match to match, and "3 of 12" (find.ts); each button a 44px target */

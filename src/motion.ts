@@ -7,7 +7,9 @@
 
 export const FADE_MS = 140;
 export const FADE_MS_REDUCED = 80;
-const EASE = "cubic-bezier(0.2, 0, 0, 1)"; // a soft ease-out
+export const EASE = "cubic-bezier(0.2, 0, 0, 1)"; // a soft ease-out
+
+export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const running = new WeakMap<Element, Animation>();
 
@@ -16,8 +18,7 @@ export function fadeIn(el: Element): void {
   running.get(el)?.cancel(); // jump to the end
   running.delete(el);
   if (typeof (el as HTMLElement).animate !== "function") return;
-  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const a = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduced ? FADE_MS_REDUCED : FADE_MS, easing: EASE });
+  const a = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reducedMotion() ? FADE_MS_REDUCED : FADE_MS, easing: EASE });
   running.set(el, a);
   a.onfinish = () => {
     if (running.get(el) === a) running.delete(el);
