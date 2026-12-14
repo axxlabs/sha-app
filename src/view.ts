@@ -24,7 +24,7 @@ export interface ViewDeps {
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
   dayLabel(ts: number): string;
   behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
-  strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
+  strip?(n: number, s: Schedule, running: boolean, waiting: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
   opened?(n: number | null): void; // the open topic changed (the composer's placeholder)
@@ -477,10 +477,11 @@ export function chatView(d: ViewDeps) {
   function stripFor(t: Topic): HTMLElement | null {
     if (!t.schedule || !d.strip) return null;
     const running = !!t.run; // its Stop works only then
-    const key = JSON.stringify(t.schedule) + running;
+    const waiting = !!d.behind?.(t.n);
+    const key = JSON.stringify(t.schedule) + running + waiting;
     let s = strips.get(t.n);
     if (!s || s.key !== key) {
-      s = { key, el: d.strip(t.n, t.schedule, running) };
+      s = { key, el: d.strip(t.n, t.schedule, running, waiting) };
       strips.set(t.n, s);
     }
     return s.el;
@@ -498,7 +499,7 @@ export function chatView(d: ViewDeps) {
     if (node.parentElement !== subs) subs.append(node);
   }
 
-  function box(t: Topic, states: Map<string, string>, acts: Map<string, ActState>): HTMLElement {
+  function box(t: Topic, states: Map<string, string>, acts: Map<string, ActState>, notSent: Set<number>): HTMLElement {
     let el = boxes.get(t.n);
     if (!el) {
       el = document.createElement("section");
@@ -537,6 +538,9 @@ export function chatView(d: ViewDeps) {
           nest(under, node);
           continue;
         }
+      }
+      if (it.t === "msg" && it.role === "me" && notSent.has(it.seq) && !node.querySelector(":scope > .not-sent")) {
+        node.append(Object.assign(document.createElement("span"), { className: "note not-sent", textContent: "Not sent" }));
       }
       want.push(node);
       if (row && it.t === "act") row.at = want.length;
@@ -722,6 +726,7 @@ export function chatView(d: ViewDeps) {
     const all = [...items.values()];
     const states = new Map(all.filter((it) => it.t === "approval_state").map((it) => [String(it.id), String(it.state)]));
     const acts = actTexts(all);
+    const notSent = new Set(all.filter((it) => it.t === "msg_state" && it.state === "not_sent" && typeof it.msg === "number").map((it) => it.msg as number));
     const every = topicsOf(all, synced, new Set(states.keys()), seenHere, syncedAt);
     listed = every;
     const list = matches ? every.filter((x) => matches!.has(x.n) || x.n === open) : every;
@@ -737,7 +742,7 @@ export function chatView(d: ViewDeps) {
     const listTops = shownPage === false && !page ? new Map([...d.col.children].map((el) => [el, el.getBoundingClientRect().top])) : null;
     const pageBox = page && shownTopic === page.n ? boxes.get(page.n) : undefined;
     const boxHad = pageBox ? new Set(pageBox.children) : null;
-    if (page) want.push(box(page, states, acts));
+    if (page) want.push(box(page, states, acts, notSent));
     else {
       for (const g of shownGroups) {
         want.push(head(g.label));

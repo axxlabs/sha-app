@@ -56,15 +56,15 @@ export function setIdleAfter(seconds: number): void {
   for (const el of document.querySelectorAll(".idle-line")) el.textContent = idleLine();
 }
 
-export function scheduleStrip(client: Client, n: number, s: Schedule, running = false): HTMLElement {
+export function scheduleStrip(client: Client, n: number, s: Schedule, running = false, waiting = false): HTMLElement {
   // One element for good: the topic list keeps it, so Cancel fills it again rather than swapping in another
   // (2026-12-01: the kept one still had the form).
   const strip = h("div", { class: "strip", role: "group", "aria-label": `Topic ${n} checks on its own` });
-  fillStrip(strip, client, n, s, running);
+  fillStrip(strip, client, n, s, running, waiting);
   return strip;
 }
 
-function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, running: boolean): void {
+function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, running: boolean, waiting: boolean): void {
   const when = (epoch: number) => {
     const d = new Date(epoch * 1000);
     const clock = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -78,8 +78,9 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
   if (running || s.starting) run.setAttribute("disabled", "");
   const edit = h("button", { class: "run", type: "button", "aria-expanded": "false" }, "Edit");
   // Stop: this topic's run, now (greyed when nothing runs in it); Delete: the schedule (2026-11-30).
-  const stop = tip(h("button", { class: "run quiet", type: "button" }, "Stop"), running ? "Stop what it's doing now" : "Nothing running", { press: true });
-  if (!running) stop.setAttribute("disabled", "");
+  const cancel = !running && waiting;
+  const stop = tip(h("button", { class: "run quiet", type: "button" }, cancel ? "Cancel" : "Stop"), running ? "Stop what it's doing now" : cancel ? "Cancel the message waiting to be sent" : "Nothing running", { press: true });
+  if (!running && !cancel) stop.setAttribute("disabled", "");
   const del = tip(h("button", { class: "run quiet", type: "button" }, "Delete"), "It won't check on its own any more", { press: true });
   const about = h("details", {}, h("summary", {}, `Waiting for: ${s.waiting_for}`), h("p", {}, s.prompt), h("p", { class: "fine idle-line" }, idleLine()));
   strip.replaceChildren(line, about, h("div", { class: "strip-actions" }, run, edit, stop, del));
@@ -124,7 +125,7 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
       h("div", { class: "task-edit-actions" }, back, save),
     );
     strip.replaceChildren(form);
-    back.onclick = () => fillStrip(strip, client, n, s, running);
+    back.onclick = () => fillStrip(strip, client, n, s, running, waiting);
     save.onclick = async () => {
       const minutes = Number(every.value);
       const next = nextAt.value === nextShown ? null : fromLocalInput(nextAt.value); // unchanged: the times set it

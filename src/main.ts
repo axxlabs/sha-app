@@ -487,7 +487,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     resolve: (_it, st, el) => applyState(el, st),
     dayLabel,
     behind: (n) => behind.get(n) ?? 0,
-    strip: (n, sched, running) => scheduleStrip(client, n, sched, running),
+    strip: (n, sched, running, waiting) => scheduleStrip(client, n, sched, running, waiting),
     page(title, elsewhere, mark) {
       // The page's title: the open topic's (SPEC §7.4); none on the list.
       app.classList.toggle("in-topic", title !== null);
@@ -687,14 +687,18 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // or a second tap on Send never cancels the message just sent (SPEC §7.4).
   const STOP_GRACE = 1500;
   let lastSend = 0;
-  const stopMode = () => !!view.runOf(view.opened()) && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE;
+  const stopMode = (): "" | "Stop" | "Cancel" => {
+    const n = view.opened();
+    if (n === null || input.value.trim() || photo || Date.now() - lastSend < STOP_GRACE) return "";
+    return view.runOf(n) ? "Stop" : behind.has(n) ? "Cancel" : "";
+  };
 
   /** The send button: Stop or Send (what's typed, the photo, the open topic, the grace after a send). */
   function showStop(): void {
     const stop = stopMode();
-    sendBtn.classList.toggle("stop", stop);
-    sendBtn.replaceChildren(icon(stop ? ICONS.stop : ICONS.send));
-    sendBtn.setAttribute("aria-label", stop ? "Stop" : "Send");
+    sendBtn.classList.toggle("stop", !!stop);
+    sendBtn.replaceChildren(icon(stop === "Cancel" ? ICONS.close : stop ? ICONS.stop : ICONS.send));
+    sendBtn.setAttribute("aria-label", stop || "Send");
     // No send button while the box is empty (2026-12-07, direction F): it shows with text or a photo, or as Stop.
     const has = !!input.value.trim() || !!photo;
     sendBtn.hidden = !stop && !has;
