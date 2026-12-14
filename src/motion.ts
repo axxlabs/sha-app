@@ -23,7 +23,7 @@ function run(el: Element, frames: Keyframe[], ms: number): void {
 
 export function settle(el: Element, ms = CALM_MS, rise = RISE_PX): void {
   if (reducedMotion()) return run(el, [{ opacity: 0 }, { opacity: 1 }], FADE_MS_REDUCED);
-  run(el, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: "none" }], ms);
+  run(el, [{ opacity: 0, translate: `0 ${rise}px` }, { opacity: 1, translate: "none" }], ms);
 }
 
 export function fadeIn(el: Element): void {
@@ -49,7 +49,7 @@ export function watchMotion(root: Node): MutationObserver {
   const mo = new MutationObserver((records) => {
     for (const r of records) {
       const el = r.target as Element;
-      if (!el.isConnected) continue;
+      if (!el.isConnected || el.hasAttribute("data-still")) continue;
       const had = r.oldValue !== null;
       const has = el.hasAttribute(r.attributeName!);
       if (had === has) continue;

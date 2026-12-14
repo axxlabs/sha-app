@@ -275,7 +275,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const pageTitleText = h("span", { class: "t" });
   const pageTitle = h("button", { class: "page-title", type: "button" }, icon(ICONS.back), pageTitleText);
   pageTitle.onclick = () => view.open(null);
-  const pageHead = h("div", { class: "page-head", hidden: "" }, pageTitle);
+  const pageHead = h("div", { class: "page-head", hidden: "", "data-still": "" }, pageTitle);
   const banner = h("div", { class: "banner", hidden: "" });
   // The computer's release against the gateway's and this app's (version.ts): a banner, or, in version-mismatch
   // mode (SPEC §3.9, §7.4), a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
