@@ -28,6 +28,7 @@ import { type Item, type Photo, Store, readLook } from "./store";
 import { versionPane } from "./version";
 import { keysHint as keysHintBox } from "./keys";
 import { workingLine } from "./working";
+import { blankSlate } from "./slate";
 
 const app = document.getElementById("app") as HTMLElement;
 
@@ -297,6 +298,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const workingBox = workingLine(); // "Mining…": one random word per run (working.ts)
   const working = workingBox.el;
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
+  const slate = blankSlate(input, () => view.opened() === null);
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
   const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
   const fileInput = h("input", { type: "file", accept: "image/*", hidden: "" }) as HTMLInputElement;
@@ -365,6 +367,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const filterRow = h("div", { class: "filter-row" }, filterBox, find.el);
   const filterBar = h("div", { class: "filter-bar", hidden: "" }, filterRow);
   const showFilter = () => {
+    slate.off();
     filterBar.hidden = false;
     filterBox.focus();
     filterBox.select();
@@ -383,6 +386,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let dragBy = 0;
   scroller.addEventListener("scroll", () => (filterTop = scroller.scrollTop), { passive: true });
   const pullFilter = (delta: number, reveal: boolean) => {
+    if (slate.isOn()) return;
     filterPull = Math.sign(delta) === Math.sign(filterPull) ? filterPull + delta : delta;
     if (filterPull > 0 && Math.max(filterTop, scroller.scrollTop) > 0) filterPull = 0;
     if (reveal && filterPull >= FILTER_PULL_PX) filterBar.hidden = false;
@@ -418,7 +422,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   scroller.addEventListener("wheel", (e) => pullFilter(-e.deltaY * (e.deltaMode ? 16 : 1), true), { passive: true });
   scroller.addEventListener("touchstart", (e) => {
     touchY = e.touches[0]!.clientY;
-    dragFrom = filterBar.hidden && scroller.scrollTop <= 0 && e.touches.length === 1 ? touchY : null;
+    dragFrom = filterBar.hidden && !slate.isOn() && scroller.scrollTop <= 0 && e.touches.length === 1 ? touchY : null;
   }, { passive: true });
   scroller.addEventListener("touchmove", (e) => {
     const y = e.touches[0]!.clientY;
@@ -437,7 +441,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     (e) => {
       const ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f";
       const altF = e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyF";
-      if ((ctrlF || altF) && !e.shiftKey) filterBar.hidden = false;
+      if (!(ctrlF || altF) || e.shiftKey) return;
+      slate.off();
+      filterBar.hidden = false;
     },
     true,
   );
@@ -497,6 +503,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       });
     },
     opened(n) {
+      if (n) slate.off();
       input.placeholder = n ? "Reply" : "New topic";
       switchDraft(n ?? 0);
       queueMicrotask(showStop); // Stop shows only in the topic sha works in
@@ -1013,6 +1020,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return;
     }
     const image = photo ?? undefined;
+    slate.off();
     input.value = "";
     keepDraft();
     setPhoto(null);
@@ -1086,6 +1094,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     [() => !!records?.isOpen(), () => records?.close()],
     [view.expanded, view.collapse],
     [() => view.opened() !== null, () => view.open(null)],
+    [slate.isOn, () => {
+      slate.off();
+      input.blur();
+    }],
     [() => !filterBar.hidden, () => {
       clearFilter();
       filterBox.blur();

@@ -401,6 +401,9 @@ svg { flex: none; }
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.08); }
 .new-below.only-arrow { width: var(--ctl); padding: 0; }
 .new-below[hidden] { display: none; }
+.col, .filter-bar, .new-below, .keys-hint { transition: opacity var(--m-slow) var(--m-ease), visibility var(--m-slow); }
+body.slate .chat { overflow-y: hidden; scrollbar-gutter: stable; }
+body.slate .col, body.slate .filter-bar, body.slate .new-below, body.slate .keys-hint { opacity: 0; visibility: hidden; }
 
 /* The context bar (SPEC §7.4.40-42): 2 px under the message box, the topic's last line, scrolling with it; no label,
    its numbers are its name and its tip. The target is taller than the bar. */
