@@ -11,7 +11,7 @@ import { bottomStick } from "./stick";
 import { SLOW_MS, glide, settle } from "./motion";
 import { barTip, tokenTotal } from "./tips";
 import type { Item } from "./store";
-import type { LiveContext, Usage } from "./client";
+import type { LiveContext, TokenRow } from "./client";
 
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
@@ -63,7 +63,7 @@ export function cacheHit(c: { cached?: number; new?: number } | undefined): numb
 /** The context bar's tip (SPEC §7.4.40-42): the total and every part of the window, then, from a task's
  * latest model call, its cache, speeds, step and the sub-task running. `stored`: the topic's
  * latest request, its last call's cache, for when no call came since the computer started (SPEC §7.4.128). */
-export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix, usage?: Usage): string[] {
+export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix, usage?: TokenRow[]): string[] {
   const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
   const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
   const out = [
@@ -74,10 +74,8 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
   const hit = cacheHit(call);
   if (hit !== null) out.push(`Last call: cached ${call!.cached!.toLocaleString()}, new ${call!.new!.toLocaleString()} (${hit}% hit)`);
   const said = (v?: number) => (v === undefined ? "not reported" : v.toLocaleString());
-  for (const [name, rows] of [["Request tokens", usage?.request], ["Topic tokens", usage?.all]] as const) {
-    const t = rows?.length ? tokenTotal(rows) : null;
-    if (t) out.push(`${name}: new ${said(t.in)}, cached ${said(t.cached)}, out ${said(t.out)}`);
-  }
+  const t = usage?.length ? tokenTotal(usage) : null;
+  if (t) out.push(`Topic tokens: new ${said(t.in)}, cached ${said(t.cached)}, out ${said(t.out)}`);
   if (!c) return out;
   const speeds = [c.read !== undefined ? `reading ${c.read.toLocaleString()} tok/s` : "", c.write !== undefined ? `writing ${c.write.toLocaleString()} tok/s` : ""].filter(Boolean).join(", ");
   if (speeds) out.push(speeds[0].toUpperCase() + speeds.slice(1));
@@ -165,7 +163,7 @@ export function chatView(d: ViewDeps) {
   const replyRows = new Map<number, HTMLElement>(); // quick replies, by the message's seq
   const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
   const lives = new Map<number, LiveContext>(); // each topic's latest model call, from the computer (SPEC §7.4)
-  const usages = new Map<number, Usage>();
+  const usages = new Map<number, TokenRow[]>();
   let syncedAt = 0; // the last item it was made at: a cached `topic` item up to it never beats it (SPEC §6.6)
   const frame = d.frame ?? ((fn: () => void) => requestAnimationFrame(fn));
   let open: number | null = null;
@@ -940,7 +938,7 @@ export function chatView(d: ViewDeps) {
       if (c.usage) usages.set(c.topic, c.usage);
       if (c.topic === open) invalidate();
     },
-    usage(topic: number, u: Usage): void {
+    usage(topic: number, u: TokenRow[]): void {
       usages.set(topic, u);
       if (topic === open) invalidate();
     },

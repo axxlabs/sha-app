@@ -3,7 +3,7 @@
 // The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
-import type { LiveContext, ModelHeld, RemoteUse, Stats, TokenRow, Usage } from "./client";
+import type { LiveContext, ModelHeld, RemoteUse, Stats, TokenRow } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
 import { layersOnCard, loadLevel } from "./stats";
 
@@ -98,15 +98,6 @@ export const PART_SHORT: Record<string, string> = {
   request: "Request",
 };
 
-const AGENT_NAMES: Record<string, string> = {
-  assistant: "Assistant",
-  web: "Web agent",
-  private_read: "Private reader",
-  private_write: "Private writer",
-  delegate: "Sub-task",
-  item: "Items",
-  wakeup: "Wakeup",
-};
 const TOKEN_KEYS = ["in", "cached", "out"] as const;
 const compactNumber = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 const tokens = (v: number | undefined) => (v === undefined ? "–" : compactNumber.format(v));
@@ -121,17 +112,19 @@ function tokenLine(label: Node | string, r: Partial<TokenRow>, cls = ""): HTMLEl
   return el("div", `tip-tok${cls}`, label, ...TOKEN_KEYS.map((k) => el("span", "tip-v", tokens(r[k]))));
 }
 
+const spentOf = (r: TokenRow) => TOKEN_KEYS.reduce((sum, k) => sum + (r[k] ?? 0), 0);
+
 function tokenSection(label: string, rows: TokenRow[]): HTMLElement | null {
   if (!rows.length) return null;
   const head = el("div", "tip-tok tip-s", el("span", ""), el("span", "", "New"), el("span", "", "Cached"), el("span", "", "Out"));
-  const lines = rows.map((r) => tokenLine(el("span", "tip-k tip-agent", AGENT_NAMES[r.agent] ?? r.agent, el("small", "", r.model)), r));
+  const lines = [...rows].sort((a, b) => spentOf(b) - spentOf(a)).map((r) => tokenLine(el("span", "tip-k", el("span", "tip-model", r.model || "Unknown")), r));
   const unknown = rows.some((r) => TOKEN_KEYS.some((k) => r[k] === undefined));
   return section(label, head, ...lines, tokenLine(el("span", "tip-k", "Total"), tokenTotal(rows), " tip-total"), unknown ? el("div", "tip-sub", "– not reported") : null);
 }
 
 /** The context bar's tip: the topic, the window's fill as a stacked bar with each part, the cache as a meter, then
  * the run's numbers. `stored`: the topic's last call, when no call came since the computer started. */
-export function barTip(topic: number, size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix, usage?: Usage): HTMLElement {
+export function barTip(topic: number, size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix, usage?: TokenRow[]): HTMLElement {
   const total = parts.length ? parts.reduce((s, [, v]) => s + v, 0) : (c?.tokens ?? 0);
   const segs = parts.length ? parts : [["request", total] as [string, number]];
   const stack = el("span", "tip-stack", ...segs.map(([kind, v]) => {
@@ -165,8 +158,8 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
       )
     : null;
   const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit] as StepPoint];
-  const spent = [tokenSection("Request tokens", usage?.request ?? []), tokenSection("Topic tokens", usage?.all ?? [])].filter((x): x is HTMLElement => !!x);
-  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), stepChart(points), ...(run && run.childElementCount > 1 ? [run] : []), ...spent);
+  const spent = tokenSection("Topic tokens", usage ?? []);
+  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), stepChart(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
 }
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
