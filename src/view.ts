@@ -448,7 +448,7 @@ export function chatView(d: ViewDeps) {
     el.classList.toggle("waiting", t.needsInput);
     // The card's question is in the row's name; the row itself stays one line (2026-12-07).
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
-    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${question}`);
+    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Highlighted" : ""}${question}`);
     el.toggleAttribute("data-marked", !!t.marked);
     return el;
   }
@@ -460,7 +460,7 @@ export function chatView(d: ViewDeps) {
       el = document.createElement("button");
       el.type = "button";
       el.className = "bookmark";
-      el.setAttribute("aria-label", "Mark topic");
+      el.setAttribute("aria-label", "Highlight topic");
       el.append(icon(ICONS.dot));
       markers.set(t.n, el);
     }
@@ -471,7 +471,7 @@ export function chatView(d: ViewDeps) {
     };
     if (button.getAttribute("aria-pressed") !== String(t.marked)) {
       button.setAttribute("aria-pressed", String(t.marked));
-      tip(button, t.marked ? "Unmark topic" : "Mark topic", { press: true });
+      tip(button, t.marked ? "Remove highlight" : "Highlight topic", { press: true });
     }
     return button;
   }
