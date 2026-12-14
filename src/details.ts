@@ -32,7 +32,7 @@ function argsOf(raw: unknown): Record<string, unknown> | null {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** A for_each's items as the model gave them: a list, or lines. */
+/** A for_each's items as the model gave them: a list, or an older call's lines. */
 function itemsOf(a: Record<string, unknown>): string[] {
   const items = Array.isArray(a.items) ? a.items.map(String) : typeof a.items === "string" ? a.items.split("\n") : [];
   return items.map((x) => x.trim()).filter(Boolean);
@@ -182,14 +182,16 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
   );
 }
 
-type Sub = { n: number; of: number; item: string; name: string; sub: unknown };
+type Sub = { n: number; of: number; item: string; word: string; name: string; sub: unknown };
 
-/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a web agent's or a
- * wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, at any depth. */
+/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each` or mission of a list (`word`), of how many;
+ * or a web agent's or a wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, at
+ * any depth. */
 function subOf(raw: unknown): Sub | null {
-  const sub = raw as { n?: unknown; of?: unknown; item?: unknown; name?: unknown; sub?: unknown } | undefined;
+  const sub = raw as { n?: unknown; of?: unknown; item?: unknown; word?: unknown; name?: unknown; sub?: unknown } | undefined;
   if (!sub || typeof sub !== "object" || typeof sub.n !== "number") return null;
-  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "", name: typeof sub.name === "string" ? sub.name : "", sub: sub.sub };
+  const word = sub.word === "mission" ? "Mission" : "Item";
+  return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "", word, name: typeof sub.name === "string" ? sub.name : "", sub: sub.sub };
 }
 
 function itemOf(e: TraceEvent): Sub | null {
@@ -224,7 +226,7 @@ export function addRow(body: HTMLElement, e: TraceEvent, fulls: FullResults): vo
     const group = groupIn(where, item);
     const list = (group.events ??= []); // its own records: a nested sub-task counts in its own group
     if (!subOf(item.sub)) list.push(e);
-    const title = SUB_TITLES[item.name] ?? `Item ${item.n}${item.of ? ` of ${item.of}` : ""}`;
+    const title = SUB_TITLES[item.name] ?? `${item.word} ${item.n}${item.of ? ` of ${item.of}` : ""}`;
     group.querySelector("summary")!.textContent = [title, item.item, counts(list)].filter(Boolean).join(" · ");
     where = group;
   }
