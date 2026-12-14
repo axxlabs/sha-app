@@ -8,10 +8,9 @@
 // Where the person is is known before each change: their own scrolling sets it, a change never does. The
 // browser's scroll anchoring is off (style.css `overflow-anchor: none`): it would move the view a second time.
 //
-// What the person opens grows down from where they pressed (SPEC §7.4.103, 2026-12-07: "if user interacted with an
-// element, the scroll shouldn't be locked"): for a short time after a press on a control in the content (Details,
-// "N more", a card's buttons), what changes keeps that control where it was on screen, even at the bottom. Then the
-// view is at the bottom only if the growth left it there; a scroll back to the bottom sticks again.
+// What the person opens grows down from where they pressed: for a short time after a press on a control that opens
+// or closes content in place (Details, "N more", Edit), what changes keeps that control where it was on screen, even
+// at the bottom. A view at the bottom stays so: the next change after the hold takes it to the end.
 
 import { moving } from "./motion";
 
@@ -22,8 +21,8 @@ const MAX_ROWS = 24;
 const MAX_DEPTH = 5;
 /** How long a press holds the view at what was pressed: the redraw, the fade, a sheet's answer. */
 export const PRESS_HOLD_MS = 1000;
-/** What a press on can open or change: the person's own controls, not the message box. */
-const CONTROL = "button, summary, a, [role=button], [aria-expanded]";
+/** What a press on opens or closes in place. */
+const CONTROL = "summary, [aria-expanded]";
 
 /** How far the end is below the screen, in px. */
 export const gapOf = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
@@ -109,7 +108,6 @@ export function bottomStick(scroller: HTMLElement, content: HTMLElement, opts: {
       const by = place(at[0].getBoundingClientRect(), scroller.getBoundingClientRect()) - at[1];
       if (Math.abs(by) >= 0.5) scroller.scrollTop = scroller.scrollTop + by;
       held!.els = held!.els.map(([el]) => [el, place(el.getBoundingClientRect(), scroller.getBoundingClientRect())]);
-      pinned = isAtBottom(scroller, fit);
       record();
       return;
     }
@@ -133,7 +131,7 @@ export function bottomStick(scroller: HTMLElement, content: HTMLElement, opts: {
   // A press (a click, a tap, Enter or Space) on a control: noted before the control's own handler changes anything.
   const onPress = (e: Event) => {
     const t = e.target instanceof Element ? e.target.closest(CONTROL) : null;
-    if (!t || !content.contains(t) || t.closest(".composer-in")) return;
+    if (!t || !content.contains(t)) return;
     const view = scroller.getBoundingClientRect();
     const els: [Element, number][] = [];
     for (let el: Element | null = t; el && el !== content; el = el.parentElement) els.push([el, place(el.getBoundingClientRect(), view)]);

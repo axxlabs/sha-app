@@ -76,7 +76,7 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
   // pressed twice).
   const run = h("button", { class: "run", type: "button" }, running ? "Running…" : s.starting ? "Starting…" : "Run now");
   if (running || s.starting) run.setAttribute("disabled", "");
-  const edit = h("button", { class: "run", type: "button" }, "Edit");
+  const edit = h("button", { class: "run", type: "button", "aria-expanded": "false" }, "Edit");
   // Stop: this topic's run, now (greyed when nothing runs in it); Delete: the schedule (2026-11-30).
   const stop = tip(h("button", { class: "run quiet", type: "button" }, "Stop"), running ? "Stop what it's doing now" : "Nothing running", { press: true });
   if (!running) stop.setAttribute("disabled", "");
@@ -112,7 +112,7 @@ function fillStrip(strip: HTMLElement, client: Client, n: number, s: Schedule, r
     const nextAt = h("input", { type: "datetime-local", value: nextShown }) as HTMLInputElement;
     const error = h("p", { class: "fine error", hidden: "" });
     const save = h("button", { class: "run", type: "button" }, "Save");
-    const back = h("button", { class: "run quiet", type: "button" }, "Cancel");
+    const back = h("button", { class: "run quiet", type: "button", "aria-expanded": "true" }, "Cancel");
     const form = h(
       "div",
       { class: "task-edit" },
