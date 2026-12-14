@@ -20,7 +20,7 @@ import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
-import { type Snapshot, dayWords } from "./fold";
+import type { Snapshot } from "./fold";
 import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { externalUrl, platform, standalone } from "./links";
@@ -486,7 +486,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
     node,
     resolve: (_it, st, el) => applyState(el, st),
-    dayLabel,
     behind: (n) => behind.get(n) ?? 0,
     strip: (n, sched, running, waiting) => scheduleStrip(client, n, sched, running, waiting),
     page(title, elsewhere, mark) {
@@ -537,10 +536,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   });
 
   const toBottom = view.toBottom;
-
-  function dayLabel(ts: number): string {
-    return dayWords(ts, Date.now() / 1000);
-  }
 
   /** Live diagnostics only while the app is on screen (SPEC §7.4): each reading is a saved step of the device's
    * encryption on the computer, so a hidden app asks for none. */

@@ -207,16 +207,9 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
 
 /** The groups the chat shows, in order: the topics of each heading (by when anything last happened in them), then Needs
  * input. */
-export function groups(list: Topic[], day: (ts: number) => string): { label: string; topics: Topic[] }[] {
-  const out: { label: string; topics: Topic[] }[] = [];
-  for (const t of list.filter((t) => !t.needsInput)) {
-    const label = day(t.last);
-    if (out[out.length - 1]?.label === label) out[out.length - 1].topics.push(t);
-    else out.push({ label, topics: [t] });
-  }
+export function groups(list: Topic[]): { label: string; topics: Topic[] }[] {
   const waiting = list.filter((t) => t.needsInput);
-  if (waiting.length) out.push({ label: "Needs input", topics: waiting });
-  return out;
+  return [{ label: "", topics: list.filter((t) => !t.needsInput) }, ...(waiting.length ? [{ label: "Needs input", topics: waiting }] : [])];
 }
 
 /** A topic line's time: HH:MM of when anything last happened in it. */
@@ -250,12 +243,6 @@ function daysAgo(ts: number, now: number): number {
 }
 
 const weekday = (d: Date) => d.toLocaleDateString("en", { weekday: "long" });
-
-export function dayWords(ts: number, now: number): string {
-  if (daysAgo(ts, now) > 0) return "";
-  const d = new Date(now * 1000);
-  return `Today, ${weekday(d)} ${d.getDate()} of ${d.toLocaleDateString("en", { month: "long" })}`;
-}
 
 export function lastTime(ts: number, now: number): string {
   const days = daysAgo(ts, now);

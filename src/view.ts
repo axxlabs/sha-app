@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The chat view (SPEC §4.1, §7.4). `items` is the only state; draw() derives everything shown from it: with no
-// topic open, the 30 newest topics, oldest to newest by their last message, today's under a heading, then Needs
+// topic open, the 30 newest topics, oldest to newest by their last message, then Needs
 // input, one line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
@@ -22,7 +22,6 @@ export interface ViewDeps {
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
-  dayLabel(ts: number): string;
   behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
   strip?(n: number, s: Schedule, running: boolean, waiting: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
@@ -766,7 +765,7 @@ export function chatView(d: ViewDeps) {
       d.opened?.(null);
     }
     const want: Node[] = [];
-    const shownGroups = groups(list, d.dayLabel);
+    const shownGroups = groups(list);
     order = shownGroups.flatMap((g) => g.topics.map((x) => x.n)).filter((n) => n > 0);
     // One topic open: it alone, as a page (SPEC §7.4.6, §7.4.17); the list does not show.
     const page = open === null ? undefined : every.find((x) => x.n === open);
