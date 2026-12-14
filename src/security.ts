@@ -134,7 +134,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     h("p", { class: "fine" }, "Where sha asked first, and how often. How far it may go there without asking."),
     filterBox,
     h("section", {}, sections.people.heading, switchRow("message_on_approval", "Message people without asking after the first approval", "Approving one message trusts that person."), sections.people.list),
-    h("section", {}, sections.actions.heading, sections.actions.list),
+    h("section", {}, sections.actions.heading, switchRow("schedule_without_card", "Create schedules without asking", "Their websites still ask when they run."), sections.actions.list),
     h(
       "section",
       {},
