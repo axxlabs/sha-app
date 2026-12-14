@@ -461,7 +461,7 @@ export function chatView(d: ViewDeps) {
       el.type = "button";
       el.className = "bookmark";
       el.setAttribute("aria-label", "Mark topic");
-      el.append(icon(ICONS.star));
+      el.append(icon(ICONS.dot));
       markers.set(t.n, el);
     }
     const button = el;

@@ -179,7 +179,7 @@ svg { flex: none; }
 .bookmark svg { width: 16px; height: 16px; stroke-width: 1.7; transition: fill var(--m-calm) var(--m-ease), color var(--m-calm) var(--m-ease); }
 .bookmark:focus-visible { color: var(--ink); }
 @media (hover: hover) { .bookmark:hover { color: var(--ink); } }
-.bookmark[aria-pressed="true"] { color: var(--accent); }
+.bookmark[aria-pressed="true"] { color: var(--muted); }
 .bookmark[aria-pressed="true"] svg { fill: currentColor; }
 @media (pointer: coarse) {
   .bookmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
