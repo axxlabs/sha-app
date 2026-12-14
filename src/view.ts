@@ -8,7 +8,7 @@ import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, gr
 import { longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
-import { fadeIn } from "./motion";
+import { SLOW_MS, glide, settle } from "./motion";
 import { barTip, tokenTotal } from "./tips";
 import type { Item } from "./store";
 import type { LiveContext, Usage } from "./client";
@@ -147,6 +147,8 @@ export function actTexts(all: Item[]): Map<string, ActState> {
   return out;
 }
 
+const MAX_ARRIVALS = 6;
+
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
   const els = new Map<number, HTMLElement>();
@@ -170,6 +172,9 @@ export function chatView(d: ViewDeps) {
   let listAt: { top: number; pinned: boolean } | null = null; // where the list was when a topic opened from it
   let collapsed: { top: number; pinned: boolean } | null = null; // back to the list: where it goes on the next draw
   let shownPage: boolean | null = null; // what the last draw showed: a topic (true) or the list (false)
+  let shownTopic: number | null = null;
+  let shownTop = 0;
+  const echoed = new Set<number>();
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
@@ -363,11 +368,11 @@ export function chatView(d: ViewDeps) {
     if (works(t)) {
       const dots = span("running", "", "sha is working on it"); // the dots of "sha is working…", moving
       // On the clock: the line is drawn again often, and a fresh element would start its blink over each time.
-      const at = Date.now() % 1200;
+      const at = Date.now() % 4000;
       dots.append(
         ...[0, 1, 2].map((i) => {
           const dot = document.createElement("i");
-          dot.style.animationDelay = `${i * 200 - at}ms`;
+          dot.style.animationDelay = `${i * 300 - at}ms`;
           return dot;
         }),
       );
@@ -616,11 +621,14 @@ export function chatView(d: ViewDeps) {
     tip(b.el, barTip(t.n, size, parts, c, t.prompt, usages.get(t.n))); // drawn, wherever on the bar it's hovered or tapped
     b.el.setAttribute("aria-label", full);
     const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];
-    b.bar.replaceChildren(
-      ...segs.map(([kind, n]) => {
-        const seg = document.createElement("span");
-        seg.className = `part ${kind}`;
-        seg.style.width = `${(100 * n) / size}%`;
+    const kept = new Map([...b.bar.children].map((seg) => [seg.className, seg as HTMLElement]));
+    let from = 0;
+    place(
+      b.bar,
+      segs.map(([kind, n]) => {
+        const seg = kept.get(`part ${kind}`) ?? Object.assign(document.createElement("span"), { className: `part ${kind}` });
+        seg.style.transform = `translateX(${(100 * from) / size}%) scaleX(${n / size})`;
+        from += n;
         return seg;
       }),
     );
@@ -700,6 +708,9 @@ export function chatView(d: ViewDeps) {
     order = shownGroups.flatMap((g) => g.topics.map((x) => x.n)).filter((n) => n > 0);
     // One topic open: it alone, as a page (SPEC §7.4.6, §7.4.17); the list does not show.
     const page = open === null ? undefined : every.find((x) => x.n === open);
+    const listTops = shownPage === false && !page ? new Map([...d.col.children].map((el) => [el, el.getBoundingClientRect().top])) : null;
+    const pageBox = page && shownTopic === page.n ? boxes.get(page.n) : undefined;
+    const boxHad = pageBox ? new Set(pageBox.children) : null;
     if (page) want.push(box(page, states, acts));
     else {
       for (const g of shownGroups) {
@@ -742,11 +753,39 @@ export function chatView(d: ViewDeps) {
     }
     else if (sent) toBottom();
     else stick.check();
-    // The switch between the list and a topic: a short fade, after the scroll; it moves nothing (motion.ts).
-    if (shownPage !== null && shownPage !== !!page) fadeIn(d.col);
+    if (shownPage !== null && (shownPage !== !!page || (page && shownTopic !== page.n))) settle(d.col, SLOW_MS, 8);
+    else if (listTops) glideList(listTops);
+    else if (page && pageBox && boxHad) arrive(page, pageBox, boxHad);
     shownPage = !!page;
+    shownTopic = page?.n ?? null;
+    shownTop = page ? page.items.reduce((top, it) => Math.max(top, it.seq), 0) : 0;
     d.news?.(list.some((x) => x.unseen.length > 0 && x.n !== open) || unseenEls().length > 0);
     seeSoon();
+  }
+
+  function onScreen(el: Element): boolean {
+    const r = el.getBoundingClientRect();
+    const view = d.scroller.getBoundingClientRect();
+    return r.bottom > view.top && r.top < view.bottom && r.height > 0;
+  }
+
+  function glideList(tops: Map<Element, number>): void {
+    for (const el of d.col.children) {
+      if (!onScreen(el)) continue;
+      const top = tops.get(el);
+      if (top !== undefined) glide(el, top);
+      else settle(el);
+    }
+  }
+
+  function arrive(t: Topic, el: HTMLElement, had: Set<Element>): void {
+    const isOld = (x: Element) => x instanceof HTMLElement && x.dataset.seq !== undefined && (Number(x.dataset.seq) <= shownTop || echoed.has(Number(x.dataset.seq)));
+    const fresh = new Set([...el.children].filter((x) => !had.has(x) && x !== d.composer && !isOld(x)));
+    for (const it of t.items) {
+      const node = it.seq > shownTop && !echoed.has(it.seq) ? els.get(it.seq) : undefined;
+      if (node?.isConnected && !node.hidden) fresh.add(node);
+    }
+    if (fresh.size <= MAX_ARRIVALS) for (const x of fresh) settle(x);
   }
 
   /** Draw on the next frame; `bottom`: then scroll to the end (a message sent from here). */
@@ -804,6 +843,7 @@ export function chatView(d: ViewDeps) {
         }
         if (it.t === "msg" && it.role === "me" && typeof it.cid === "string") {
           const p = pending.get(it.cid);
+          if (p?.el.isConnected) echoed.add(it.seq);
           pending.delete(it.cid); // echoed back
           // A message sent with every topic collapsed started a topic: it's the open one now.
           if (p && !p.topic && typeof it.topic === "number") {

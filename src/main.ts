@@ -7,7 +7,7 @@ import { applyTheme } from "./themes";
 import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
-import { EASE, FADE_MS, reducedMotion, watchMotion } from "./motion";
+import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
 import { BUILD, type Closer, ICONS, ask, h, icon, infoPopup, modalCloser, paneCloser, tell, tip, tipCloser, topMenu as makeTopMenu } from "./dom";
 import { runRecords } from "./details";
@@ -35,7 +35,7 @@ const app = document.getElementById("app") as HTMLElement;
 // reads the web app manifest (themes.ts). boot() applies the stored settings after.
 const look = readLook();
 applyTheme(look.theme, look.appearance, look.size);
-// What opens or closes fades in, shortly (motion.ts).
+// What opens or closes settles in softly (motion.ts).
 watchMotion(document.body);
 
 /** An image the chat shows: only these types, as the computer sends them (sha_local/items.py IMAGE_TYPES). */
@@ -409,7 +409,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       sizeFilter(null);
     };
     if (reducedMotion() || typeof filterBar.animate !== "function") return settle();
-    const slide = filterBar.animate([{ height: `${from}px` }, { height: `${open ? filterRow.offsetHeight : 0}px` }], { duration: FADE_MS, easing: EASE, fill: "forwards" });
+    const slide = filterBar.animate([{ height: `${from}px` }, { height: `${open ? filterRow.offsetHeight : 0}px` }], { duration: CALM_MS, easing: EASE, fill: "forwards" });
     slide.onfinish = () => {
       settle();
       slide.cancel();
@@ -652,7 +652,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     for (const i of card.querySelectorAll("input")) i.setAttribute("disabled", "");
     const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped" };
     const el = card.querySelector(".state");
-    if (el) el.textContent = label[st] ?? st;
+    if (!el) return;
+    el.textContent = label[st] ?? st;
+    if (card.isConnected) settle(el);
   }
 
   function setStatus(connected: boolean, computer: boolean): void {

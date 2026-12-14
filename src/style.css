@@ -14,8 +14,10 @@
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   /* The width a pane takes from the page: 0 without one. */
   --pane: 0px;
+  --m-ease: cubic-bezier(0.33, 1, 0.68, 1); --m-calm: 420ms; --m-slow: 480ms; --m-breath: 4s; --m-rise: 6px;
   color-scheme: light dark;
 }
+@media (prefers-reduced-motion: reduce) { :root { --m-calm: 80ms; --m-slow: 80ms; --m-rise: 0px; } }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6;
     --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009;
@@ -87,8 +89,8 @@ svg { flex: none; }
 .mark.status .mark-dot::after { content: ""; order: -1; align-self: flex-end; margin-right: calc(var(--dot) / -8); }
 .mark.status .mark-dot svg { display: none; width: var(--slot); height: var(--slot); color: var(--muted); }
 .mark.status .mark-dot i { display: none; width: calc(var(--dot) / 2); height: calc(var(--dot) / 2); border-radius: 50%; background: var(--accent);
-  animation: blink 1.2s infinite both; }
-.mark.status .mark-dot i:nth-of-type(2) { animation-delay: .2s; } .mark.status .mark-dot i:nth-of-type(3) { animation-delay: .4s; }
+  animation: breathe var(--m-breath) ease-in-out infinite both; }
+.mark.status .mark-dot i:nth-of-type(2) { animation-delay: .3s; } .mark.status .mark-dot i:nth-of-type(3) { animation-delay: .6s; }
 .mark.status:not([data-state="connecting"], [data-state="unread"]) .mark-dot::before { display: none; }
 .mark.status[data-state="offline"] .mark-dot svg { display: block; }
 .mark.status[data-state="working"] .mark-dot i { display: block; }
@@ -162,7 +164,7 @@ svg { flex: none; }
 .fold .state-icon.scheduled svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .fold .state-icon.running { gap: 2px; }
 .fold .state-icon.running i { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--muted);
-  animation: blink 1.2s infinite both; }
+  animation: breathe var(--m-breath) ease-in-out infinite both; }
 .fold .state-icon.behind { gap: 2px; height: 1em; }
 .fold .state-icon.behind i { display: inline-block; width: 3px; height: 10px; background: currentColor; }
 /* Something new the person hasn't seen: one dot, no count. */
@@ -270,6 +272,7 @@ svg { flex: none; }
 .card .actions button { min-height: var(--ctl); padding: 0 var(--s3); border: 0; background: none; font-size: calc(17px * var(--f)); color: var(--muted); }
 .card .actions button:hover:not(:disabled) { color: var(--ink); }
 .card .actions button.primary { padding: 0 var(--s6); margin-right: var(--s2); border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.card .actions button { transition: opacity var(--m-calm) var(--m-ease); }
 .card .actions button:disabled { opacity: .5; cursor: default; }
 .card .actions button.link { padding: 0; margin-right: var(--s4); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } /* the way to the Browser panel */
 .card .always { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl); font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }
@@ -291,6 +294,10 @@ svg { flex: none; }
   font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--ink); background: var(--soft); border: 1px solid var(--line);
   border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
 .tip[hidden] { display: none; }
+.menu, .tip, dialog, dialog::backdrop { transition: opacity var(--m-calm) var(--m-ease), display var(--m-calm) allow-discrete, overlay var(--m-calm) allow-discrete; }
+.menu[hidden], .tip[hidden], dialog:not([open]), dialog:not([open])::backdrop { opacity: 0; pointer-events: none; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+@supports not (overlay: auto) { dialog, dialog::backdrop { transition: none; } }
 /* A drawn tip (tips.ts): sections with quiet labels, numbers in a right column, small bars and meters. */
 .tip.rich { width: min(300px, calc(100vw - 16px)); padding: 12px 14px; white-space: normal; overflow-wrap: normal; }
 .tip-rich { display: flex; flex-direction: column; gap: 12px; font-variant-numeric: tabular-nums; }
@@ -340,9 +347,9 @@ svg { flex: none; }
 
 .working { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: calc(15px * var(--f)); }
 .working[hidden] { display: none; }
-.working i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite both; }
-.working i:nth-child(2) { animation-delay: .2s; } .working i:nth-child(3) { animation-delay: .4s; }
-@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.working i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: breathe var(--m-breath) ease-in-out infinite both; }
+.working i:nth-child(2) { animation-delay: .3s; } .working i:nth-child(3) { animation-delay: .6s; }
+@keyframes breathe { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .working i, .fold .state-icon.running i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
 
 /* Quick replies (SPEC §7.4.32): under sha's latest message; a tap sends the text. */
@@ -402,8 +409,8 @@ svg { flex: none; }
   .prompt-line::after { content: ""; position: absolute; inset: 0 calc(-1 * var(--gutter)) calc(-1 * (var(--block) + env(safe-area-inset-bottom))); }
 }
 .prompt-line:focus-visible .prompt-bar, .prompt-line.tip-on .prompt-bar { height: 4px; }
-.prompt-bar { display: flex; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
-.prompt-bar .part { height: 100%; flex: none; }
+.prompt-bar { position: relative; flex: 1; min-width: 0; height: 2px; background: var(--fill); overflow: hidden; }
+.prompt-bar .part { position: absolute; inset: 0; transform-origin: 0 0; transition: transform var(--m-slow) var(--m-ease); }
 .prompt-bar .system, .tip-rich .part.system { background: #8E8A82; }
 .prompt-bar .tools, .tip-rich .part.tools { background: #C2BCB1; }
 .prompt-bar .context, .tip-rich .part.context { background: #E8A33D; }

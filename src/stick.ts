@@ -13,6 +13,8 @@
 // "N more", a card's buttons), what changes keeps that control where it was on screen, even at the bottom. Then the
 // view is at the bottom only if the growth left it there; a scroll back to the bottom sticks again.
 
+import { moving } from "./motion";
+
 /** How close to the end counts as at it, in px. */
 export const NEAR = 4;
 /** Elements followed: the first ones on screen. */
@@ -78,7 +80,7 @@ export function bottomStick(scroller: HTMLElement, content: HTMLElement, opts: {
       for (const el of parent.children) {
         if (out.length >= MAX_ROWS) return;
         const r = el.getBoundingClientRect();
-        if (r.bottom - r.top <= 0 || r.bottom <= top) continue; // not drawn, or above the screen
+        if (r.bottom - r.top <= 0 || r.bottom <= top || moving(el, content)) continue; // not drawn, above the screen, or moving
         if (r.top >= bottom) return; // below it: the rest is too
         // Cut by the screen's top edge: what's inside it, as it may grow above the edge
         if (r.top < top && depth < MAX_DEPTH && el.children.length) walk(el, depth + 1);
@@ -117,7 +119,7 @@ export function bottomStick(scroller: HTMLElement, content: HTMLElement, opts: {
     if (pinned) end();
     else {
       const view = scroller.getBoundingClientRect();
-      const moves = rows.filter(([el]) => content.contains(el)).map(([el, at]) => place(el.getBoundingClientRect(), view) - at);
+      const moves = rows.filter(([el]) => content.contains(el) && !moving(el, content)).map(([el, at]) => place(el.getBoundingClientRect(), view) - at);
       const by = shiftOf(moves);
       if (Math.abs(by) >= 0.5) scroller.scrollTop = scroller.scrollTop + by;
       pinned = isAtBottom(scroller, fit); // something went and the end came up to the screen's: at it now

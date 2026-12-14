@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Small DOM helpers shared by the app's screens.
 import { bottomStick } from "./stick";
+import { CALM_MS } from "./motion";
 declare const __BUILD__: string;
 export const BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -384,8 +385,7 @@ export function ask(text: string, ok: string, danger = true, no = "Cancel"): Pro
     const yes = h("button", { class: danger ? "btn danger-fill" : "btn primary", type: "button" }, ok);
     const dialog = h("dialog", { class: "ask", "aria-label": ok }, h("p", {}, text), h("div", { class: "ask-actions" }, cancel, yes)) as HTMLDialogElement;
     const done = (answer: boolean) => {
-      dialog.close();
-      dialog.remove();
+      closeSoftly(dialog);
       resolve(answer);
     };
     cancel.onclick = () => done(false);
@@ -409,8 +409,7 @@ export function tell(text: string): Promise<void> {
     const ok = h("button", { class: "btn primary", type: "button" }, "OK");
     const dialog = h("dialog", { class: "ask", role: "alertdialog" }, h("p", {}, text), h("div", { class: "ask-actions" }, ok)) as HTMLDialogElement;
     const done = () => {
-      dialog.close();
-      dialog.remove();
+      closeSoftly(dialog);
       resolve();
     };
     ok.onclick = done;
@@ -449,10 +448,9 @@ export function openSheet(label: string, content: Node, onClose: () => void, inn
     sheets.splice(sheets.indexOf(sheet), 1);
     stuck?.stop();
     wide.removeEventListener("change", place);
-    dialog.close();
-    dialog.remove();
-    // One opened from another (Settings → Add Google account): the other stays a pane.
-    if (!document.querySelector("dialog.sheet[open]")) document.body.classList.remove("with-pane");
+    closeSoftly(dialog, () => {
+      if (!document.querySelector("dialog.sheet[open]")) document.body.classList.remove("with-pane");
+    });
     onClose();
   };
   dialog.addEventListener("cancel", (e) => {
@@ -460,6 +458,14 @@ export function openSheet(label: string, content: Node, onClose: () => void, inn
     shut();
   });
   return { dialog, shut };
+}
+
+function closeSoftly(dialog: HTMLDialogElement, after?: () => void): void {
+  dialog.close();
+  setTimeout(() => {
+    dialog.remove();
+    after?.();
+  }, CALM_MS);
 }
 
 const sheets: { dialog: HTMLDialogElement; inner?: Closer }[] = [];
