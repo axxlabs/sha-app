@@ -449,6 +449,7 @@ export function chatView(d: ViewDeps) {
     // The card's question is in the row's name; the row itself stays one line (2026-12-07).
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
     el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${question}`);
+    el.toggleAttribute("data-marked", !!t.marked);
     return el;
   }
 
@@ -460,7 +461,7 @@ export function chatView(d: ViewDeps) {
       el.type = "button";
       el.className = "bookmark";
       el.setAttribute("aria-label", "Mark topic");
-      el.append(icon(ICONS.bookmark));
+      el.append(icon(ICONS.star));
       markers.set(t.n, el);
     }
     const button = el;

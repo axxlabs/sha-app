@@ -154,6 +154,7 @@ svg { flex: none; }
 .fold[data-age="1"] .title { color: var(--muted); }
 .fold[data-age="2"] .title { color: var(--faint); }
 .fold[data-age="3"] .title { color: color-mix(in srgb, var(--faint) 70%, var(--bg)); }
+.fold[data-marked] .title { font-weight: 600; }
 .fold time { flex: none; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* A long press scrolls the whole title along, then back (view.ts). */
 .fold .title.reveal { text-overflow: clip; }
