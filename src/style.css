@@ -144,18 +144,24 @@ svg { flex: none; }
 /* ---- The list of topics (SPEC §7.4.10-13): day labels, then one 48 px row per topic */
 .day { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); padding: var(--s5) 0 var(--s1); }
 .col > .fold { display: flex; align-items: center; gap: var(--s3); height: var(--row); flex: none; width: 100%; padding: 0; cursor: pointer;
-  text-align: left; color: var(--ink); }
+  text-align: left; --title: color-mix(in srgb, var(--ink) 85%, var(--muted)); --title-last: color-mix(in srgb, var(--faint) 70%, var(--bg));
+  color: var(--title); transition: color var(--m-calm) var(--m-ease); }
 .col > .fold:hover .title, .col > .fold:focus-visible .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .col > .fold.waiting { font-weight: 600; }
+.hidden-topics { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: calc(13px * var(--f)); color: var(--faint); }
+.hidden-topics button { min-height: var(--ctl); padding: 0 var(--s2); border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+@media (hover: hover) { .hidden-topics button:hover { color: var(--ink); } }
 .fold .st { flex: none; width: 18px; display: flex; justify-content: center; align-items: center; }
 /* One line, however long the title: it shrinks first (basis 0), so its icons never wrap below it. */
 .fold .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold .title > span { display: inline; }
-.fold[data-age="1"] .title { color: var(--muted); }
-.fold[data-age="2"] .title { color: var(--faint); }
-.fold[data-age="3"] .title { color: color-mix(in srgb, var(--faint) 70%, var(--bg)); }
+.col > .fold[data-fade="1"] { color: color-mix(in srgb, var(--title) 75%, var(--title-last)); }
+.col > .fold[data-fade="2"] { color: color-mix(in srgb, var(--title) 50%, var(--title-last)); }
+.col > .fold[data-fade="3"] { color: color-mix(in srgb, var(--title) 25%, var(--title-last)); }
+.col > .fold[data-fade="4"] { color: var(--title-last); }
 .fold[data-marked] .title { font-weight: 600; }
-.fold time { flex: none; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.fold time { flex: none; white-space: nowrap; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* A long press scrolls the whole title along, then back (view.ts). */
 .fold .title.reveal { text-overflow: clip; }
 .fold .title.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }

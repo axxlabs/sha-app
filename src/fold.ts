@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // Topics (SPEC §4.1, §7.4): every chat item belongs to a numbered topic. The chat is the list of topics, oldest to
-// newest by their last activity, in groups (Older, Last month, Last week, Yesterday, Today); the topics waiting on the person come
+// newest by their last activity, the 30 newest drawn, today's under a heading; the topics waiting on the person come
 // last, under Needs input, right above the composer. One topic is open at a time; the rest are one line each.
 import { formatDate } from "./markdown";
 import type { Item } from "./store";
@@ -249,22 +249,22 @@ function daysAgo(ts: number, now: number): number {
   return Math.round((midnight(new Date(now * 1000)) - midnight(new Date(ts * 1000))) / 86_400_000);
 }
 
-/** A group's heading in the chat (SPEC §7.4.10): "Today", "Yesterday", then one group each for the rest of the last
- * 7 days ("Last week"), the last 30 days ("Last month") and before ("Older"). */
+const weekday = (d: Date) => d.toLocaleDateString("en", { weekday: "long" });
+
 export function dayWords(ts: number, now: number): string {
-  const days = daysAgo(ts, now);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return "Last week";
-  if (days < 30) return "Last month";
-  return "Older";
+  if (daysAgo(ts, now) > 0) return "";
+  const d = new Date(now * 1000);
+  return `Today, ${weekday(d)} ${d.getDate()} of ${d.toLocaleDateString("en", { month: "long" })}`;
 }
 
-/** A topic line's time (SPEC §7.4.12): the time today and yesterday; before, the short date and the time ("3 Dec
- * 14:05"), with the year only when not this year. */
 export function lastTime(ts: number, now: number): string {
-  if (daysAgo(ts, now) <= 1) return lineTime(ts);
+  const days = daysAgo(ts, now);
   const d = new Date(ts * 1000);
+  const intoWeek = (new Date(now * 1000).getDay() + 6) % 7;
+  if (days <= 0) return lineTime(ts);
+  if (days === 1) return `Yesterday ${lineTime(ts)}`;
+  if (days <= intoWeek) return `${weekday(d)} ${lineTime(ts)}`;
+  if (days <= intoWeek + 7) return `Last ${weekday(d)} ${lineTime(ts)}`;
   const year = d.getFullYear() !== new Date(now * 1000).getFullYear() ? { year: "numeric" as const } : {};
   return `${d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...year })} ${lineTime(ts)}`;
 }

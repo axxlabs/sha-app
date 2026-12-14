@@ -916,7 +916,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let loadingOlder = false;
   scroller.addEventListener("scroll", () => {
     const first = view.oldest();
-    if (scroller.scrollTop < 40 && !loadingOlder && first > historyStart && first !== Infinity && client.computer) {
+    if (view.opened() !== null && scroller.scrollTop < 40 && !loadingOlder && first > historyStart && first !== Infinity && client.computer) {
       loadingOlder = true;
       void client.send({ t: "history_request", before: first, limit: 50 });
     }
@@ -1166,6 +1166,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     view.look();
   });
   addEventListener("focus", () => view.look()); // back to this window: what's on screen is seen now
+  const redrawAtMidnight = () => setTimeout(() => (view.invalidate(), redrawAtMidnight()), new Date().setHours(24, 0, 0, 0) - Date.now());
+  redrawAtMidnight();
 
   // keep the cache window: prune every hour while open
   setInterval(() => {

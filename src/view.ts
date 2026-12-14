@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 // The chat view (SPEC §4.1, §7.4). `items` is the only state; draw() derives everything shown from it: with no
-// topic open, the list of topics, oldest to newest by their last message, grouped by day, then Needs input, one
-// line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
+// topic open, the 30 newest topics, oldest to newest by their last message, today's under a heading, then Needs
+// input, one line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { ICONS, icon, longPress, reveal, tip, untip } from "./dom";
@@ -148,7 +148,7 @@ export function actTexts(all: Item[]): Map<string, ActState> {
 
 const MAX_ARRIVALS = 6;
 const HELD_WORDS = { queued: "Queued", "not-sent": "Not sent" };
-const AGE_OF: Record<string, number> = { Yesterday: 1, "Last week": 2, "Last month": 3, Older: 3 };
+const MAX_LISTED = 30;
 
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
@@ -300,6 +300,26 @@ export function chatView(d: ViewDeps) {
       heads.set(label, el);
     }
     return el;
+  }
+
+  let showAll = false;
+  const hiddenWords = document.createElement("span");
+  const hiddenButton = document.createElement("button");
+  hiddenButton.type = "button";
+  hiddenButton.onclick = () => {
+    showAll = !showAll;
+    invalidate();
+  };
+  const hiddenLine = document.createElement("div");
+  hiddenLine.className = "hidden-topics";
+  hiddenLine.append(hiddenWords, hiddenButton);
+  function showHidden(n: number): HTMLElement {
+    const topics = n === 1 ? "topic" : "topics";
+    hiddenWords.textContent = showAll ? `${n} older ${topics}` : `${n} ${topics} hidden`;
+    hiddenButton.textContent = showAll ? "Hide" : "Show";
+    hiddenButton.setAttribute("aria-expanded", String(showAll));
+    hiddenButton.setAttribute("aria-label", `${showAll ? "Hide" : "Show"} ${n} older ${topics}`);
+    return hiddenLine;
   }
 
   let listed: Topic[] = []; // the topics as last drawn
@@ -737,7 +757,10 @@ export function chatView(d: ViewDeps) {
     const notSent = new Set(all.filter((it) => it.t === "msg_state" && it.state === "not_sent" && typeof it.msg === "number").map((it) => it.msg as number));
     const every = topicsOf(all, synced, new Set(states.keys()), seenHere, syncedAt);
     listed = every;
-    const list = matches ? every.filter((x) => matches!.has(x.n) || x.n === open) : every;
+    const unmarked = every.filter((t) => !t.marked);
+    const newest = new Set(unmarked.slice(-MAX_LISTED));
+    let hidden = matches ? 0 : unmarked.length - newest.size;
+    const list = every.filter((x) => (matches ? matches.has(x.n) || x.n === open : showAll || x.marked || newest.has(x)));
     if (open !== null && !every.some((x) => x.n === open) && ![...pending.values()].some((p) => p.topic === open)) {
       open = null; // its history was cleared
       d.opened?.(null);
@@ -752,13 +775,18 @@ export function chatView(d: ViewDeps) {
     const boxHad = pageBox ? new Set(pageBox.children) : null;
     if (page) want.push(box(page, states, acts, notSent));
     else {
+      let fromEnd = list.filter((t) => !t.marked).length;
       for (const g of shownGroups) {
-        want.push(head(g.label));
+        if (g.label) want.push(head(g.label));
         for (const topic of g.topics) {
           const el = line(topic);
-          const age = topic.marked || topic.needsInput || works(topic) || topic.unseen.length || d.behind?.(topic.n) ? 0 : (AGE_OF[g.label] ?? 0);
-          if (age) el.dataset.age = String(age);
-          else delete el.dataset.age;
+          if (hidden && newest.has(topic)) {
+            want.splice(g.label && want[want.length - 1] === heads.get(g.label) ? want.length - 1 : want.length, 0, showHidden(hidden));
+            hidden = 0;
+          }
+          const fade = topic.marked ? 0 : Math.min(4, Math.max(0, Math.floor(--fromEnd / 5) - 1));
+          if (fade && !(topic.needsInput || works(topic) || topic.unseen.length || d.behind?.(topic.n))) el.dataset.fade = String(fade);
+          else delete el.dataset.fade;
           // A message sent in it and not delivered yet stays in sight under its line.
           want.push(el, ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
         }
@@ -910,6 +938,7 @@ export function chatView(d: ViewDeps) {
     /** A message sent from here, until the computer echoes it back; `topic`: where it was sent (0: a new one). */
     sending(cid: string, el: HTMLElement, topic = 0): void {
       pending.set(cid, { el, topic });
+      showAll = false;
       invalidate(true);
     },
     waitingMessages(seqs: number[]): void {
