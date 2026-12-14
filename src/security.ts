@@ -20,9 +20,11 @@ export interface Place {
   members: { dest: string; name: string; how: string }[]; // a linked person's chats and addresses ([] when one)
 }
 
+export type Switches = Record<string, boolean>;
+
 export interface SecurityUi {
   close(): void;
-  show(items: Place[], openAny?: boolean): void;
+  show(items: Place[], switches?: Switches): void;
   showBrowser(list: BrowserSite[]): void;
   browserNote(text: string): void;
 }
@@ -101,15 +103,18 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     actions: { title: "Actions", heading: h("h4", {}, "Actions"), list: h("div", { class: "places" }, waiting()), sort: null },
   };
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter", "aria-label": "Filter Security", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
-  const openAny = h("input", { type: "checkbox", disabled: "" }) as HTMLInputElement;
-  const openAnyRow = h("label", { class: "row open-any" }, openAny, h("span", {}, "Open websites to read without asking", h("small", {}, "Typing, sending and searching still ask.")));
-  openAny.onchange = async () => {
-    const want = openAny.checked;
-    openAny.disabled = true;
-    if (!(await client.send({ t: "security_open_any", on: want }))) {
-      openAny.checked = !want;
-      openAny.disabled = false;
-    }
+  const toggles: Record<string, HTMLInputElement> = {};
+  const switchRow = (name: string, text: string, under: string) => {
+    const box = (toggles[name] = h("input", { type: "checkbox", disabled: "" }) as HTMLInputElement);
+    box.onchange = async () => {
+      const want = box.checked;
+      box.disabled = true;
+      if (!(await client.send({ t: `security_${name}`, on: want }))) {
+        box.checked = !want;
+        box.disabled = false;
+      }
+    };
+    return h("label", { class: "row switch-row" }, box, h("span", {}, text, h("small", {}, under)));
   };
   const sites = h("div", {}, waiting());
   const clearBrowser = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
@@ -128,12 +133,13 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     h("header", {}, h("h2", {}, "Security"), close),
     h("p", { class: "fine" }, "Where sha asked first, and how often. How far it may go there without asking."),
     filterBox,
-    h("section", {}, sections.people.heading, sections.people.list),
+    h("section", {}, sections.people.heading, switchRow("message_on_approval", "Message people without asking after the first approval", "Approving one message trusts that person."), sections.people.list),
+    h("section", {}, sections.actions.heading, sections.actions.list),
     h(
       "section",
       {},
       sections.websites.heading,
-      openAnyRow,
+      switchRow("open_any", "Open websites to read without asking", "Typing, sending and searching still ask."),
       sections.websites.list,
       h(
         "details",
@@ -145,7 +151,6 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
         h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
       ),
     ),
-    h("section", {}, sections.actions.heading, sections.actions.list),
   );
   const clearFilter = () => {
     filterBox.value = "";
@@ -243,10 +248,11 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
           : [h("p", { class: "fine" }, "Nothing yet.")]),
       );
     },
-    show(items, on) {
-      if (typeof on === "boolean") {
-        openAny.checked = on;
-        openAny.disabled = false;
+    show(items, switches) {
+      for (const [name, on] of Object.entries(switches ?? {})) {
+        if (!toggles[name]) continue;
+        toggles[name].checked = on;
+        toggles[name].disabled = false;
       }
       last = items;
       const q = filterBox.value.trim();

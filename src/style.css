@@ -641,8 +641,8 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .security .place.heads .sort:nth-child(2) { text-align: right; }
 .security .place.heads .sort.on { color: var(--ink); }
 /* Security's one switch (SPEC §5.7): the box first, then what it does. */
-.row.open-any { justify-content: flex-start; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; border-bottom: 0; cursor: pointer; }
-.row.open-any input { margin-top: 3px; }
+.row.switch-row { justify-content: flex-start; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; border-bottom: 0; cursor: pointer; }
+.row.switch-row input { margin-top: 3px; }
 /* Security's filter: narrows the rows as the person types. */
 .security .filter { display: block; width: 100%; min-height: var(--ctl); margin: 0; padding: 0;
   font-size: calc(15px * var(--f)); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; }

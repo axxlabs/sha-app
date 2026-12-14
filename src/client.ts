@@ -7,7 +7,7 @@
 import * as c from "./crypto";
 import { owned, type Snapshot, type StepPoint, stepHistory, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
-import { type Place, places } from "./security";
+import { type Place, type Switches, places } from "./security";
 import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersion } from "./version";
 import type { Agent, Part, Texts } from "./prompt";
 import type { Entry } from "./memory";
@@ -645,7 +645,7 @@ export interface Events {
   prompt?(agents: Agent[]): void; // the Prompt pane's view of what each agent's model receives (SPEC §7.4)
   rules?(texts: Texts): void; // Your Prompt and Wakeups as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
-  security?(items: Place[], openAny?: boolean): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
+  security?(items: Place[], switches: Switches): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
   version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not (SPEC §3.9, §7.4, §10.2)
@@ -898,7 +898,7 @@ export class Client {
         }
         break;
       case "security":
-        this.on.security?.(places(msg.items), typeof msg.open_any === "boolean" ? msg.open_any : undefined);
+        this.on.security?.(places(msg.items), Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")));
         break;
       case "devices":
         this.on.devices(msg.items ?? []);
