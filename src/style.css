@@ -436,6 +436,7 @@ body.slate .col, body.slate .filter-bar, body.slate .new-below, body.slate .keys
 .prompt-bar .topic, .tip-rich .part.topic { background: #4C8BD8; }
 .prompt-bar .request, .tip-rich .part.request { background: #3FA36B; }
 #app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
+@media (min-width: 641px) { .composer, #app.in-topic .col { padding-bottom: calc(var(--s8) * 1.5 + env(safe-area-inset-bottom)); } }
 
 /* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
 /* The keys (keys.ts): a quiet glyph in the margin; over it, or focused, the list in two columns, keys then words.
