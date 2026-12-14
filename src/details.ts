@@ -261,7 +261,7 @@ export function rowWords(c: Counts): string {
  * sent with the run's end (a reload, another device). Opened, the sheet asks the computer for the whole record so
  * far, then adds what comes. `beforeOpen`: the other panes close first. */
 export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
-  type Run = { seq: number; events: TraceEvent[]; sent: Counts; row?: HTMLElement; words?: HTMLElement };
+  type Run = { seq: number; events: TraceEvent[]; sent: Counts; rows: HTMLElement[] };
   const runs = new Map<string, Run>(); // by task
   const asked = new Map<number, (events: TraceEvent[]) => void>(); // trace requests, by the row's seq
   let sheet: { task: string; body: HTMLElement; shut: () => void } | null = null;
@@ -313,16 +313,17 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
 
   const runOf = (task: string, seq = 0): Run => {
     let r = runs.get(task);
-    if (!r) runs.set(task, (r = { seq, events: [], sent: { steps: 0, calls: 0 } }));
+    if (!r) runs.set(task, (r = { seq, events: [], sent: { steps: 0, calls: 0 }, rows: [] }));
     if (!r.seq) r.seq = seq;
     return r;
   };
   const draw = (r: Run) => {
-    if (!r.row || !r.words) return;
     const own = countOf(r.events.filter((e) => !itemOf(e)));
     const words = rowWords({ steps: Math.max(own.steps, r.sent.steps), calls: Math.max(own.calls, r.sent.calls) });
-    r.words.textContent = words;
-    r.row.setAttribute("aria-label", words);
+    for (const row of r.rows) {
+      row.querySelector(".words")!.textContent = words;
+      row.setAttribute("aria-label", words);
+    }
   };
   const shown = (body: HTMLElement, list: TraceEvent[]) => {
     body.replaceChildren(...(list.length ? [] : [h("p", { class: "fine" }, "Nothing kept for this run.")]));
@@ -377,21 +378,22 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
       asked.get(seq)?.(events);
       asked.delete(seq);
     },
-    /** A `steps` item: the run's row where it starts (the view puts it after the run's last action line); the
+    /** A `steps` item: the run's row for its `group`-th group of action lines (the view puts one after each); the
      * one at its end only brings its numbers (null: nothing more to show). */
-    row(seq: number, task: string, sent?: Counts): HTMLElement | null {
+    row(seq: number, task: string, sent?: Counts, group = 0): HTMLElement | null {
       const r = runOf(task, seq);
       if (sent) {
         r.sent = sent;
         draw(r);
         return null;
       }
-      if (r.row) return r.row; // drawn again
-      r.words = h("span", { class: "words" });
-      r.row = h("button", { type: "button", class: "run-row" }, r.words, h("span", { class: "chev", "aria-hidden": "true" }, "\u203a"));
-      r.row.onclick = () => open(task);
+      while (r.rows.length <= group) {
+        const row = h("button", { type: "button", class: "run-row" }, h("span", { class: "words" }), h("span", { class: "chev", "aria-hidden": "true" }, "\u203a"));
+        row.onclick = () => open(task);
+        r.rows.push(row);
+      }
       draw(r);
-      return r.row;
+      return r.rows[group]!;
     },
   };
 }

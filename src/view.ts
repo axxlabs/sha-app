@@ -21,6 +21,7 @@ export interface ViewDeps {
   composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
+  runRow?(it: Item, group: number): HTMLElement | null;
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
   behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
   strip?(n: number, s: Schedule, running: boolean, waiting: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
@@ -534,19 +535,29 @@ export function chatView(d: ViewDeps) {
     // bottom... let's be bottom centric"): an opened topic shows its end.
     const strip = stripFor(t);
     const actLines = new Map<string, HTMLElement>(); // the for_each lines drawn so far, by id
-    // A run's row (SPEC §7.4.37) goes after its last action line, or where it starts if it has none: its `steps`
-    // item comes first, and the next run's ends it.
-    let row: { el: HTMLElement; at: number } | null = null;
-    const putRow = () => {
-      if (row) want.splice(row.at, 0, row.el);
-      row = null;
+    // A run's row (SPEC §7.4.37, §7.4.345) ends each group of its action lines, or shows where it starts if it has
+    // none: its `steps` item comes first, and the next run's ends it.
+    let run: { it: Item; el: HTMLElement; at: number; groups: number } | null = null;
+    let inGroup = false;
+    const endGroup = () => {
+      const row = run && inGroup ? (run.groups ? d.runRow?.(run.it, run.groups) : run.el) : null;
+      if (row && run) {
+        want.push(row);
+        run.groups++;
+      }
+      inGroup = false;
+    };
+    const endRun = () => {
+      endGroup();
+      if (run && !run.groups) want.splice(run.at, 0, run.el);
+      run = null;
     };
     for (const it of t.items) {
       const node = elementFor(it);
       if (!node) continue;
       if (it.t === "steps") {
-        putRow();
-        row = { el: node, at: want.length };
+        endRun();
+        run = { it, el: node, at: want.length, groups: 0 };
         continue;
       }
       if (it.t === "act") {
@@ -561,15 +572,16 @@ export function chatView(d: ViewDeps) {
         }
       }
       if (it.t === "msg" && it.role === "me") showHeld(node, notSent.has(it.seq) ? "not-sent" : waitingSeqs.has(it.seq) ? "queued" : null);
+      if (it.t !== "act") endGroup();
       want.push(node);
-      if (row && it.t === "act") row.at = want.length;
+      if (it.t === "act") inGroup = true;
       const state = it.t === "approval" ? states.get(String(it.id)) : undefined;
       if (state && !answered.has(it.seq)) {
         answered.add(it.seq);
         d.resolve(it, state, node);
       }
     }
-    putRow();
+    endRun();
     const sent = [...pending.values()].filter((p) => p.topic === t.n);
     const working = works(t);
     if (working) d.workingWords?.(t.run?.waits === "model");

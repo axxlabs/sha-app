@@ -485,6 +485,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     footer,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
     node,
+    runRow: (it, group) => (records && typeof it.task === "string" && it.task ? records.row(it.seq, it.task, undefined, group) : null),
     resolve: (_it, st, el) => applyState(el, st),
     behind: (n) => behind.get(n) ?? 0,
     strip: (n, sched, running, waiting) => scheduleStrip(client, n, sched, running, waiting),
@@ -571,8 +572,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return text.trim() || img ? el : null;
     }
     if (it.t === "approval") return approvalCard(it);
-    // A run's record (SPEC §7.4.37): its row, which the view puts after the run's last action line; the item at the
-    // run's end brings its numbers.
+    // A run's record (SPEC §7.4.37, §7.4.345): its row, which the view puts after each group of the run's action
+    // lines; the item at the run's end brings its numbers.
     if (it.t === "steps") {
       if (!records || typeof it.task !== "string" || !it.task) return null;
       const sent = typeof it.steps === "number" ? { steps: it.steps, calls: typeof it.calls === "number" ? it.calls : 0 } : undefined;
