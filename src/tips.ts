@@ -166,8 +166,8 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
  * with one line on whether its context fits the card. */
 export function statusTip(words: string, s: Stats | null, note: string): HTMLElement {
   const providers = [...new Set((s?.remote ?? []).map((r) => r.provider))];
-  const secure = ["End-to-end encrypted", ...(providers.length ? [`Remote: ${providers.join(", ")}`] : [])].join(" · ");
-  const head = [el("div", "tip-title", words, el("span", "tip-s", secure)), ...(note ? [el("div", "tip-sub", note)] : [])];
+  const lines = ["End-to-end encrypted", ...(providers.length ? [`Remote: ${providers.join(", ")}`] : []), ...(note ? [note] : [])];
+  const head = [el("div", "tip-title", words), ...lines.map((line) => el("div", "tip-sub", line))];
   if (!s) return el("div", "tip-rich", ...head);
   const load = section(
     "Load",
