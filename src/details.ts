@@ -47,16 +47,23 @@ const AGENTS: Record<string, { label: string; result: string }> = {
 };
 
 /** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
- * its items, one a line; an agent's mission and its items. Null: its arguments as they are. */
+ * its items, one a line; an agent's mission, or its missions, one a line (an older call's: its mission and its
+ * items). Null: its arguments as they are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
   const a = argsOf(raw);
   if (!a) return null;
   const agent = AGENTS[name];
   if (name !== "for_each" && !agent) return null;
-  const items = itemsOf(a);
+  const missions = agent ? missionsOf(a) : [];
+  const items = missions.length ? missions : itemsOf(a);
   const list = items.map((x, i) => `${i + 1}. ${x}`).join("\n");
-  const text = [String((agent ? a.mission : a.instruction) ?? "").trim(), list].filter(Boolean).join("\n\n");
+  const first = missions.length ? "" : String((agent ? a.mission : a.instruction) ?? "").trim();
+  const text = [first, list].filter(Boolean).join("\n\n");
   return { label: agent ? agent.label : `For each of ${plural(items.length, "item")}`, text };
+}
+
+function missionsOf(a: Record<string, unknown>): string[] {
+  return Array.isArray(a.mission) ? a.mission.map((x) => String(x).trim()).filter(Boolean) : [];
 }
 
 /** A tool row's title, where the call's own row already says what it was given (SPEC §7.4.37-39). Null: the
@@ -65,6 +72,7 @@ function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
   if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
   if (!AGENTS[name]) return null;
+  if (a && missionsOf(a).length) return `Results of ${plural(missionsOf(a).length, "mission")}`;
   return a && itemsOf(a).length ? `Results of ${plural(itemsOf(a).length, "item")}` : AGENTS[name].result;
 }
 
