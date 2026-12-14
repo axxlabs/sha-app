@@ -41,6 +41,7 @@ export const ICONS = {
   back: '<path d="M15 6l-6 6 6 6"/>', // the page's title: back to the list; the Browser panel's Back
   forward: '<path d="M9 6l6 6-6 6"/>',
   unlinked: '<path d="M18.8 12.3l1.7-1.7a5 5 0 00-7.1-7.1l-1.7 1.7M5.2 11.7l-1.7 1.7a5 5 0 007.1 7.1l1.7-1.7M8 2v3M2 8h3M16 19v3M19 16h3"/>',
+  bookmark: '<path d="M7 4h10v16l-5-4-5 4z"/>',
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 };
 

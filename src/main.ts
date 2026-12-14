@@ -273,8 +273,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
-  const pageTitle = h("button", { class: "page-title", type: "button", hidden: "" }, icon(ICONS.back), pageTitleText);
+  const pageTitle = h("button", { class: "page-title", type: "button" }, icon(ICONS.back), pageTitleText);
   pageTitle.onclick = () => view.open(null);
+  const pageHead = h("div", { class: "page-head", hidden: "" }, pageTitle);
   const banner = h("div", { class: "banner", hidden: "" });
   // The computer's release against the gateway's and this app's (version.ts): a banner, or, in version-mismatch
   // mode (SPEC §3.9, §7.4), a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
@@ -450,7 +451,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let searchId = 0; // only the answer to what's typed now counts
   let searchTimer = 0;
   app.replaceChildren(
-    h("header", { class: "top" }, statusBox, pageTitle, h("div", { class: "right" }, topMenu.button), topMenu.list),
+    h("header", { class: "top" }, statusBox, pageHead, h("div", { class: "right" }, topMenu.button), topMenu.list),
     filterBar,
     installHint,
     banner,
@@ -486,16 +487,21 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     dayLabel,
     behind: (n) => behind.get(n) ?? 0,
     strip: (n, sched, running) => scheduleStrip(client, n, sched, running),
-    page(title, elsewhere) {
+    page(title, elsewhere, mark) {
       // The page's title: the open topic's (SPEC §7.4); none on the list.
       app.classList.toggle("in-topic", title !== null);
-      pageTitle.hidden = title === null;
+      pageHead.hidden = title === null;
+      for (const x of [...pageHead.children]) if (x !== pageTitle && x !== mark) x.remove();
+      if (mark && mark.parentElement !== pageHead) pageHead.append(mark);
       if (pageTitleText.textContent !== (title ?? "")) pageTitleText.textContent = title ?? "";
       pageTitle.setAttribute("aria-label", title === null ? "" : `${title}. Back to the topics${elsewhere ? ". A different topic needs a look" : ""}`);
       if (topicSeen.open !== (title !== null) || topicSeen.elsewhere !== elsewhere) {
         Object.assign(topicSeen, { open: title !== null, elsewhere });
         statusTip();
       }
+    },
+    mark(n, marked) {
+      void client.send({ t: "topic_mark", topic: n, marked });
     },
     remove(n) {
       void ask(`Delete this topic? Its messages go from your computer and all your devices, and it stops anything it was checking on.`, "Delete topic").then((yes) => {

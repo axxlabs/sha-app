@@ -19,6 +19,7 @@ export interface TopicMeta {
   news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1.25-28)
   open_card?: string | null; // the card waiting on the person; the key is there only from a computer that owns it (SPEC §6.6)
   run?: RunState; // what runs in it now, as the computer says (SPEC §3.3 "Run state")
+  marked?: boolean;
 }
 
 /** A topic's run (SPEC §3.3): who started it, what it waits for ("": it works; a card; the model, behind another
@@ -99,6 +100,7 @@ export interface Topic {
   needsInput: boolean; // it waits on the person: a card not answered yet
   run?: RunState; // what runs in it now (SPEC §3.3)
   unseen: number[]; // what it has that the person hasn't seen yet: sha's messages and cards, never ✓ lines
+  marked: boolean;
 }
 
 /** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a run's row, a thing done. */
@@ -197,6 +199,7 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
       needsInput: own ? !!m?.open_card : !!open,
       run: runOf(m?.run),
       unseen,
+      marked: m?.marked === true,
     });
   }
   return out.sort((a, b) => a.last - b.last || a.n - b.n);

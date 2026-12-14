@@ -5,7 +5,7 @@
 // line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
-import { longPress, reveal, tip, untip } from "./dom";
+import { ICONS, icon, longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { SLOW_MS, glide, settle } from "./motion";
@@ -30,7 +30,8 @@ export interface ViewDeps {
   opened?(n: number | null): void; // the open topic changed (the composer's placeholder)
   /** Drawn: the open topic's title, the page's title (null: the list shows), and whether a different topic needs
    * input or has something new, which the list would show but doesn't while a topic is open. */
-  page?(title: string | null, elsewhere: boolean): void;
+  page?(title: string | null, elsewhere: boolean, mark: HTMLElement | null): void;
+  mark?(topic: number, marked: boolean): void;
   frame?: (fn: () => void) => void; // requestAnimationFrame (tests: run now)
   see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
@@ -159,6 +160,7 @@ export function chatView(d: ViewDeps) {
   const strips = new Map<number, { key: string; el: HTMLElement }>();
   const heads = new Map<string, HTMLElement>();
   const removers = new Map<number, HTMLElement>(); // each open topic's Delete topic button
+  const markers = new Map<number, HTMLButtonElement>();
   const answered = new Set<number>(); // cards already shown as answered
   const replyRows = new Map<number, HTMLElement>(); // quick replies, by the message's seq
   const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
@@ -441,12 +443,36 @@ export function chatView(d: ViewDeps) {
     const fresh = t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;
     const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
-    el.replaceChildren(slot, title, ...count, ...more, ...fresh, time);
+    const mark = marker(t);
+    el.replaceChildren(slot, title, ...count, ...more, ...fresh, time, ...(mark ? [mark] : []));
     el.classList.toggle("waiting", t.needsInput);
     // The card's question is in the row's name; the row itself stays one line (2026-12-07).
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
-    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${question}`);
+    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${question}`);
     return el;
+  }
+
+  function marker(t: Topic): HTMLButtonElement | null {
+    if (!d.mark || !t.n) return null;
+    let el = markers.get(t.n);
+    if (!el) {
+      el = document.createElement("button");
+      el.type = "button";
+      el.className = "bookmark";
+      el.setAttribute("aria-label", "Mark topic");
+      el.append(icon(ICONS.bookmark));
+      markers.set(t.n, el);
+    }
+    const button = el;
+    button.onclick = (e) => {
+      e.stopPropagation();
+      d.mark?.(t.n, !t.marked);
+    };
+    if (button.getAttribute("aria-pressed") !== String(t.marked)) {
+      button.setAttribute("aria-pressed", String(t.marked));
+      tip(button, t.marked ? "Unmark topic" : "Mark topic", { press: true });
+    }
+    return button;
   }
 
   function stripFor(t: Topic): HTMLElement | null {
@@ -718,7 +744,7 @@ export function chatView(d: ViewDeps) {
         want.push(head(g.label));
         for (const topic of g.topics) {
           const el = line(topic);
-          const age = topic.needsInput || works(topic) || topic.unseen.length || d.behind?.(topic.n) ? 0 : (AGE_OF[g.label] ?? 0);
+          const age = topic.marked || topic.needsInput || works(topic) || topic.unseen.length || d.behind?.(topic.n) ? 0 : (AGE_OF[g.label] ?? 0);
           if (age) el.dataset.age = String(age);
           else delete el.dataset.age;
           // A message sent in it and not delivered yet stays in sight under its line.
@@ -730,7 +756,7 @@ export function chatView(d: ViewDeps) {
       if (d.welcome && every.length === 0 && pending.size === 0) want.push(d.welcome);
     }
     place(d.col, want);
-    d.page?.(page ? page.title : null, every.some((x) => x.n !== open && (x.needsInput || x.unseen.length > 0)) && !!page);
+    d.page?.(page ? page.title : null, every.some((x) => x.n !== open && (x.needsInput || x.unseen.length > 0)) && !!page, page ? marker(page) : null);
     if (query) {
       const phrase = phraseOf(query);
       for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, phrase); // made anew each draw
@@ -840,7 +866,7 @@ export function chatView(d: ViewDeps) {
             els.delete(seq);
             answered.delete(seq);
           }
-          for (const m of [lines, boxes, strips, removers, behindLines]) m.delete(it.topic);
+          for (const m of [lines, boxes, strips, removers, behindLines, markers]) m.delete(it.topic);
           if (open === it.topic) {
             open = null;
             d.opened?.(null);
