@@ -644,9 +644,8 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .row.open-any { justify-content: flex-start; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; border-bottom: 0; cursor: pointer; }
 .row.open-any input { margin-top: 3px; }
 /* Security's filter: narrows the rows as the person types. */
-/* No line of its own: the heads' line is under it, the table's one line. */
 .security .filter { display: block; width: 100%; min-height: var(--ctl); margin: 0; padding: 0;
-  font-size: calc(15px * var(--f)); border: 0; background: none; color: var(--ink); outline: none; }
+  font-size: calc(15px * var(--f)); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; }
 /* Settings → Connections: a row per account, its address cut short so Disconnect stays on screen; then Add */
 .row.account > span:first-child { flex: 1; min-width: 0; }
 .row.account .address { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

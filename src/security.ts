@@ -88,13 +88,19 @@ export function places(raw: unknown): Place[] {
     });
 }
 
+type Section = "people" | "websites" | "actions";
+
+export const sectionOf = (p: Place): Section => (p.person ? "people" : p.how ? "websites" : "actions");
+
 export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  const list = h("div", { class: "places" }, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
-  // A filter over the rows (2026-12-03): every word typed must appear in the row's name or address.
+  const waiting = () => h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline.");
+  const sections: Record<Section, { title: string; heading: HTMLElement; list: HTMLElement; sort: Sort | null }> = {
+    people: { title: "People", heading: h("h4", {}, "People"), list: h("div", { class: "places" }, waiting()), sort: null },
+    websites: { title: "Websites", heading: h("h4", {}, "Websites"), list: h("div", { class: "places" }, waiting()), sort: null },
+    actions: { title: "Actions", heading: h("h4", {}, "Actions"), list: h("div", { class: "places" }, waiting()), sort: null },
+  };
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter", "aria-label": "Filter Security", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
-  // One switch for every site (SPEC §5.7.8, §5.2.61-66): opening any address to read it never asks. Typing,
-  // sending and searching still do.
   const openAny = h("input", { type: "checkbox", disabled: "" }) as HTMLInputElement;
   const openAnyRow = h("label", { class: "row open-any" }, openAny, h("span", {}, "Open websites to read without asking", h("small", {}, "Typing, sending and searching still ask.")));
   openAny.onchange = async () => {
@@ -105,8 +111,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       openAny.disabled = false;
     }
   };
-  // Your browser (SPEC §3.4, §7.4): what sha's browser on the computer remembers for this person, folded.
-  const sites = h("div", {}, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
+  const sites = h("div", {}, waiting());
   const clearBrowser = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
   const siteNote = h("p", { class: "fine", hidden: "" });
   clearBrowser.onclick = async () => {
@@ -122,18 +127,25 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     { class: "sheet-in security" },
     h("header", {}, h("h2", {}, "Security"), close),
     h("p", { class: "fine" }, "Where sha asked first, and how often. How far it may go there without asking."),
-    openAnyRow,
     filterBox,
-    list,
+    h("section", {}, sections.people.heading, sections.people.list),
     h(
-      "details",
-      { class: "fold" },
-      h("summary", {}, h("h4", {}, "Your browser")),
-      h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept."),
-      sites,
-      siteNote,
-      h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
+      "section",
+      {},
+      sections.websites.heading,
+      openAnyRow,
+      sections.websites.list,
+      h(
+        "details",
+        { class: "fold" },
+        h("summary", {}, h("h4", {}, "Your browser")),
+        h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept."),
+        sites,
+        siteNote,
+        h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
+      ),
     ),
+    h("section", {}, sections.actions.heading, sections.actions.list),
   );
   const clearFilter = () => {
     filterBox.value = "";
@@ -145,22 +157,68 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   void client.send({ t: "security_request" });
   void client.send({ t: "browser_request" });
 
-  // The first row sorts by each column; a second tap turns it round. Kept while the pane is open, as the list comes
-  // again with every change.
-  let sort: Sort | null = null;
   let last: Place[] = [];
   let ui: SecurityUi;
-  const heads = () => {
+  const heads = (section: Section) => {
+    const sort = sections[section].sort;
     const head = (key: SortKey, label: string, first: boolean) => {
       const on = sort?.key === key;
       const b = h("button", { type: "button", class: `sort${on ? " on" : ""}`, "aria-pressed": String(on) }, label, on ? (sort!.down ? " ↓" : " ↑") : "");
       b.onclick = () => {
-        sort = on ? { key, down: !sort!.down } : { key, down: !first };
+        sections[section].sort = on ? { key, down: !sort!.down } : { key, down: !first };
         ui.show(last);
       };
       return b;
     };
     return h("div", { class: "place heads" }, head("name", "Name", true), head("count", "Asked", false), head("trust", "Trust", false), h("span"));
+  };
+
+  const placeRow = (p: Place) => {
+    const pick = h("select", { "aria-label": `Trust for ${p.name}` }) as HTMLSelectElement;
+    for (const l of p.levels) pick.append(h("option", { value: l }, LEVEL_NAMES[l] ?? l));
+    pick.value = p.level;
+    if (p.level !== "ask") pick.classList.add("on");
+    pick.onchange = async () => {
+      pick.disabled = true;
+      if (!(await client.send({ t: "security_set", dest: p.dest, level: pick.value }))) {
+        pick.value = p.level;
+        pick.disabled = false;
+      }
+    };
+    const row = h(
+      "div",
+      { class: "place" },
+      tip(h("span", { class: "who" }, p.name, p.how && p.how !== "site" ? h("small", {}, p.how) : ""), p.dest),
+      h("small", { class: "asked" }, `${p.count}×`),
+      pick,
+    );
+    if (!p.person) {
+      row.append(h("span"));
+      return row;
+    }
+    const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, "aria-expanded": "false" }, icon(ICONS.more));
+    row.append(more);
+    const panel = h("div", { class: "place-links", hidden: "" });
+    const send = async (msg: Record<string, unknown>) => {
+      if (!(await client.send(msg))) panel.append(h("p", { class: "fine" }, "Your computer is offline."));
+    };
+    const others = last.filter((o) => o.person && o.dest !== p.dest);
+    if (others.length) {
+      const same = h("select", { "aria-label": `${p.name} is the same person as` }, h("option", { value: "" }, "Same person as…")) as HTMLSelectElement;
+      for (const o of others) same.append(h("option", { value: o.dest }, o.how && o.how !== "site" ? `${o.name} · ${o.how}` : o.name));
+      same.onchange = () => same.value && void send({ t: "security_link", dest: p.dest, to: same.value });
+      panel.append(same);
+    }
+    for (const m of p.members) {
+      const split = h("button", { class: "btn", type: "button" }, "Unlink");
+      split.onclick = () => void send({ t: "security_link", dest: m.dest, to: "" });
+      panel.append(h("div", { class: "member" }, h("span", {}, m.name, m.how ? h("small", {}, m.how) : ""), split));
+    }
+    more.onclick = () => {
+      panel.hidden = !panel.hidden;
+      more.setAttribute("aria-expanded", String(!panel.hidden));
+    };
+    return h("div", {}, row, panel);
   };
 
   ui = {
@@ -192,62 +250,16 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       }
       last = items;
       const q = filterBox.value.trim();
-      const rows = sorted(q ? items.filter((p) => matches(p, q)) : items, sort);
-      list.replaceChildren(
-        ...(items.length ? [heads()] : []),
-        ...(items.length
-          ? rows.map((p) => {
-              const pick = h("select", { "aria-label": `Trust for ${p.name}` }) as HTMLSelectElement;
-              for (const l of p.levels) pick.append(h("option", { value: l }, LEVEL_NAMES[l] ?? l));
-              pick.value = p.level;
-              if (p.level !== "ask") pick.classList.add("on");
-              pick.onchange = async () => {
-                pick.disabled = true;
-                if (!(await client.send({ t: "security_set", dest: p.dest, level: pick.value }))) {
-                  pick.value = p.level;
-                  pick.disabled = false;
-                }
-                // The computer sends the list again, sorted with the new choice.
-              };
-              const row = h(
-                "div",
-                { class: "place" },
-                tip(h("span", { class: "who" }, p.name, p.how && p.how !== "site" ? h("small", {}, p.how) : ""), p.dest),
-                h("small", { class: "asked" }, `${p.count}×`),
-                pick,
-              );
-              if (!p.person) {
-                row.append(h("span")); // the ⋯ column, empty: every row has the same four columns
-                return row;
-              }
-              // A person: "Same person as…" links this row to another; each linked chat or address can be split off.
-              const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, "aria-expanded": "false" }, icon(ICONS.more));
-              row.append(more);
-              const panel = h("div", { class: "place-links", hidden: "" });
-              const send = async (msg: Record<string, unknown>) => {
-                if (!(await client.send(msg))) panel.append(h("p", { class: "fine" }, "Your computer is offline."));
-              };
-              const others = items.filter((o) => o.person && o.dest !== p.dest);
-              if (others.length) {
-                const same = h("select", { "aria-label": `${p.name} is the same person as` }, h("option", { value: "" }, "Same person as…")) as HTMLSelectElement;
-                for (const o of others) same.append(h("option", { value: o.dest }, o.how && o.how !== "site" ? `${o.name} · ${o.how}` : o.name));
-                same.onchange = () => same.value && void send({ t: "security_link", dest: p.dest, to: same.value });
-                panel.append(same);
-              }
-              for (const m of p.members) {
-                const split = h("button", { class: "btn", type: "button" }, "Unlink");
-                split.onclick = () => void send({ t: "security_link", dest: m.dest, to: "" });
-                panel.append(h("div", { class: "member" }, h("span", {}, m.name, m.how ? h("small", {}, m.how) : ""), split));
-              }
-              more.onclick = () => {
-                panel.hidden = !panel.hidden;
-                more.setAttribute("aria-expanded", String(!panel.hidden));
-              };
-              return h("div", {}, row, panel);
-            })
-          : [h("p", { class: "fine" }, "Nothing yet. Each place sha asks about shows here.")]),
-        ...(items.length && !rows.length ? [h("p", { class: "fine" }, "Nothing matches.")] : []),
-      );
+      for (const [section, { title, heading, list, sort }] of Object.entries(sections) as [Section, (typeof sections)[Section]][]) {
+        const mine = items.filter((p) => sectionOf(p) === section);
+        const rows = sorted(q ? mine.filter((p) => matches(p, q)) : mine, sort);
+        heading.textContent = `${title} · ${mine.length}`;
+        list.replaceChildren(
+          ...(mine.length
+            ? [heads(section), ...rows.map(placeRow), ...(rows.length ? [] : [h("p", { class: "fine" }, "Nothing matches.")])]
+            : [h("p", { class: "fine" }, "Nothing yet.")]),
+        );
+      }
     },
   };
   return ui;
