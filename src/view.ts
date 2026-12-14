@@ -147,6 +147,7 @@ export function actTexts(all: Item[]): Map<string, ActState> {
 }
 
 const MAX_ARRIVALS = 6;
+const HELD_WORDS = { queued: "Queued", "not-sent": "Not sent" };
 const AGE_OF: Record<string, number> = { Yesterday: 1, "Last week": 2, "Last month": 3, Older: 3 };
 
 export function chatView(d: ViewDeps) {
@@ -176,6 +177,7 @@ export function chatView(d: ViewDeps) {
   let shownTopic: number | null = null;
   let shownTop = 0;
   const echoed = new Set<number>();
+  let waitingSeqs = new Set<number>();
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
@@ -539,9 +541,7 @@ export function chatView(d: ViewDeps) {
           continue;
         }
       }
-      if (it.t === "msg" && it.role === "me" && notSent.has(it.seq) && !node.querySelector(":scope > .not-sent")) {
-        node.append(Object.assign(document.createElement("span"), { className: "note not-sent", textContent: "Not sent" }));
-      }
+      if (it.t === "msg" && it.role === "me") showHeld(node, notSent.has(it.seq) ? "not-sent" : waitingSeqs.has(it.seq) ? "queued" : null);
       want.push(node);
       if (row && it.t === "act") row.at = want.length;
       const state = it.t === "approval" ? states.get(String(it.id)) : undefined;
@@ -566,6 +566,14 @@ export function chatView(d: ViewDeps) {
     if (bar) want.push(bar);
     place(el, foldActs(want));
     return el;
+  }
+
+  function showHeld(node: HTMLElement, held: keyof typeof HELD_WORDS | null): void {
+    for (const k of Object.keys(HELD_WORDS)) node.classList.toggle(k, k === held);
+    let note = node.querySelector<HTMLElement>(":scope > .note");
+    if (!held) return note?.remove();
+    note ??= node.appendChild(Object.assign(document.createElement("span"), { className: "note" }));
+    if (note.textContent !== HELD_WORDS[held]) note.textContent = HELD_WORDS[held];
   }
 
   const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .act-more[aria-expanded='true'], .task-edit .quiet") ?? [])];
@@ -903,6 +911,10 @@ export function chatView(d: ViewDeps) {
     sending(cid: string, el: HTMLElement, topic = 0): void {
       pending.set(cid, { el, topic });
       invalidate(true);
+    },
+    waitingMessages(seqs: number[]): void {
+      waitingSeqs = new Set(seqs);
+      invalidate();
     },
     pendingEntries: () => [...pending.entries()].map(([cid, p]) => [cid, p.el] as [string, HTMLElement]),
     /** Make these items' elements again on the next draw (e.g. the accounts shown as labels changed). */

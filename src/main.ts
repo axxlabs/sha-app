@@ -477,6 +477,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const view = chatView({
     col,
     scroller,
+    frame: (fn) => void client.handled().then(() => requestAnimationFrame(fn)),
     working,
     // The model answers one request at a time for the household (SPEC §3.3): say when it's someone else's turn.
     workingWords: (queued) => workingBox.words(queued),
@@ -719,9 +720,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       // never guessed from what arrives (SPEC §3.3).
       view.add([it]);
     },
-    waiting(list) {
+    waiting(list, queued) {
       behind = new Map(list.map((w) => [w.topic, w.behind]));
-      view.invalidate();
+      view.waitingMessages(queued);
     },
     alert(a) {
       // A pop-up, never a chat item (SPEC §7.4): shown once while open, gone for this device when closed.

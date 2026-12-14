@@ -623,6 +623,8 @@ const texts = (msg: Record<string, unknown>): Texts => ({
 const behinds = (list: unknown): Behind[] =>
   Array.isArray(list) ? list.filter((w): w is Behind => typeof w?.topic === "number" && typeof w?.behind === "number") : [];
 
+const seqList = (list: unknown): number[] => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : []);
+
 export interface Events {
   item(it: Item, live: boolean): void;
   status(s: { connected: boolean; computer: boolean }): void;
@@ -637,7 +639,7 @@ export interface Events {
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
   version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not (SPEC §3.9, §7.4, §10.2)
-  waiting?(list: Behind[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
+  waiting?(list: Behind[], queued: number[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   browser(sites: BrowserSite[]): void;
   connections(emails: string[], services?: Record<string, string[]>): void; // every connected account, what each was given (SPEC §3.4)
@@ -670,6 +672,7 @@ export class Client {
   private stopped = false;
   private helloSent = false;
   private nonce = "";
+  private received: Promise<void> = Promise.resolve();
   private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on (SPEC §7.4)
 
   constructor(
@@ -680,6 +683,13 @@ export class Client {
     private on: Events,
     private release: number | null = APP_RELEASE, // this app's release, against the computer's (null: unnumbered)
   ) {}
+
+  async handled(): Promise<void> {
+    for (let at = this.received; ; at = this.received) {
+      await at;
+      if (at === this.received) return;
+    }
+  }
 
   get dev(): string {
     return this.identity.keys.sigPub;
@@ -746,7 +756,7 @@ export class Client {
         await this.setComputer(!!f.online);
         break;
       case "e2e":
-        await this.receive(f.box);
+        this.received = this.received.then(() => this.receive(f.box)).catch((e) => console.error(e));
         break;
       case "ping":
         this.ws?.send(JSON.stringify({ t: "pong" }));
@@ -829,7 +839,7 @@ export class Client {
           await this.store.put("topics", snap);
           this.on.topics(snap.list, snap.at);
         }
-        if (Array.isArray(msg.waiting)) this.on.waiting?.(behinds(msg.waiting));
+        if (Array.isArray(msg.waiting)) this.on.waiting?.(behinds(msg.waiting), seqList(msg.queued));
         // Each topic's latest model call: the context bar of a task that runs now (SPEC §7.4)
         for (const v of Array.isArray(msg.context) ? msg.context : []) {
           const ctx = liveContext(v);
@@ -848,7 +858,7 @@ export class Client {
         break;
       }
       case "waiting":
-        this.on.waiting?.(behinds(msg.topics));
+        this.on.waiting?.(behinds(msg.topics), seqList(msg.queued));
         break;
       case "history_start":
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
