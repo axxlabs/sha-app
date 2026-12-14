@@ -149,6 +149,9 @@ svg { flex: none; }
 /* One line, however long the title: it shrinks first (basis 0), so its icons never wrap below it. */
 .fold .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fold .title > span { display: inline; }
+.fold[data-age="1"] .title { color: color-mix(in srgb, var(--ink) 60%, var(--muted)); }
+.fold[data-age="2"] .title { color: color-mix(in srgb, var(--ink) 30%, var(--muted)); }
+.fold[data-age="3"] .title { color: var(--muted); }
 .fold time { flex: none; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* A long press scrolls the whole title along, then back (view.ts). */
 .fold .title.reveal { text-overflow: clip; }

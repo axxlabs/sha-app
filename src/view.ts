@@ -148,6 +148,7 @@ export function actTexts(all: Item[]): Map<string, ActState> {
 }
 
 const MAX_ARRIVALS = 6;
+const AGE_OF: Record<string, number> = { Yesterday: 1, "Last week": 2, "Last month": 3, Older: 3 };
 
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
@@ -716,8 +717,12 @@ export function chatView(d: ViewDeps) {
       for (const g of shownGroups) {
         want.push(head(g.label));
         for (const topic of g.topics) {
+          const el = line(topic);
+          const age = topic.needsInput || works(topic) || topic.unseen.length || d.behind?.(topic.n) ? 0 : (AGE_OF[g.label] ?? 0);
+          if (age) el.dataset.age = String(age);
+          else delete el.dataset.age;
           // A message sent in it and not delivered yet stays in sight under its line.
-          want.push(line(topic), ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
+          want.push(el, ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
         }
       }
       const fresh = [...pending.values()].filter((p) => !p.topic || !list.some((x) => x.n === p.topic));
