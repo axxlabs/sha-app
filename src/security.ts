@@ -119,6 +119,33 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   const sites = h("div", {}, waiting());
   const clearBrowser = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
   const siteNote = h("p", { class: "fine", hidden: "" });
+  const browser = h(
+    "section",
+    {},
+    h("h4", {}, "Your browser"),
+    h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept."),
+    sites,
+    siteNote,
+    h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
+  );
+  let remembered: BrowserSite[] = [];
+  const drawSites = () => {
+    const words = filterBox.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = remembered.filter((s) => words.every((w) => s.site.toLowerCase().includes(w)));
+    sites.replaceChildren(
+      ...(shown.length
+        ? shown.map((s) => {
+            const forget = h("button", { class: "btn", type: "button" }, "Forget");
+            forget.onclick = async () => {
+              if (!(await ask(`Forget ${s.site}? You'll be signed out there.`, "Forget"))) return;
+              forget.setAttribute("disabled", "");
+              if (!(await client.send({ t: "browser_forget", site: s.site }))) forget.removeAttribute("disabled");
+            };
+            return h("div", { class: "row" }, h("span", {}, s.site), forget);
+          })
+        : [h("p", { class: "fine" }, remembered.length ? "Nothing matches." : "Nothing yet.")]),
+    );
+  };
   clearBrowser.onclick = async () => {
     if (!(await ask("Clear everything sha's browser remembers? Every site is forgotten: you'll be signed out everywhere.", "Clear browser data"))) return;
     clearBrowser.disabled = true;
@@ -141,23 +168,19 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       sections.websites.heading,
       switchRow("open_any", "Open websites to read without asking", "Typing, sending and searching still ask."),
       sections.websites.list,
-      h(
-        "details",
-        { class: "fold" },
-        h("summary", {}, h("h4", {}, "Your browser")),
-        h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept."),
-        sites,
-        siteNote,
-        h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
-      ),
+      browser,
     ),
   );
+  const narrow = () => {
+    ui.show(last);
+    drawSites();
+  };
   const clearFilter = () => {
     filterBox.value = "";
-    ui.show(last);
+    narrow();
   };
   const { shut } = openSheet("Security", content, onClose, [() => !!filterBox.value, clearFilter]);
-  filterBox.oninput = () => ui.show(last);
+  filterBox.oninput = narrow;
   close.onclick = shut;
   void client.send({ t: "security_request" });
   void client.send({ t: "browser_request" });
@@ -234,19 +257,8 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     },
     showBrowser(list) {
       clearBrowser.disabled = !list.length;
-      sites.replaceChildren(
-        ...(list.length
-          ? list.map((s) => {
-              const forget = h("button", { class: "btn", type: "button" }, "Forget");
-              forget.onclick = async () => {
-                if (!(await ask(`Forget ${s.site}? You'll be signed out there.`, "Forget"))) return;
-                forget.setAttribute("disabled", "");
-                if (!(await client.send({ t: "browser_forget", site: s.site }))) forget.removeAttribute("disabled");
-              };
-              return h("div", { class: "row" }, h("span", {}, s.site), forget);
-            })
-          : [h("p", { class: "fine" }, "Nothing yet.")]),
-      );
+      remembered = list;
+      drawSites();
     },
     show(items, switches) {
       for (const [name, on] of Object.entries(switches ?? {})) {
