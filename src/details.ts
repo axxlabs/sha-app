@@ -177,7 +177,7 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
 type Sub = { n: number; of: number; item: string; name: string; sub: unknown };
 
 /** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each`, of how many; or a web agent's or a
- * wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, two deep at most. */
+ * wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, at any depth. */
 function subOf(raw: unknown): Sub | null {
   const sub = raw as { n?: unknown; of?: unknown; item?: unknown; name?: unknown; sub?: unknown } | undefined;
   if (!sub || typeof sub !== "object" || typeof sub.n !== "number") return null;
@@ -209,7 +209,7 @@ function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?:
 
 /** Add a record to an open record. A sub-task's records go under it, one collapsed group each (an item of a
  * `for_each`, a web agent, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
- * sub-task's own sub-tasks in groups inside its group (two levels). */
+ * sub-task's own sub-tasks in groups inside its group, at any depth. */
 export function addRow(body: HTMLElement, e: TraceEvent, fulls: FullResults): void {
   let where = body;
   for (let item = itemOf(e); item; item = subOf(item.sub)) {
