@@ -307,7 +307,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   let photo: Photo | null = null;
   // Which key sends, in the free space of the box (a desktop only, style.css).
   const sendHint = h("span", { class: "send-hint", "aria-hidden": "true" });
-  const form = h("form", {}, input, sendHint, fileInput, photoBtn, sendBtn);
+  const inputMeasure = h("textarea", { class: "measure", rows: "1", tabindex: "-1", "aria-hidden": "true" }) as HTMLTextAreaElement;
+  const form = h("form", {}, input, inputMeasure, sendHint, fileInput, photoBtn, sendBtn);
   // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1.23-24).
   const composer = h("div", { class: "composer-in" }, attachment, form);
   const footer = h("footer", { class: "composer" }, composer);
@@ -920,15 +921,16 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const grow = () => {
     // scrollHeight leaves out the border, so the box was 2px short and always scrollable: count it in, and only
     // let the box scroll once it's at its tallest.
-    input.style.height = "auto";
-    const full = input.scrollHeight + input.offsetHeight - input.clientHeight;
+    inputMeasure.style.width = `${input.offsetWidth}px`;
+    inputMeasure.value = input.value;
+    const full = inputMeasure.scrollHeight + input.offsetHeight - input.clientHeight;
     const max = window.innerHeight * 0.4;
     input.style.height = `${Math.min(full, max)}px`;
     input.style.overflowY = full > max ? "auto" : "hidden";
     showStop();
   };
   input.addEventListener("input", grow);
-  requestAnimationFrame(grow);
+  new ResizeObserver(() => requestAnimationFrame(grow)).observe(input);
   function setPhoto(p: Photo | null): void {
     photo = p;
     attachment.replaceChildren();
