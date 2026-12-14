@@ -62,7 +62,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 /* One focus ring; outline: none only where another state shows the focus. */
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 a { color: inherit; text-underline-offset: 3px; }
-#app { height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; overflow: clip; height: 100%; display: flex; flex-direction: column; }
 svg { flex: none; }
 
 /* ---- Header: the wordmark, its dot the state of the computer, the page's title and the menu (SPEC §7.4.48) */
@@ -391,7 +391,7 @@ svg { flex: none; }
 .composer { flex: none; background: var(--bg); padding: var(--s2) var(--gutter) calc(var(--s6) + env(safe-area-inset-bottom)); }
 .composer > .composer-in { max-width: var(--col); margin: 0 auto; border-top: 1px solid var(--line); padding-top: var(--s1); }
 .composer[hidden] { display: none; }
-.composer-in form { display: flex; align-items: flex-end; gap: var(--s2); }
+.composer-in form { position: relative; display: flex; align-items: flex-end; gap: var(--s2); }
 .composer-in textarea { flex: 1; min-width: 0; resize: none; max-height: 40vh; min-height: var(--ctl); border: 0; background: none;
   padding: calc((var(--ctl) - var(--base) * var(--lh)) / 2) 0; outline: none; line-height: var(--lh); scrollbar-width: none; }
 .composer-in textarea::-webkit-scrollbar { display: none; }
@@ -679,6 +679,7 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 /* Security's one switch (SPEC §5.7): the box first, then what it does. */
 .row.switch-row { justify-content: flex-start; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; border-bottom: 0; cursor: pointer; }
 .row.switch-row input { margin-top: 3px; }
+.row.switch-row > span:last-child { flex: 1 1 0; min-width: 0; }
 /* Security's filter: narrows the rows as the person types. */
 .security .filter { display: block; width: 100%; min-height: var(--ctl); margin: 0; padding: 0;
   font-size: calc(15px * var(--f)); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; }
