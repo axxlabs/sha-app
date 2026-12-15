@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 // The working line (SPEC §7.4.27): three dots and one random word, "Mining…", picked at random for each run and
 // changed at most every 8 s while it works, with the fade of what changes (motion.ts). Its name stays "Working".
-// Behind another person's request, it says so instead (SPEC §3.3).
+// While the run waits for a slot of the model or for the browser, it says so instead (SPEC §3.3).
 import { h } from "./dom";
 import { fadeIn } from "./motion";
 
@@ -12,9 +12,9 @@ export const WORKING_WORDS = [
   "Respawning",
 ];
 export const WORD_MS = 8000;
-const QUEUED = "sha is finishing someone else's request first…";
+const WAITS: Record<string, string> = { model: "Waiting for a free slot…", browser: "Waiting for the browser…" };
 
-export function workingLine(random: () => number = Math.random): { el: HTMLElement; words(queued: boolean): void } {
+export function workingLine(random: () => number = Math.random): { el: HTMLElement; words(waits: string): void } {
   const text = h("span", { "aria-hidden": "true" });
   const el = h("div", { class: "working", role: "status", "aria-label": "Working" }, h("i"), h("i"), h("i"), text);
   let word = "";
@@ -38,14 +38,15 @@ export function workingLine(random: () => number = Math.random): { el: HTMLEleme
   return {
     el,
     /** Called at each draw of a topic with a run working, before the line is put in: a new run gets a new word. */
-    words(q: boolean): void {
-      const fresh = !el.isConnected || (queued && !q);
-      queued = q;
-      el.setAttribute("aria-label", q ? QUEUED : "Working");
-      if (q) {
+    words(waits: string): void {
+      const said = WAITS[waits];
+      const fresh = !el.isConnected || (queued && !said);
+      queued = !!said;
+      el.setAttribute("aria-label", said ?? "Working");
+      if (said) {
         clearTimeout(timer);
         timer = undefined;
-        text.textContent = ` ${QUEUED}`;
+        text.textContent = ` ${said}`;
         word = "";
         return;
       }

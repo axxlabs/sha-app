@@ -17,7 +17,7 @@ export interface ViewDeps {
   col: HTMLElement; // where the chat goes
   scroller: HTMLElement; // what scrolls
   working: HTMLElement; // the working line ("Mining…", working.ts), in the topic that has a run working (SPEC §3.3)
-  workingWords?(queued: boolean): void; // its words: working, or behind another person's request
+  workingWords?(waits: string): void; // its words: working, or what the run waits for
   composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
@@ -584,7 +584,7 @@ export function chatView(d: ViewDeps) {
     endRun();
     const sent = [...pending.values()].filter((p) => p.topic === t.n);
     const working = works(t);
-    if (working) d.workingWords?.(t.run?.waits === "model");
+    if (working) d.workingWords?.(t.run?.waits ?? "");
     const quick = sent.length || working || t.needsInput ? null : repliesFor(t);
     if (quick) want.push(quick);
     want.push(...sent.map((p) => p.el));

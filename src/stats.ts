@@ -45,6 +45,7 @@ export function modelRows(m: ModelHeld): ModelRow[] {
   return [
     ...(m.fit ?? []).map((f) => ({ label: "Fit", value: f, ...(good ? {} : { warn: true as const }) })),
     ...(m.slots && m.slot_ctx ? [{ label: "Slots", value: `${m.slots} × ${Math.round(m.slot_ctx / 1024)}k` }] : []),
+    ...(m.in_use ? [{ label: "In use", value: `${m.in_use.used} of ${m.in_use.total}` }] : []),
     ...(m.context_mem ? [{ label: "Context memory", value: placed(m.context_mem) }] : []),
     ...(m.weights_mem ? [{ label: "Weights", value: placed(m.weights_mem) }] : []),
     ...(m.ngram ? [{ label: "N-gram table", value: `${mib(m.ngram)} RAM` }] : []),
