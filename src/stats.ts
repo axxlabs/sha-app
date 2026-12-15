@@ -3,7 +3,7 @@
 // Live diagnostics (SPEC §7.4.43): the computer's CPU, memory and GPU, every few seconds while the app is open,
 // one line each in the tip of the computer's state in the header (main.ts). Each part only when the computer could
 // read it.
-import type { ModelHeld, Placement, Stats } from "./client";
+import type { ModelHeld, Stats } from "./client";
 
 export type Level = "ok" | "warn" | "hot";
 export const loadLevel = (pct: number): Level => (pct >= 85 ? "hot" : pct >= 60 ? "warn" : "ok");
@@ -38,13 +38,14 @@ export interface ModelRow {
   warn?: true;
 }
 
-export const placed = (p: Placement) => [p.card ? `${mib(p.card)} VRAM` : "", p.ram ? `${mib(p.ram)} RAM` : ""].filter(Boolean).join(", ") || mib(0);
+const mb = (v: number) => `${Math.round(v).toLocaleString("en-US")} MB`;
 
 export function modelRows(m: ModelHeld): ModelRow[] {
   return [
     ...(m.fit ?? []).map((f) => ({ label: "Layers in RAM", value: f, ...(f.startsWith("0 of") ? {} : { warn: true as const }) })),
     ...(m.in_use ? [{ label: "Slots in use", value: `${m.in_use.used} of ${m.in_use.total}` }] : m.slots ? [{ label: "Slots", value: `${m.slots}` }] : []),
-    ...(m.context_mem ? [{ label: "Context", value: placed(m.context_mem) }] : []),
+    ...(m.weights_mem ? [{ label: "Layers VRAM", value: mb(m.weights_mem.card) }] : []),
+    ...(m.context_mem ? [{ label: "Context VRAM", value: mb(m.context_mem.card) }] : []),
     ...(m.ngram ? [{ label: "N-grams", value: `${mib(m.ngram)} RAM` }] : []),
   ];
 }
