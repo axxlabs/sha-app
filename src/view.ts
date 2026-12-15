@@ -488,8 +488,6 @@ export function chatView(d: ViewDeps) {
     button.onclick = (e) => {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
-      button.classList.add("pushed");
-      setTimeout(() => button.classList.remove("pushed"), 300);
     };
     const label = t.marked ? "Remove mark" : "Mark topic";
     button.classList.toggle("marked", t.marked);
