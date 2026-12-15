@@ -150,7 +150,6 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
   );
   const call = c ?? stored;
   const hit = cacheHit(call);
-  const cache = hit === null ? null : section("Last call", metered("Cache hit", `${hit}%`, "", hit), row("Cached / new", `${n(call!.cached!)} / ${n(call!.new!)}`));
   const run = c
     ? section(
         "Run",
@@ -162,7 +161,7 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
     : null;
   const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? ""] as StepPoint];
   const spent = tokenSection("Topic tokens", usage ?? []);
-  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
+  return el("div", "tip-rich", head, fill, stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
 }
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
