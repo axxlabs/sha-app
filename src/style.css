@@ -350,14 +350,14 @@ svg { flex: none; }
 .tip-stack i + i { box-shadow: -1px 0 0 var(--soft); }
 .tip-verdict { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--fill); font-size: calc(12px * var(--f)); line-height: 1.35; }
 .tip-verdict.lv-warn, .tip-verdict.lv-hot { color: var(--warn); }
+.step-model { grid-column: 1 / -1; display: grid; gap: 4px; }
+.step-model .step-chart-wrap { margin-top: 12px; }
 .step-chart-wrap { position: relative; }
 .step-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .step-chart .grid { stroke: var(--line); stroke-width: 1; }
 .step-chart path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .step-chart .fill, .tip-dot.series.fill { --series: var(--ink); }
-.step-chart .fill.sub, .tip-dot.series.fill.sub { --series: #E8A33D; }
 .step-chart .hit, .tip-dot.series.hit { --series: #4C8BD8; }
-.step-chart .hit.sub, .tip-dot.series.hit.sub { --series: #3FA36B; }
 .step-chart path { stroke: var(--series); }
 .step-chart circle { fill: var(--series); }
 .tip-dot.series { background: var(--series); }

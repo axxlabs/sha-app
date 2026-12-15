@@ -72,22 +72,25 @@ function stepChart(points: StepPoint[]): HTMLElement {
   for (const v of [0, 50, 100]) chart.append(svg("line", { x1: 0, x2: CHART_W, y1: y(v), y2: y(v), class: "grid" }));
   const at = (i: number, series: 0 | 1) => `${x(i).toFixed(1)} ${y(points[i][series]!).toFixed(1)}`;
   for (const [series, n] of [["fill", 0], ["hit", 1]] as const) {
-    const d = ["", ""];
+    let d = "";
     points.forEach((p, i) => {
-      if (p[n] !== null) d[p[2] ? 1 : 0] += i && points[i - 1][n] !== null ? `M${at(i - 1, n)}L${at(i, n)}` : `M${at(i, n)}`;
+      if (p[n] !== null) d += i && points[i - 1][n] !== null ? `M${at(i - 1, n)}L${at(i, n)}` : `M${at(i, n)}`;
     });
-    chart.append(svg("path", { d: d[0], class: series }), svg("path", { d: d[1], class: `${series} sub` }));
+    chart.append(svg("path", { d, class: series }));
     const end = points.length - 1;
-    if (points[end] && points[end][n] !== null) chart.append(svg("circle", { cx: x(end), cy: y(points[end][n]!), r: 2.5, class: `${series}${points[end][2] ? " sub" : ""}` }));
+    if (points[end][n] !== null) chart.append(svg("circle", { cx: x(end), cy: y(points[end][n]!), r: 2.5, class: series }));
   }
   const last = points[points.length - 1];
-  const key = (series: string, name: string, v: number | null | undefined) =>
-    el("span", "", el("i", `tip-dot series ${series}`), `${name} ${v === null || v === undefined ? "–" : `${v}%`}`);
-  const subTask = el("span", "", el("i", "tip-dot series fill sub"), el("i", "tip-dot series hit sub"), "Sub-task");
-  const legend = el("div", "tip-legend", key("fill", "Context", last?.[0]), key("hit", "Cache hit", last?.[1]), ...(points.some((p) => p[2]) ? [subTask] : []));
+  const key = (series: string, name: string, v: number | null) => el("span", "", el("i", `tip-dot series ${series}`), `${name} ${v === null ? "–" : `${v}%`}`);
   const wrap = el("div", "step-chart-wrap");
   wrap.append(chart, el("span", "step-chart-y tip-s", "100%"), el("span", "step-chart-y0 tip-s", "0"));
-  return section(`Last ${HISTORY_STEPS} steps`, wrap, legend);
+  return el("div", "step-model", el("div", "tip-model", last[2] || "Unknown"), wrap, el("div", "tip-legend", key("fill", "Context", last[0]), key("hit", "Cache hit", last[1])));
+}
+
+function stepCharts(points: StepPoint[]): HTMLElement {
+  const models = new Map<string, StepPoint[]>();
+  for (const p of points) models.set(p[2], [...(models.get(p[2]) ?? []), p]);
+  return section(`Last ${HISTORY_STEPS} steps`, ...[...models.values()].map(stepChart));
 }
 
 export const PART_SHORT: Record<string, string> = {
@@ -157,9 +160,9 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
         c.sub ? row("Sub-task", c.sub.of === 1 ? "running" : `${c.sub.n} of ${c.sub.of}`) : null,
       )
     : null;
-  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit] as StepPoint];
+  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? ""] as StepPoint];
   const spent = tokenSection("Topic tokens", usage ?? []);
-  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), stepChart(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
+  return el("div", "tip-rich", head, fill, ...(cache ? [cache] : []), stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
 }
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,

@@ -66,13 +66,16 @@ export interface PromptMix {
   history?: StepPoint[];
 }
 
-export type StepPoint = [number, number | null, number?];
+export type StepPoint = [number, number | null, string];
 export const HISTORY_STEPS = 100;
 
 export function stepHistory(raw: unknown): StepPoint[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const pct = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 100;
-  return raw.filter((p): p is StepPoint => Array.isArray(p) && pct(p[0]) && (p[1] === null || pct(p[1]))).slice(-HISTORY_STEPS);
+  return raw
+    .filter((p): p is unknown[] => Array.isArray(p) && pct(p[0]) && (p[1] === null || pct(p[1])))
+    .map((p): StepPoint => [p[0] as number, p[1] as number | null, typeof p[2] === "string" ? p[2] : ""])
+    .slice(-HISTORY_STEPS);
 }
 
 export interface Schedule {
