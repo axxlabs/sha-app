@@ -31,7 +31,7 @@ export function contextTokens(n: number): string {
 /** How a model suits the computer: a label, never a block. */
 export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
 /** The `error` codes about models that Settings → Model says something about. */
-export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model", "bad_remote_context"];
+export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model", "bad_remote_context", "bad_agent_steps"];
 export const LOCAL = "local";
 export const REMOTE_CONTEXT_HELP = "Bigger: longer topics, each step costs more.";
 const between = (min: number, max: number) => `Between ${min}k and ${max}k.`;
@@ -50,6 +50,7 @@ export function downloadError(code: string, d?: Pick<ModelDownload, "need" | "fr
   if (code === "bad_key") return "That key wasn't taken.";
   if (code === "bad_agent_model") return "That model isn't available.";
   if (code === "bad_remote_context") return remoteRange || "Out of range.";
+  if (code === "bad_agent_steps") return "Out of range.";
   return "Download failed. Try again.";
 }
 
@@ -116,7 +117,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = !["model_set", "model_context", "model_vision", "model_cache", "model_key", "model_agent", "model_remote_context"].includes(m.t as string);
+    asked = !["model_set", "model_context", "model_vision", "model_cache", "model_key", "model_agent", "model_remote_context", "model_agent_steps"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -279,7 +280,19 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
         };
         return h("div", { class: "row" }, h("span", {}, a.name), pick);
       }),
+      ...(r.steps ? [stepsRow(r.steps)] : []),
     );
+  }
+
+  function stepsRow(s: NonNullable<RemoteListing["steps"]>): HTMLElement {
+    const pick = h("select", { "aria-label": "Agent steps" }) as HTMLSelectElement;
+    for (let n = s.min; n <= s.max; n++) pick.append(h("option", { value: String(n) }, String(n)));
+    pick.value = String(s.value);
+    pick.onchange = () => {
+      pick.disabled = true;
+      void go({ t: "model_agent_steps", steps: Number(pick.value) });
+    };
+    return h("div", { class: "row" }, h("span", {}, "Agent steps", h("small", {}, `Steps a web or private agent takes before it stops. ${s.min} to ${s.max}.`)), pick);
   }
 
   function show(m: ModelListing) {

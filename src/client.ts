@@ -301,6 +301,7 @@ export interface RemoteListing {
   providers: RemoteProvider[];
   agents: AgentModel[];
   context?: { value: number; min: number; max: number };
+  steps?: { value: number; min: number; max: number };
 }
 
 export interface ModelListing {
@@ -371,7 +372,7 @@ export function modelChoices(raw: unknown): ModelListing {
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => !!x && typeof x === "object") : []);
 
 function remoteListing(raw: unknown): RemoteListing | undefined {
-  const r = (raw ?? null) as { providers?: unknown; agents?: unknown; context?: unknown } | null;
+  const r = (raw ?? null) as { providers?: unknown; agents?: unknown; context?: unknown; steps?: unknown } | null;
   if (!r || !Array.isArray(r.providers) || !Array.isArray(r.agents)) return undefined;
   const providers = list(r.providers)
     .filter((p) => word(p.id, 32) && word(p.name, 64))
@@ -386,10 +387,14 @@ function remoteListing(raw: unknown): RemoteListing | undefined {
   const agents = list(r.agents)
     .filter((a) => word(a.id, 32) && word(a.name, 64) && word(a.model, 100))
     .map((a) => ({ id: a.id as string, name: a.name as string, model: a.model as string }));
-  const c = (r.context ?? {}) as Record<string, unknown>;
   const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
-  const context = whole(c.value) && whole(c.min) && whole(c.max) && c.min <= c.max ? { value: c.value, min: c.min, max: c.max } : undefined;
-  return { providers, agents, ...(context ? { context } : {}) };
+  const range = (raw: unknown) => {
+    const c = (raw ?? {}) as Record<string, unknown>;
+    return whole(c.value) && whole(c.min) && whole(c.max) && c.min <= c.max ? { value: c.value, min: c.min, max: c.max } : undefined;
+  };
+  const context = range(r.context);
+  const steps = range(r.steps);
+  return { providers, agents, ...(context ? { context } : {}), ...(steps ? { steps } : {}) };
 }
 
 /** One record of the task behind a message (SPEC §3.8, ⋯ → Show details): a model call, a tool, a check… */
