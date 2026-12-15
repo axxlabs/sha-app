@@ -300,6 +300,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const working = workingBox.el;
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  let openedSlate = false;
   const slate = blankSlate(input, () => view.opened() === null, (focus) => {
     if (view.opened() === null) input.placeholder = focus ? (desktop ? "(Esc to cancel)" : "(in focus)") : "New topic";
   });
@@ -513,7 +514,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       });
     },
     opened(n) {
-      if (n) slate.off();
+      if (n) openedSlate = true;
       input.placeholder = n ? "Reply" : "New topic";
       switchDraft(n ?? 0);
       queueMicrotask(showStop); // Stop shows only in the topic sha works in
@@ -533,6 +534,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     // Each topic's run, as the computer says it (SPEC §3.3): Stop follows it.
     drawn: () => {
+      if (openedSlate) slate.off();
+      openedSlate = false;
       find.refresh();
       showStop();
     },
