@@ -351,7 +351,7 @@ export function modelChoices(raw: unknown): ModelListing {
     if (place(vision.want)) out.vision.want = vision.want;
   }
   const slots = (m.slots ?? null) as Record<string, unknown> | null;
-  const max = slots && Number.isInteger(slots.max) && (slots.max as number) >= 1 ? (slots.max as number) : 4;
+  const max = slots && Number.isInteger(slots.max) ? (slots.max as number) : 0;
   const count = (v: unknown): v is string => typeof v === "string" && /^[1-9][0-9]*$/.test(v) && Number(v) <= max;
   if (slots && count(slots.value)) {
     out.slots = { value: slots.value, max };
