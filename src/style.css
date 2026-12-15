@@ -186,6 +186,8 @@ svg { flex: none; }
 .bookmark:focus-visible { color: var(--muted); }
 @media (hover: hover) { .bookmark:hover { color: var(--muted); } }
 .bookmark.pushed svg { fill-opacity: 1; transition: none; }
+.page-head .bookmark.marked svg { fill-opacity: 1; transition: fill-opacity var(--m-calm) var(--m-ease); }
+.page-head .bookmark.marked { color: var(--ink); }
 @media (pointer: coarse) {
   .bookmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }

@@ -492,6 +492,7 @@ export function chatView(d: ViewDeps) {
       setTimeout(() => button.classList.remove("pushed"), 300);
     };
     const label = t.marked ? "Remove mark" : "Mark topic";
+    button.classList.toggle("marked", t.marked);
     if (button.dataset.tip !== label) {
       button.setAttribute("aria-label", label);
       tip(button, label, { press: true });
