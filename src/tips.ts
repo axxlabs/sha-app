@@ -3,7 +3,7 @@
 // The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
-import type { LiveContext, ModelHeld, RemoteUse, Stats, TokenRow } from "./client";
+import type { LiveContext, ModelHeld, Placement, RemoteUse, Stats, TokenRow } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
 import { layersOnCard, loadLevel } from "./stats";
 
@@ -199,18 +199,25 @@ function remoteSection(r: RemoteUse): HTMLElement {
   );
 }
 
+const placed = (p: Placement) => `${mib(p.card)} card, ${mib(p.ram)} RAM`;
+
 function modelSection(m: ModelHeld, s: Stats): HTMLElement {
   const card = m.device === "gpu";
   const kv = m.kv ? (m.kv[0] === m.kv[1] ? m.kv[0] : `K ${m.kv[0]}, V ${m.kv[1]}`) : "";
   return section(
     "Model",
     el("div", "tip-name", m.id),
-    m.ctx ? row("Context", `${Math.round(m.ctx / 1024)}k`, [m.slots && m.slots > 1 ? `${m.slots} slots` : "", m.state !== "loaded" ? m.state : ""].filter(Boolean).join(" · ")) : null,
+    m.slots && m.slot_ctx
+      ? row("Slots", `${m.slots} × ${Math.round(m.slot_ctx / 1024)}k`, m.state !== "loaded" ? m.state : "")
+      : m.ctx
+        ? row("Context", `${Math.round(m.ctx / 1024)}k`, [m.slots && m.slots > 1 ? `${m.slots} slots` : "", m.state !== "loaded" ? m.state : ""].filter(Boolean).join(" · "))
+        : null,
     m.name ? row("File", m.weights ? mib(m.weights) : "") : null,
     m.name ? el("div", "tip-sub", m.name) : null,
-    row("Weights", card ? "card, rest in RAM" : "RAM", card && m.fit_target ? `${mib(m.fit_target)} free` : ""),
+    row("Weights", m.weights_mem ? placed(m.weights_mem) : card ? "card, rest in RAM" : "RAM", card && m.fit_target ? `${mib(m.fit_target)} free` : ""),
     m.layers ? row("Layers", layersOnCard(m.layers)) : null,
     kv ? row("KV cache", kv, card ? "" : "RAM") : null,
+    m.context_mem ? row("Context memory", placed(m.context_mem)) : null,
     m.cache_ram !== undefined ? row("Prompt cache", m.cache_ram ? `up to ${mib(m.cache_ram)}` : "off", "RAM") : null,
     m.vision !== undefined ? row("Vision", m.vision ? mib(m.vision) : "", card && !m.vision_ram ? "card" : "RAM") : null,
     fits(m, s),

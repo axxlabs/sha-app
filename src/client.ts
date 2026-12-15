@@ -271,6 +271,13 @@ export interface ModelVision {
   want?: VisionPlace;
 }
 
+export type SlotCount = "1" | "2" | "3" | "4";
+
+export interface ModelSlots {
+  value: SlotCount;
+  want?: SlotCount;
+}
+
 export interface ModelCache {
   value: number;
   max: number;
@@ -313,13 +320,14 @@ export interface ModelListing {
   context?: ModelContext;
   vision?: ModelVision;
   cache?: ModelCache;
+  slots?: ModelSlots;
 }
 
 const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown; cache?: unknown; remote?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -357,6 +365,12 @@ export function modelChoices(raw: unknown): ModelListing {
   if (vision && place(vision.value)) {
     out.vision = { value: vision.value };
     if (place(vision.want)) out.vision.want = vision.want;
+  }
+  const count = (v: unknown): v is SlotCount => v === "1" || v === "2" || v === "3" || v === "4";
+  const slots = (m.slots ?? null) as Record<string, unknown> | null;
+  if (slots && count(slots.value)) {
+    out.slots = { value: slots.value };
+    if (count(slots.want)) out.slots.want = slots.want;
   }
   const mib = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
   const cache = (m.cache ?? null) as Record<string, unknown> | null;
@@ -461,6 +475,14 @@ export interface ModelHeld {
   vision?: number; // the vision projector, when the preset has one (0: its size unknown)
   vision_ram?: true;
   layers?: { card: number; total: number };
+  slot_ctx?: number;
+  context_mem?: Placement;
+  weights_mem?: Placement;
+}
+
+export interface Placement {
+  card: number;
+  ram: number;
 }
 
 const word = (v: unknown, max: number): v is string => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -470,13 +492,17 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
   if (!word(m.id, 80) || typeof m.state !== "string" || (m.device !== "gpu" && m.device !== "cpu")) return undefined;
   const out: ModelHeld = { id: m.id, state: m.state.slice(0, 20), device: m.device };
   if (word(m.name, 80)) out.name = m.name;
-  for (const k of ["ctx", "slots", "cache_ram", "fit_target", "weights", "vision"] as const) {
+  for (const k of ["ctx", "slots", "cache_ram", "fit_target", "weights", "vision", "slot_ctx"] as const) {
     const v = m[k];
     if (num(v) && v >= 0) out[k] = v;
   }
   if (m.vision_ram === true) out.vision_ram = true;
   const l = (m.layers ?? {}) as Record<string, unknown>;
   if (num(l.card) && num(l.total) && l.card >= 0 && l.card <= l.total) out.layers = { card: l.card, total: l.total };
+  for (const k of ["context_mem", "weights_mem"] as const) {
+    const p = (m[k] ?? {}) as Record<string, unknown>;
+    if (num(p.card) && num(p.ram) && p.card >= 0 && p.ram >= 0) out[k] = { card: p.card, ram: p.ram };
+  }
   if (Array.isArray(m.kv) && m.kv.length === 2 && m.kv.every((t) => word(t, 12))) out.kv = [m.kv[0], m.kv[1]];
   return out;
 }

@@ -3,7 +3,7 @@
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
 // computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is
 // tried first ("Trying…", Cancel); one that doesn't load leaves the one before.
-import type { ContextSize, ModelChoice, ModelDownload, ModelListing, RemoteListing } from "./client";
+import type { ContextSize, ModelChoice, ModelDownload, ModelListing, RemoteListing, SlotCount } from "./client";
 import { h } from "./dom";
 
 const GB = 1e9;
@@ -21,6 +21,8 @@ export const CONTEXT_HELP =
   "Pick 128k if it fits on the card. If it doesn't, parts of the model move to RAM and replies get slow; then go back to 64k. A context too small for the task shows as the model going in circles, and as context compressions in the topic.";
 const CONTEXT_SIZES: ContextSize[] = ["64k", "128k"];
 export const VISION_HELP = "More of the card for the model and its context. Reading images gets slower.";
+export const SLOTS_HELP = "Requests the local model serves at once. Each slot holds its own context: more slots need more memory.";
+const SLOT_COUNTS: SlotCount[] = ["1", "2", "3", "4"];
 export const CACHE_HELP = "More: fewer re-reads of long prompts. Less: more free RAM.";
 const CACHE_STEP = 256;
 
@@ -87,7 +89,10 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     cacheSlider.disabled = true;
     void go({ t: "model_cache", cache: Number(cacheSlider.value) });
   };
-  const local = h("div", {}, rows, context, vision, cache);
+  const counts = h("div", { class: "segmented four", role: "radiogroup", "aria-label": "Parallel slots" });
+  const slotsFine = h("small", {}, CONTEXT_WAITS);
+  const slots = h("div", { class: "row col-row", hidden: "" }, h("span", {}, "Parallel slots", h("small", {}, SLOTS_HELP), slotsFine), counts);
+  const local = h("div", {}, rows, context, vision, cache, slots);
   const remote = h("div", { hidden: "" });
   const agents = h("div", {});
   const told = h("p", { class: "fine", hidden: "" });
@@ -117,7 +122,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = !["model_set", "model_context", "model_vision", "model_cache", "model_key", "model_agent", "model_remote_context", "model_agent_steps"].includes(m.t as string);
+    asked = !["model_set", "model_context", "model_vision", "model_slots", "model_cache", "model_key", "model_agent", "model_remote_context", "model_agent_steps"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -193,6 +198,26 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     inRam.checked = (x.want ?? x.value) === "ram";
     inRam.disabled = m.load?.state === "loading";
     visionFine.hidden = x.want === undefined || x.want === x.value;
+  }
+
+  function showSlots(m: ModelListing) {
+    const x = m.slots;
+    slots.hidden = !x;
+    if (!x) return;
+    const chosen = x.want ?? x.value;
+    counts.replaceChildren(
+      ...SLOT_COUNTS.map((id) => {
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(id === chosen) }, id) as HTMLButtonElement;
+        b.disabled = m.load?.state === "loading";
+        b.onclick = () => {
+          if (id === chosen) return;
+          for (const o of counts.querySelectorAll("button")) o.disabled = true;
+          void go({ t: "model_slots", slots: id });
+        };
+        return b;
+      }),
+    );
+    slotsFine.hidden = x.want === undefined || x.want === x.value;
   }
 
   function showCache(m: ModelListing) {
@@ -306,6 +331,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     showContext(m);
     showVision(m);
     showCache(m);
+    showSlots(m);
     rows.replaceChildren(
       ...m.choices.map((c) => {
         const label = c.fit ? FIT_LABELS[c.fit] : undefined;

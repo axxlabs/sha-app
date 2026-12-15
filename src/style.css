@@ -627,6 +627,7 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .segmented button { min-height: var(--ctl); border: 0; border-bottom: 2px solid transparent; padding: 0 var(--s2); background: transparent; font-size: calc(15px * var(--f)); color: var(--muted); }
 .segmented button[aria-checked="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 .row.col-row .segmented { grid-template-columns: repeat(2, 1fr); }
+.row.col-row .segmented.four { grid-template-columns: repeat(4, 1fr); }
 .trust { display: flex; align-items: center; gap: 4px; font-size: calc(13px * var(--f)); font-weight: 600; }
 /* Open links: the choice under its label */
 .row.col-row { flex-direction: column; align-items: stretch; border-bottom: 0; }
