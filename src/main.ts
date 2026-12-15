@@ -301,7 +301,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const slate = blankSlate(input, () => view.opened() === null, (focus) => {
-    if (view.opened() === null) input.placeholder = focus ? (desktop ? "(Esc to cancel)" : "(Back to cancel)") : "New topic";
+    if (view.opened() === null) input.placeholder = focus ? (desktop ? "(Esc to cancel)" : "(in focus)") : "New topic";
   });
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
   const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
