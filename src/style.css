@@ -612,6 +612,18 @@ dialog.ask p { margin: 0 0 var(--s4); }
 select { appearance: none; -webkit-appearance: none; min-height: var(--ctl); border: 0; border-radius: 0; padding: 0 20px 0 0; font-size: calc(15px * var(--f));
   color: var(--ink); cursor: pointer; background: var(--chev) no-repeat right 0 center / 14px; }
 select option { background: var(--bg); color: var(--ink); }
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { align-items: center; }
+  select::picker-icon { display: none; }
+  ::picker(select) { margin: 4px 0; padding: calc(6px * var(--d)); border: 1px solid var(--line); border-radius: 14px; background: var(--soft); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
+    font-size: calc(15px * var(--f)); max-height: min(60vh, 420px); overflow-y: auto; }
+  select option { min-height: calc(var(--ctl) - 4px); padding: 0 calc(10px * var(--d)); border-radius: 8px; background: none; cursor: pointer; }
+  select option:hover, select option:focus-visible { background: var(--fill); outline: none; }
+  select option:checked { font-weight: 600; }
+  select option::checkmark { display: none; }
+  select option:disabled { color: var(--faint); cursor: default; }
+}
 .fine { font-size: calc(13px * var(--f)); color: var(--muted); }
 .report-draft { white-space: pre-wrap; word-break: break-word; font: calc(13px * var(--f))/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--soft); border: 0; padding: var(--s3); max-height: 40vh; overflow: auto; margin: 0; }
