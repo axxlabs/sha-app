@@ -482,6 +482,8 @@ export function chatView(d: ViewDeps) {
       el.className = "bookmark";
       el.setAttribute("aria-label", "Mark topic");
       el.append(icon(ICONS.dot));
+      const made = el;
+      made.addEventListener("animationend", () => made.classList.remove("pushed"));
       markers.set(t.n, el);
     }
     const button = el;
