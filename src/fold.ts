@@ -208,11 +208,16 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
   return out.sort((a, b) => a.last - b.last || a.n - b.n);
 }
 
-/** The groups the chat shows, in order: the topics of each heading (by when anything last happened in them), then Needs
- * input. */
+/** The groups the chat shows, in order: the topics (by when anything last happened in them), then Highlighted, then
+ * Needs input. */
 export function groups(list: Topic[]): { label: string; topics: Topic[] }[] {
   const waiting = list.filter((t) => t.needsInput);
-  return [{ label: "", topics: list.filter((t) => !t.needsInput) }, ...(waiting.length ? [{ label: "Needs input", topics: waiting }] : [])];
+  const marked = list.filter((t) => t.marked && !t.needsInput);
+  return [
+    { label: "", topics: list.filter((t) => !t.needsInput && !t.marked) },
+    ...(marked.length ? [{ label: "Highlighted", topics: marked }] : []),
+    ...(waiting.length ? [{ label: "Needs input", topics: waiting }] : []),
+  ];
 }
 
 /** A topic line's time: HH:MM of when anything last happened in it. */

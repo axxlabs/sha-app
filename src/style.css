@@ -160,7 +160,6 @@ svg { flex: none; }
 .col > .fold[data-fade="2"] { color: color-mix(in srgb, var(--title) 50%, var(--title-last)); }
 .col > .fold[data-fade="3"] { color: color-mix(in srgb, var(--title) 25%, var(--title-last)); }
 .col > .fold[data-fade="4"] { color: var(--title-last); }
-.fold[data-marked] .title { font-weight: 600; }
 .fold time { flex: none; white-space: nowrap; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* A long press scrolls the whole title along, then back (view.ts). */
 .fold .title.reveal { text-overflow: clip; }
