@@ -32,7 +32,7 @@ function section(label: string, ...rows: (HTMLElement | null)[]): HTMLElement {
 /** A row: a label on the left, numbers on the right (`small`: a second, quieter number). */
 function row(label: string | Node, value: string, small = "", dot = ""): HTMLElement {
   const name = el("span", "tip-k", ...(dot ? [el("i", `tip-dot part ${dot}`)] : []), label);
-  return el("div", "tip-row", name, el("span", "tip-v", value), el("span", "tip-s", small));
+  return el("div", `tip-row${small ? " side" : ""}`, name, el("span", "tip-v", value), ...(small ? [el("span", "tip-s", small)] : []));
 }
 
 /** A meter of `pct` percent; `level` colours it (ok, warn, hot) or it takes the accent. */
@@ -202,6 +202,10 @@ function modelSection(m: ModelHeld): HTMLElement {
   return section(
     "Model",
     el("div", "tip-name", modelName(m)),
-    ...modelRows(m).map((r) => (r.label === "Fit" ? el("div", `tip-fit${r.warn ? " lv-warn" : ""}`, el("span", "tip-k", r.label), el("span", "tip-v", r.value)) : row(r.label, r.value))),
+    ...modelRows(m).map((r) => {
+      const line = row(r.label, r.value);
+      line.classList.toggle("lv-warn", !!r.warn);
+      return line;
+    }),
   );
 }

@@ -41,12 +41,11 @@ export interface ModelRow {
 export const placed = (p: Placement) => [p.card ? `${mib(p.card)} card` : "", p.ram ? `${mib(p.ram)} RAM` : ""].filter(Boolean).join(", ") || mib(0);
 
 export function modelRows(m: ModelHeld): ModelRow[] {
-  const good = !!m.layers && m.layers.card === m.layers.total && !(m.fit ?? []).some((f) => f.includes("overflowing"));
   return [
-    ...(m.fit ?? []).map((f) => ({ label: "Fit", value: f, ...(good ? {} : { warn: true as const }) })),
-    ...(m.in_use ? [{ label: "Slots", value: `${m.in_use.used} of ${m.in_use.total} in use` }] : m.slots ? [{ label: "Slots", value: `${m.slots}` }] : []),
-    ...(m.context_mem ? [{ label: "Context memory", value: placed(m.context_mem) }] : []),
-    ...(m.ngram ? [{ label: "N-gram table", value: `${mib(m.ngram)} RAM` }] : []),
+    ...(m.fit ?? []).map((f) => ({ label: "Layers in RAM", value: f, ...(f.startsWith("0 of") ? {} : { warn: true as const }) })),
+    ...(m.in_use ? [{ label: "Slots in use", value: `${m.in_use.used} of ${m.in_use.total}` }] : m.slots ? [{ label: "Slots", value: `${m.slots}` }] : []),
+    ...(m.context_mem ? [{ label: "Context", value: placed(m.context_mem) }] : []),
+    ...(m.ngram ? [{ label: "N-grams", value: `${mib(m.ngram)} RAM` }] : []),
   ];
 }
 
