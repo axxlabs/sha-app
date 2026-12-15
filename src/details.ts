@@ -207,11 +207,13 @@ const SUB_TITLES: Record<string, string> = {
   wakeup: "Wakeup",
 };
 
-/** The collapsed group of one sub-task in `where`: the last one if it's the same, else a new one. */
+/** The collapsed group of one sub-task in `where`: one of the groups at its end if it's the same (items that run at
+ * the same time), else a new one. */
 function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?: TraceEvent[] } {
   const key = `${item.name}:${item.n}`;
-  const last = where.lastElementChild as HTMLElement | null;
-  if (last?.classList.contains("trace-item") && last.dataset.item === key) return last as HTMLDetailsElement;
+  for (let el = where.lastElementChild as HTMLElement | null; el?.classList.contains("trace-item"); el = el.previousElementSibling as HTMLElement | null) {
+    if (el.dataset.item === key) return el as HTMLDetailsElement;
+  }
   const group = h("details", { class: "trace-item", "data-item": key }, h("summary", {})) as HTMLDetailsElement;
   where.append(group);
   return group;
