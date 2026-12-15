@@ -73,6 +73,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   let state: BrowserState | null = null;
   let online = client.computer;
   let drawn = 0; // the newest image drawn
+  let early: BrowserFrame | null = null;
   let size = { w: 1, h: 1 }; // the drawn image's page size, in CSS px
   let shown = false; // an image of the page that's live now is drawn
   const live = () => online && state?.status === "live";
@@ -328,7 +329,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
       tabRow.hidden = list.length < 2;
       tabRow.replaceChildren(
         ...list.map((t) => {
-          const b = h("button", { type: "button", role: "radio", "aria-checked": String(t.tab === state?.tab) }, h("span", {}, t.site || "No page"), ...(t.title ? [h("small", {}, t.title)] : []));
+          const b = h("button", { type: "button", role: "radio", "aria-checked": String(t.tab === state?.tab) }, h("span", {}, t.whatsapp ? "WhatsApp" : t.site || "No page"), ...(t.title ? [h("small", {}, t.title)] : []));
           b.onclick = () => view(true, t.tab);
           return b;
         }),
@@ -368,14 +369,16 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   paint();
   view(true);
 
-  return {
+  const ui: BrowserUi = {
     async frame(f) {
-      if (!open || f.n <= drawn) return;
-      drawn = f.n;
+      if (!open) return;
       if (f.tab !== undefined && f.tab !== state?.tab) {
+        early = f;
         ack = f.n;
         return soon();
       }
+      if (f.n <= drawn) return;
+      drawn = f.n;
       img.src = `data:image/jpeg;base64,${f.jpeg}`;
       await img.decode().catch(() => undefined); // drawn, or not an image: either way the next may come
       if (!open) return;
@@ -386,10 +389,13 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
       paint();
     },
     state(s) {
-      if (s.tab !== state?.tab) [shown, queue] = [false, []];
+      if (s.tab !== state?.tab) [shown, queue, drawn] = [false, [], 0];
       state = s;
       if (s.status !== "live") [shown, drawn] = [false, 0]; // the next stream numbers its images afresh
       paint();
+      const f = early;
+      early = null;
+      if (f && f.tab === s.tab) void ui.frame(f);
     },
     online(on) {
       if (on && !online) view(true); // a reconnected computer has forgotten who's watching
@@ -398,6 +404,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     },
     shut,
   };
+  return ui;
 }
 
 const clampDelta = (v: number) => Math.max(-10000, Math.min(10000, Math.round(v)));

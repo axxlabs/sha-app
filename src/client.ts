@@ -598,6 +598,7 @@ export interface BrowserTab {
   tab: number;
   site: string;
   topic?: number;
+  whatsapp?: boolean;
 }
 
 export interface BrowserFrame {
@@ -621,7 +622,7 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   const list = Array.isArray(msg.list)
     ? msg.list
         .filter((x): x is { tab: number; site?: unknown; topic?: unknown } => !!x && whole(x.tab))
-        .map((x) => ({ tab: x.tab, site: typeof x.site === "string" ? x.site.slice(0, 255) : "", ...(whole(x.topic) ? { topic: x.topic } : {}) }))
+        .map((x) => ({ tab: x.tab, site: typeof x.site === "string" ? x.site.slice(0, 255) : "", ...(whole(x.topic) ? { topic: x.topic } : {}), ...((x as { whatsapp?: unknown }).whatsapp === true ? { whatsapp: true } : {}) }))
     : undefined;
   const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
   const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
