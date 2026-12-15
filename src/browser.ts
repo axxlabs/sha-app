@@ -377,14 +377,18 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
         ack = f.n;
         return soon();
       }
-      if (f.n <= drawn) return;
+      if (f.n <= drawn) {
+        ack = f.n;
+        return soon();
+      }
       drawn = f.n;
       img.src = `data:image/jpeg;base64,${f.jpeg}`;
       await img.decode().catch(() => undefined); // drawn, or not an image: either way the next may come
       if (!open) return;
-      size = { w: f.w, h: f.h };
       ack = f.n; // goes with the next events, or alone
       soon();
+      if (f.tab !== undefined && f.tab !== state?.tab) return;
+      size = { w: f.w, h: f.h };
       shown = true;
       paint();
     },
