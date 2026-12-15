@@ -488,10 +488,13 @@ export function chatView(d: ViewDeps) {
     button.onclick = (e) => {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
+      button.classList.add("pushed");
+      setTimeout(() => button.classList.remove("pushed"), 300);
     };
-    if (button.getAttribute("aria-pressed") !== String(t.marked)) {
-      button.setAttribute("aria-pressed", String(t.marked));
-      tip(button, t.marked ? "Remove mark" : "Mark topic", { press: true });
+    const label = t.marked ? "Remove mark" : "Mark topic";
+    if (button.dataset.tip !== label) {
+      button.setAttribute("aria-label", label);
+      tip(button, label, { press: true });
     }
     return button;
   }
