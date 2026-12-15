@@ -482,17 +482,13 @@ export function chatView(d: ViewDeps) {
       el.className = "bookmark";
       el.setAttribute("aria-label", "Mark topic");
       el.append(icon(ICONS.dot));
-      const made = el;
-      made.addEventListener("animationend", () => made.classList.remove("pushed"));
       markers.set(t.n, el);
     }
     const button = el;
     button.onclick = (e) => {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
-      button.classList.remove("pushed");
-      void button.offsetWidth;
-      button.classList.add("pushed");
+      if (button.closest(".fold")) button.firstElementChild?.animate([{ fillOpacity: 1 }, { fillOpacity: 0 }], { duration: 2500, easing: "ease-out" });
     };
     const label = t.marked ? "Remove mark" : "Mark topic";
     button.classList.toggle("marked", t.marked);
