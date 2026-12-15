@@ -77,7 +77,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   let shown = false; // an image of the page that's live now is drawn
   const live = () => online && state?.status === "live";
   const control = () => live() && shown && !!state?.control; // input goes to the page
-  const view = (on: boolean, tab = state?.tab) => {
+  const view = (on: boolean, tab?: number) => {
     if (client.computer) void client.send({ t: "browser_view", on, ...(on && tab !== undefined ? { tab } : {}) });
   };
 
@@ -94,7 +94,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     while (ev.length > 1 && JSON.stringify(ev).length > MAX_BYTES) ev = ev.slice(0, ev.length >> 1);
     queue = queue.slice(ev.length);
     if (!ack && !ev.length) return; // what waited was dropped: control ended
-    void client.send({ t: "browser_input", ...(ack ? { ack } : {}), ...(ev.length ? { ev } : {}) });
+    void client.send({ t: "browser_input", ...(ack ? { ack } : {}), ...(ev.length ? { ev, ...(state?.tab !== undefined ? { tab: state.tab } : {}) } : {}) });
     ack = 0;
     if (queue.length) soon();
   };
@@ -308,6 +308,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     if (state?.handover) void client.send({ t: "approval_reply", id: state.handover, decision: "approve" });
   };
 
+  let drawnRow = "";
   let asked = ""; // the dialog drawn: the same one again keeps what's typed in it
   const paint = () => {
     says.textContent = !online ? "Connection lost." : !state ? SAYS.starting : SAYS[state.status] || (state.site ? "" : "No page is open.");
@@ -320,16 +321,19 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     address.classList.toggle("insecure", live() && !!state?.site && !state?.secure);
     address.readOnly = !can;
     const n = state?.tabs;
-    const list = state?.list ?? [];
-    tabRow.hidden = list.length < 2;
-    tabRow.replaceChildren(
-      ...list.map((t) => {
-        const title = t.topic === undefined ? "" : titleOf(t.topic);
-        const b = h("button", { type: "button", role: "radio", "aria-checked": String(t.tab === state?.tab) }, h("span", {}, t.site || "No page"), ...(title ? [h("small", {}, title)] : []));
-        b.onclick = () => view(true, t.tab);
-        return b;
-      }),
-    );
+    const list = (state?.list ?? []).map((t) => ({ ...t, title: t.topic === undefined ? "" : titleOf(t.topic) }));
+    const row = JSON.stringify([list, state?.tab]);
+    if (row !== drawnRow) {
+      drawnRow = row;
+      tabRow.hidden = list.length < 2;
+      tabRow.replaceChildren(
+        ...list.map((t) => {
+          const b = h("button", { type: "button", role: "radio", "aria-checked": String(t.tab === state?.tab) }, h("span", {}, t.site || "No page"), ...(t.title ? [h("small", {}, t.title)] : []));
+          b.onclick = () => view(true, t.tab);
+          return b;
+        }),
+      );
+    }
     tabs.hidden = n === undefined || !tabRow.hidden;
     tabs.textContent = String(n ?? "");
     tabs.setAttribute("aria-label", n === 1 ? "1 tab" : `${n ?? 0} tabs`);
@@ -368,6 +372,10 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     async frame(f) {
       if (!open || f.n <= drawn) return;
       drawn = f.n;
+      if (f.tab !== undefined && f.tab !== state?.tab) {
+        ack = f.n;
+        return soon();
+      }
       img.src = `data:image/jpeg;base64,${f.jpeg}`;
       await img.decode().catch(() => undefined); // drawn, or not an image: either way the next may come
       if (!open) return;
@@ -378,6 +386,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
       paint();
     },
     state(s) {
+      if (s.tab !== state?.tab) [shown, queue] = [false, []];
       state = s;
       if (s.status !== "live") [shown, drawn] = [false, 0]; // the next stream numbers its images afresh
       paint();

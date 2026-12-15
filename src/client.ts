@@ -605,6 +605,7 @@ export interface BrowserFrame {
   w: number; // the page's size in CSS px
   h: number;
   jpeg: string; // base64
+  tab?: number;
 }
 
 const STATUSES: readonly string[] = ["starting", "live", "off", "blocked"];
@@ -631,7 +632,8 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
   const { n, w, h, jpeg } = msg;
   const sized = [n, w, h].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0);
-  return sized && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg } : null;
+  const tab = typeof msg.tab === "number" && Number.isInteger(msg.tab) && msg.tab >= 0 ? { tab: msg.tab } : {};
+  return sized && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, ...tab } : null;
 }
 
 /** A topic whose message waits until the run in `behind` ends (SPEC §3.3.15-20). */
