@@ -6,7 +6,7 @@
 // choice, so no card. A person on two channels (a WhatsApp chat, an address) is linked by the person, "Same person
 // as…", and split again with Unlink.
 import type { BrowserSite, Client } from "./client";
-import { ICONS, ask, h, icon, openSheet, tell, tip } from "./dom";
+import { ICONS, arrange, ask, h, icon, openSheet, tell, tip } from "./dom";
 
 export interface Place {
   dest: string;
@@ -249,6 +249,17 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     return h("div", {}, row, panel);
   };
 
+  const keptRows = new Map<string, { sig: string; el: HTMLElement }>();
+  const keptRow = (p: Place) => {
+    const others = p.person ? last.filter((o) => o.person && o.dest !== p.dest).map((o) => [o.dest, o.name, o.how]) : [];
+    const sig = JSON.stringify([p, others]);
+    const kept = keptRows.get(p.dest);
+    if (kept?.sig === sig) return kept.el;
+    const el = placeRow(p);
+    keptRows.set(p.dest, { sig, el });
+    return el;
+  };
+
   ui = {
     close: shut,
     browserNote(text) {
@@ -272,12 +283,12 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
         const mine = items.filter((p) => sectionOf(p) === section);
         const rows = sorted(q ? mine.filter((p) => matches(p, q)) : mine, sort);
         heading.textContent = `${title} · ${mine.length}`;
-        list.replaceChildren(
-          ...(mine.length
-            ? [heads(section), ...rows.map(placeRow), ...(rows.length ? [] : [h("p", { class: "fine" }, "Nothing matches.")])]
-            : [h("p", { class: "fine" }, "Nothing yet.")]),
+        arrange(
+          list,
+          mine.length ? [heads(section), ...rows.map(keptRow), ...(rows.length ? [] : [h("p", { class: "fine" }, "Nothing matches.")])] : [h("p", { class: "fine" }, "Nothing yet.")],
         );
       }
+      for (const dest of keptRows.keys()) if (!items.some((p) => p.dest === dest)) keptRows.delete(dest);
     },
   };
   return ui;

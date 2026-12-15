@@ -5,7 +5,7 @@
 // input, one line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
-import { ICONS, icon, longPress, reveal, tip, untip } from "./dom";
+import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { SLOW_MS, glide, settle } from "./motion";
@@ -740,21 +740,6 @@ export function chatView(d: ViewDeps) {
       removers.set(n, el);
     }
     return el;
-  }
-
-  /** Put `want` in `parent`, in order, moving only what's out of place, so a card being typed into keeps its
-   * focus. */
-  function place(parent: HTMLElement, want: Node[]): void {
-    let cur = parent.firstChild;
-    for (const n of want) {
-      if (n === cur) cur = cur.nextSibling;
-      else parent.insertBefore(n, cur);
-    }
-    while (cur) {
-      const next = cur.nextSibling;
-      cur.remove();
-      cur = next;
-    }
   }
 
   function draw(): void {

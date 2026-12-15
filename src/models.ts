@@ -251,7 +251,11 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     return h("div", { class: "row col-row model-key" }, h("span", {}, "Context", fine), h("span", { class: "model-progress" }, entry, h("span", {}, "k"), save));
   }
 
-  function showRemote(r: RemoteListing) {
+  let drawnRemote = "";
+  function showRemote(r: RemoteListing, again: boolean) {
+    const sig = JSON.stringify(r);
+    if (sig === drawnRemote && !again) return;
+    drawnRemote = sig;
     tabs.hidden = false;
     remote.replaceChildren(
       ...r.providers.flatMap((p) => [
@@ -296,8 +300,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   }
 
   function show(m: ModelListing) {
+    if (m.remote) showRemote(m.remote, m === last);
     last = m;
-    if (m.remote) showRemote(m.remote);
     asked = false;
     showContext(m);
     showVision(m);
