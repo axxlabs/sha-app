@@ -335,6 +335,9 @@ svg { flex: none; }
 .tip-v { text-align: right; white-space: nowrap; }
 .tip-s { text-align: right; white-space: nowrap; color: var(--muted); font-size: calc(12px * var(--f)); }
 .tip-name { font-weight: 600; overflow-wrap: anywhere; }
+.tip-fit { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: baseline; }
+.tip-fit .tip-v { white-space: normal; }
+.tip-fit.lv-warn .tip-v { color: var(--warn); }
 .tip-tok { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 3.4em); column-gap: 8px; align-items: baseline; }
 .tip-tok.tip-s > span { text-align: right; }
 .tip-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -626,8 +629,7 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-bottom: 1px solid var(--line); }
 .segmented button { min-height: var(--ctl); border: 0; border-bottom: 2px solid transparent; padding: 0 var(--s2); background: transparent; font-size: calc(15px * var(--f)); color: var(--muted); }
 .segmented button[aria-checked="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
-.row.col-row .segmented { grid-template-columns: repeat(2, 1fr); }
-.row.col-row .segmented.four { grid-template-columns: repeat(4, 1fr); }
+.row.col-row .segmented { grid-template-columns: repeat(4, 1fr); }
 .trust { display: flex; align-items: center; gap: 4px; font-size: calc(13px * var(--f)); font-weight: 600; }
 /* Open links: the choice under its label */
 .row.col-row { flex-direction: column; align-items: stretch; border-bottom: 0; }

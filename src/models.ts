@@ -3,7 +3,7 @@
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
 // computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is
 // tried first ("Trying…", Cancel); one that doesn't load leaves the one before.
-import type { ContextSize, ModelChoice, ModelDownload, ModelListing, RemoteListing, SlotCount } from "./client";
+import type { ModelChoice, ModelDownload, ModelListing, RemoteListing, SlotCount } from "./client";
 import { h } from "./dom";
 
 const GB = 1e9;
@@ -16,19 +16,12 @@ export function gb(n: number): string {
 
 export const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
-export const CONTEXT_WAITS = "Changes when sha is idle.";
-export const CONTEXT_HELP =
-  "Pick 128k if it fits on the card. If it doesn't, parts of the model move to RAM and replies get slow; then go back to 64k. A context too small for the task shows as the model going in circles, and as context compressions in the topic.";
-const CONTEXT_SIZES: ContextSize[] = ["64k", "128k"];
+export const IDLE_WAITS = "Changes when sha is idle.";
 export const VISION_HELP = "More of the card for the model and its context. Reading images gets slower.";
 export const SLOTS_HELP = "Requests the local model serves at once. Each slot holds its own context: more slots need more memory.";
 const SLOT_COUNTS: SlotCount[] = ["1", "2", "3", "4"];
 export const CACHE_HELP = "More: fewer re-reads of long prompts. Less: more free RAM.";
 const CACHE_STEP = 256;
-
-export function contextTokens(n: number): string {
-  return n > 0 ? `${n.toLocaleString("en-US")} tokens` : "";
-}
 
 /** How a model suits the computer: a label, never a block. */
 export const FIT_LABELS: Record<string, string> = { slow: "May be slow on this computer", wont_fit: "Probably won't fit" };
@@ -68,11 +61,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const rows = h("div", { class: "model-rows", role: "radiogroup", "aria-label": "Model" });
   rows.append(h("p", { class: "fine" }, online ? "Loading…" : "Your computer is offline."));
   const status = h("p", { class: "fine", hidden: "" });
-  const sizes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Context" });
-  const contextFine = h("small", {});
-  const context = h("div", { class: "row col-row model-context", hidden: "" }, h("span", {}, "Context", h("small", {}, CONTEXT_HELP)), sizes, contextFine);
   const inRam = h("input", { type: "checkbox", "aria-label": "Image model in RAM" }) as HTMLInputElement;
-  const visionFine = h("small", {}, CONTEXT_WAITS);
+  const visionFine = h("small", {}, IDLE_WAITS);
   const vision = h("label", { class: "row", hidden: "" }, h("span", {}, "Image model in RAM", h("small", {}, VISION_HELP), visionFine), inRam);
   inRam.onchange = () => {
     inRam.disabled = true;
@@ -80,7 +70,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const cacheSlider = h("input", { type: "range", class: "hue", min: "0", step: String(CACHE_STEP), "aria-label": "Prompt cache" }) as HTMLInputElement;
   const cacheValue = h("span", {});
-  const cacheFine = h("small", {}, CONTEXT_WAITS);
+  const cacheFine = h("small", {}, IDLE_WAITS);
   const cache = h("div", { class: "row col-row", hidden: "" }, h("span", {}, h("span", { class: "cache-head" }, "Prompt cache", cacheValue), h("small", {}, CACHE_HELP), cacheFine), cacheSlider);
   cacheSlider.oninput = () => {
     cacheValue.textContent = `${cacheSlider.value} MiB`;
@@ -89,10 +79,10 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     cacheSlider.disabled = true;
     void go({ t: "model_cache", cache: Number(cacheSlider.value) });
   };
-  const counts = h("div", { class: "segmented four", role: "radiogroup", "aria-label": "Parallel slots" });
-  const slotsFine = h("small", {}, CONTEXT_WAITS);
+  const counts = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Parallel slots" });
+  const slotsFine = h("small", {}, IDLE_WAITS);
   const slots = h("div", { class: "row col-row", hidden: "" }, h("span", {}, "Parallel slots", h("small", {}, SLOTS_HELP), slotsFine), counts);
-  const local = h("div", {}, rows, context, vision, cache, slots);
+  const local = h("div", {}, rows, vision, cache, slots);
   const remote = h("div", { hidden: "" });
   const agents = h("div", {});
   const told = h("p", { class: "fine", hidden: "" });
@@ -122,7 +112,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   };
   const go = async (m: Record<string, unknown>) => {
     note("");
-    asked = !["model_set", "model_context", "model_vision", "model_slots", "model_cache", "model_key", "model_agent", "model_remote_context", "model_agent_steps"].includes(m.t as string);
+    asked = !["model_set", "model_vision", "model_slots", "model_cache", "model_key", "model_agent", "model_remote_context", "model_agent_steps"].includes(m.t as string);
     if (!(await send(m))) {
       if (last) show(last); // the buttons back
       note(OFFLINE);
@@ -167,28 +157,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
       void go({ t: "model_download", model: c.id });
     };
     return btn;
-  }
-
-  function showContext(m: ModelListing) {
-    const x = m.context;
-    context.hidden = !x;
-    if (!x) return;
-    const chosen = x.want ?? x.value;
-    sizes.replaceChildren(
-      ...CONTEXT_SIZES.map((id) => {
-        const b = h("button", { type: "button", role: "radio", "aria-checked": String(id === chosen) }, id) as HTMLButtonElement;
-        b.disabled = m.load?.state === "loading";
-        b.onclick = () => {
-          if (id === chosen) return;
-          for (const o of sizes.querySelectorAll("button")) o.disabled = true;
-          void go({ t: "model_context", context: id });
-        };
-        return b;
-      }),
-    );
-    const waits = x.want !== undefined && x.want !== x.value;
-    contextFine.textContent = [contextTokens(x.tokens), waits ? CONTEXT_WAITS : ""].filter(Boolean).join(" · ");
-    contextFine.hidden = !contextFine.textContent;
   }
 
   function showVision(m: ModelListing) {
@@ -328,7 +296,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     if (m.remote) showRemote(m.remote, m === last);
     last = m;
     asked = false;
-    showContext(m);
     showVision(m);
     showCache(m);
     showSlots(m);

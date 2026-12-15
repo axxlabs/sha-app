@@ -3,7 +3,7 @@
 // Live diagnostics (SPEC §7.4.43): the computer's CPU, memory and GPU, every few seconds while the app is open,
 // one line each in the tip of the computer's state in the header (main.ts). Each part only when the computer could
 // read it.
-import type { ModelHeld, Stats } from "./client";
+import type { ModelHeld, Placement, Stats } from "./client";
 
 export type Level = "ok" | "warn" | "hot";
 export const loadLevel = (pct: number): Level => (pct >= 85 ? "hot" : pct >= 60 ? "warn" : "ok");
@@ -32,19 +32,27 @@ export function statsChips(s: Stats): Chip[] {
 
 const mib = (v: number) => `${gb(v / 1024)} GB`;
 
-export const layersOnCard = (l: { card: number; total: number }) => (l.card === l.total ? `all ${l.total} on the card` : `${l.card} of ${l.total} on the card`);
+export interface ModelRow {
+  label: string;
+  value: string;
+  warn?: true;
+}
 
-/** What the model server holds, one line each (SPEC §7.4.129-135). The split of the weights between the card and
- * RAM is `fit`'s, at load. */
+export const placed = (p: Placement) => [p.card ? `${mib(p.card)} card` : "", p.ram ? `${mib(p.ram)} RAM` : ""].filter(Boolean).join(", ") || mib(0);
+
+export function modelRows(m: ModelHeld): ModelRow[] {
+  const good = !!m.layers && m.layers.card === m.layers.total && !(m.fit ?? []).some((f) => f.includes("overflowing"));
+  return [
+    ...(m.fit ?? []).map((f) => ({ label: "Fit", value: f, ...(good ? {} : { warn: true as const }) })),
+    ...(m.slots && m.slot_ctx ? [{ label: "Slots", value: `${m.slots} × ${Math.round(m.slot_ctx / 1024)}k` }] : []),
+    ...(m.context_mem ? [{ label: "Context memory", value: placed(m.context_mem) }] : []),
+    ...(m.weights_mem ? [{ label: "Weights", value: placed(m.weights_mem) }] : []),
+    ...(m.ngram ? [{ label: "N-gram table", value: `${mib(m.ngram)} RAM` }] : []),
+  ];
+}
+
+export const modelName = (m: ModelHeld) => (m.state === "loaded" ? m.id : `${m.id} · ${m.state}`);
+
 export function modelLines(m: ModelHeld): string[] {
-  const card = m.device === "gpu";
-  const head = [`Model ${m.id}`, m.ctx ? `${Math.round(m.ctx / 1024)}k context` : "", m.slots && m.slots > 1 ? `${m.slots} slots` : "", m.state !== "loaded" ? m.state : ""];
-  const out = [head.filter(Boolean).join(" · ")];
-  if (m.name) out.push([`File ${m.name}`, m.weights ? mib(m.weights) : ""].filter(Boolean).join(" · "));
-  out.push(card ? ["Weights: card, rest in RAM (fit)", m.fit_target ? `${mib(m.fit_target)} kept free` : ""].filter(Boolean).join(" · ") : "Weights: RAM (no card)");
-  if (m.layers) out.push(`Layers · ${layersOnCard(m.layers)}`);
-  if (m.kv) out.push(`KV cache ${m.kv[0] === m.kv[1] ? m.kv[0] : `K ${m.kv[0]}, V ${m.kv[1]}`}${card ? "" : " · RAM"}`);
-  if (m.cache_ram !== undefined) out.push(m.cache_ram ? `Prompt cache up to ${mib(m.cache_ram)} · RAM` : "Prompt cache off");
-  if (m.vision !== undefined) out.push([`Vision${m.vision ? ` ${mib(m.vision)}` : ""}`, card && !m.vision_ram ? "card" : "RAM"].join(" · "));
-  return out;
+  return [`Model ${modelName(m)}`, ...modelRows(m).map((r) => `${r.label} · ${r.value}`)];
 }

@@ -256,14 +256,6 @@ export interface ModelDownload {
   free?: number;
 }
 
-export type ContextSize = "64k" | "128k";
-
-export interface ModelContext {
-  value: ContextSize;
-  tokens: number;
-  want?: ContextSize;
-}
-
 export type VisionPlace = "card" | "ram";
 
 export interface ModelVision {
@@ -317,7 +309,6 @@ export interface ModelListing {
   choices: ModelChoice[];
   download?: ModelDownload;
   load?: ModelLoad;
-  context?: ModelContext;
   vision?: ModelVision;
   cache?: ModelCache;
   slots?: ModelSlots;
@@ -327,7 +318,7 @@ const bytes = (v: unknown): number | undefined => (typeof v === "number" && Numb
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; context?: unknown; vision?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
+  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; vision?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
@@ -353,12 +344,6 @@ export function modelChoices(raw: unknown): ModelListing {
     if (typeof d.code === "string") out.download.code = d.code;
     if (bytes(d.need) !== undefined) out.download.need = bytes(d.need);
     if (bytes(d.free) !== undefined) out.download.free = bytes(d.free);
-  }
-  const size = (v: unknown): v is ContextSize => v === "64k" || v === "128k";
-  const x = (m.context ?? null) as Record<string, unknown> | null;
-  if (x && size(x.value)) {
-    out.context = { value: x.value, tokens: Math.floor(bytes(x.tokens) ?? 0) };
-    if (size(x.want)) out.context.want = x.want;
   }
   const place = (v: unknown): v is VisionPlace => v === "card" || v === "ram";
   const vision = (m.vision ?? null) as Record<string, unknown> | null;
@@ -465,17 +450,11 @@ export interface ModelHeld {
   id: string; // the preset
   state: string; // loaded, loading, sleeping, unloaded
   device: "gpu" | "cpu";
-  name?: string; // the model file, without its extension
-  ctx?: number;
   slots?: number;
-  cache_ram?: number; // the prompt cache in RAM
-  fit_target?: number; // what `fit` leaves free on the card
-  kv?: [string, string]; // the KV cache's types, K and V
-  weights?: number;
-  vision?: number; // the vision projector, when the preset has one (0: its size unknown)
-  vision_ram?: true;
   layers?: { card: number; total: number };
+  fit?: string[];
   slot_ctx?: number;
+  ngram?: number;
   context_mem?: Placement;
   weights_mem?: Placement;
 }
@@ -491,19 +470,17 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
   const m = (raw ?? {}) as Record<string, unknown>;
   if (!word(m.id, 80) || typeof m.state !== "string" || (m.device !== "gpu" && m.device !== "cpu")) return undefined;
   const out: ModelHeld = { id: m.id, state: m.state.slice(0, 20), device: m.device };
-  if (word(m.name, 80)) out.name = m.name;
-  for (const k of ["ctx", "slots", "cache_ram", "fit_target", "weights", "vision", "slot_ctx"] as const) {
+  for (const k of ["slots", "slot_ctx", "ngram"] as const) {
     const v = m[k];
     if (num(v) && v >= 0) out[k] = v;
   }
-  if (m.vision_ram === true) out.vision_ram = true;
+  if (Array.isArray(m.fit) && m.fit.length > 0 && m.fit.every((f) => word(f, 120))) out.fit = m.fit;
   const l = (m.layers ?? {}) as Record<string, unknown>;
   if (num(l.card) && num(l.total) && l.card >= 0 && l.card <= l.total) out.layers = { card: l.card, total: l.total };
   for (const k of ["context_mem", "weights_mem"] as const) {
     const p = (m[k] ?? {}) as Record<string, unknown>;
     if (num(p.card) && num(p.ram) && p.card >= 0 && p.ram >= 0) out[k] = { card: p.card, ram: p.ram };
   }
-  if (Array.isArray(m.kv) && m.kv.length === 2 && m.kv.every((t) => word(t, 12))) out.kv = [m.kv[0], m.kv[1]];
   return out;
 }
 

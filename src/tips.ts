@@ -3,16 +3,15 @@
 // The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
-import type { LiveContext, ModelHeld, Placement, RemoteUse, Stats, TokenRow } from "./client";
+import type { LiveContext, ModelHeld, RemoteUse, Stats, TokenRow } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
-import { layersOnCard, loadLevel } from "./stats";
+import { loadLevel, modelName, modelRows } from "./stats";
 
 const n = (v: number) => v.toLocaleString();
 /** The last call's share of its prompt found in the cache, in whole percent; null when unknown. */
 const cacheHit = (c: { cached?: number; new?: number } | undefined) =>
   !c || c.cached === undefined || c.new === undefined || c.cached + c.new <= 0 ? null : Math.round((100 * c.cached) / (c.cached + c.new));
 const gb = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
-const mib = (v: number) => `${gb(v / 1024)} GB`;
 const pctOf = (part: number, whole: number) => {
   const p = (100 * part) / whole;
   return p > 0 && p < 0.1 ? "<0.1%" : `${p && p < 1 ? p.toFixed(1) : p.toFixed(0)}%`;
@@ -165,7 +164,7 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
 }
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
- * with one line on whether its context fits the card. */
+ * with the fit line of the model server. */
 export function statusTip(words: string, s: Stats | null, note: string): HTMLElement {
   const providers = [...new Set((s?.remote ?? []).map((r) => r.provider))];
   const lines = ["End-to-end encrypted", ...(providers.length ? [`Remote: ${providers.join(", ")}`] : []), ...(note ? [note] : [])];
@@ -182,7 +181,7 @@ export function statusTip(words: string, s: Stats | null, note: string): HTMLEle
     s.mem ? metered("RAM", `${gb(s.mem.used)} of ${gb(s.mem.total)} GB`, "", (100 * s.mem.used) / s.mem.total, loadLevel((100 * s.mem.used) / s.mem.total)) : null,
   );
   const m = s.model;
-  const model = m ? modelSection(m, s) : null;
+  const model = m ? modelSection(m) : null;
   const remote = (s.remote ?? []).map(remoteSection);
   return el("div", "tip-rich", ...head, ...[load, memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
 }
@@ -199,38 +198,10 @@ function remoteSection(r: RemoteUse): HTMLElement {
   );
 }
 
-const placed = (p: Placement) => `${mib(p.card)} card, ${mib(p.ram)} RAM`;
-
-function modelSection(m: ModelHeld, s: Stats): HTMLElement {
-  const card = m.device === "gpu";
-  const kv = m.kv ? (m.kv[0] === m.kv[1] ? m.kv[0] : `K ${m.kv[0]}, V ${m.kv[1]}`) : "";
+function modelSection(m: ModelHeld): HTMLElement {
   return section(
     "Model",
-    el("div", "tip-name", m.id),
-    m.slots && m.slot_ctx
-      ? row("Slots", `${m.slots} × ${Math.round(m.slot_ctx / 1024)}k`, m.state !== "loaded" ? m.state : "")
-      : m.ctx
-        ? row("Context", `${Math.round(m.ctx / 1024)}k`, [m.slots && m.slots > 1 ? `${m.slots} slots` : "", m.state !== "loaded" ? m.state : ""].filter(Boolean).join(" · "))
-        : null,
-    m.name ? row("File", m.weights ? mib(m.weights) : "") : null,
-    m.name ? el("div", "tip-sub", m.name) : null,
-    row("Weights", m.weights_mem ? placed(m.weights_mem) : card ? "card, rest in RAM" : "RAM", card && m.fit_target ? `${mib(m.fit_target)} free` : ""),
-    m.layers ? row("Layers", layersOnCard(m.layers)) : null,
-    kv ? row("KV cache", kv, card ? "" : "RAM") : null,
-    m.context_mem ? row("Context memory", placed(m.context_mem)) : null,
-    m.cache_ram !== undefined ? row("Prompt cache", m.cache_ram ? `up to ${mib(m.cache_ram)}` : "off", "RAM") : null,
-    m.vision !== undefined ? row("Vision", m.vision ? mib(m.vision) : "", card && !m.vision_ram ? "card" : "RAM") : null,
-    fits(m, s),
+    el("div", "tip-name", modelName(m)),
+    ...modelRows(m).map((r) => (r.label === "Fit" ? el("div", `tip-fit${r.warn ? " lv-warn" : ""}`, el("span", "tip-k", r.label), el("span", "tip-v", r.value)) : row(r.label, r.value))),
   );
-}
-
-/** Whether the model and its context fit the card, from what's known: the card's free memory now, with the model
- * loaded. An estimate: the model server doesn't say how much went to RAM. */
-function fits(m: ModelHeld, s: Stats): HTMLElement | null {
-  const ctx = m.ctx ? `${Math.round(m.ctx / 1024)}k` : "This context";
-  if (m.device !== "gpu") return verdict("No card: replies are slower.", "warn");
-  if (!s.gpu || m.state !== "loaded") return null;
-  const free = s.gpu.mem_total - s.gpu.mem;
-  if (free >= 1) return verdict(`${ctx} fits on the card, ${gb(free)} GB free (estimate).`);
-  return verdict(`${ctx} fills the card: part may run from RAM (estimate).`, "warn");
 }
