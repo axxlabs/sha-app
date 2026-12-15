@@ -425,7 +425,7 @@ svg { flex: none; }
 .new-below[hidden] { display: none; }
 .col, .filter-bar, .new-below, .keys-hint { transition: opacity var(--m-slow) var(--m-ease), visibility var(--m-slow); }
 body.slate .chat { overflow-y: hidden; scrollbar-gutter: stable; }
-body.slate .col, body.slate .filter-bar, body.slate .new-below, body.slate .keys-hint { opacity: 0; visibility: hidden; }
+body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.slate .filter-bar, body.slate .new-below, body.slate .keys-hint { opacity: 0; visibility: hidden; }
 
 /* The context bar (SPEC §7.4.40-42): 2 px under the message box, the topic's last line, scrolling with it; no label,
    its numbers are its name and its tip. The target is taller than the bar. */

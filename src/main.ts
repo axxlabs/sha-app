@@ -750,6 +750,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     status(s) {
       setStatus(s.connected, s.computer);
+      if (!s.computer) slate.off();
       browserUi?.online(s.computer);
       if (s.computer) {
         watchStats(); // a reconnected computer has forgotten who's watching
@@ -1029,7 +1030,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return;
     }
     const image = photo ?? undefined;
-    slate.off();
+    if (slate.isOn() && view.opened() === null && client.computer) slate.sent();
+    else slate.off();
     input.value = "";
     keepDraft();
     setPhoto(null);

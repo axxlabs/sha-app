@@ -3,12 +3,15 @@
 
 const GESTURE_MS = 1000;
 
-export function blankSlate(input: HTMLTextAreaElement, listShown: () => boolean): { isOn: () => boolean; off: () => void } {
+export function blankSlate(input: HTMLTextAreaElement, listShown: () => boolean): { isOn: () => boolean; off: () => void; sent: () => void } {
   let gestureAt = -Infinity;
   let on = false;
-  const set = (value: boolean) => {
+  let held = false;
+  const set = (value: boolean, hold = false) => {
     on = value;
+    held = hold;
     document.body.classList.toggle("slate", value);
+    document.body.classList.toggle("slate-sent", hold);
   };
   const markGesture = (e: Event) => {
     if (e.isTrusted) gestureAt = e.timeStamp;
@@ -19,7 +22,7 @@ export function blankSlate(input: HTMLTextAreaElement, listShown: () => boolean)
     if (listShown() && e.timeStamp - gestureAt < GESTURE_MS) set(true);
   });
   input.addEventListener("blur", () => {
-    if (on && !input.value.trim()) set(false);
+    if (on && !held && !input.value.trim()) set(false);
   });
-  return { isOn: () => on, off: () => set(false) };
+  return { isOn: () => on, off: () => set(false), sent: () => set(true, true) };
 }
