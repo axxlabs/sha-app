@@ -5,7 +5,7 @@
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
 import type { LiveContext, ModelHeld, RemoteUse, Stats, TokenRow } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
-import { loadLevel, modelName, modelRows } from "./stats";
+import { modelName, modelRows } from "./stats";
 
 const n = (v: number) => v.toLocaleString();
 /** The last call's share of its prompt found in the cache, in whole percent; null when unknown. */
@@ -35,17 +35,17 @@ function row(label: string | Node, value: string, small = "", dot = ""): HTMLEle
   return el("div", `tip-row${small ? " side" : ""}`, name, el("span", "tip-v", value), ...(small ? [el("span", "tip-s", small)] : []));
 }
 
-/** A meter of `pct` percent; `level` colours it (ok, warn, hot) or it takes the accent. */
-function meter(pct: number, level = ""): HTMLElement {
-  const fill = el("i", level ? `lv-${level}` : "");
+/** A meter of `pct` percent, in the accent colour. */
+function meter(pct: number): HTMLElement {
+  const fill = el("i", "");
   fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
   return el("span", "tip-meter", fill);
 }
 
 /** A row with a meter under its numbers. */
-function metered(label: string, value: string, small: string, pct: number, level = ""): HTMLElement {
+function metered(label: string, value: string, small: string, pct: number): HTMLElement {
   const r = row(label, value, small);
-  r.append(meter(pct, level));
+  r.append(meter(pct));
   return r;
 }
 
@@ -172,13 +172,13 @@ export function statusTip(words: string, s: Stats | null, note: string): HTMLEle
   if (!s) return el("div", "tip-rich", ...head);
   const load = section(
     "Load",
-    s.cpu?.load !== undefined ? metered("CPU", `${s.cpu.load}%`, s.cpu.temp !== undefined ? `${s.cpu.temp}°C` : "", s.cpu.load, loadLevel(s.cpu.load)) : null,
-    s.gpu ? metered("GPU", `${s.gpu.load}%`, `${s.gpu.temp}°C`, s.gpu.load, loadLevel(s.gpu.load)) : null,
+    s.cpu?.load !== undefined ? metered("CPU", `${s.cpu.load}%`, s.cpu.temp !== undefined ? `${s.cpu.temp}°C` : "", s.cpu.load) : null,
+    s.gpu ? metered("GPU", `${s.gpu.load}%`, `${s.gpu.temp}°C`, s.gpu.load) : null,
   );
   const memory = section(
     "Memory",
-    s.gpu ? metered("VRAM", `${gb(s.gpu.mem)} of ${gb(s.gpu.mem_total)} GB`, "", (100 * s.gpu.mem) / s.gpu.mem_total, loadLevel((100 * s.gpu.mem) / s.gpu.mem_total)) : null,
-    s.mem ? metered("RAM", `${gb(s.mem.used)} of ${gb(s.mem.total)} GB`, "", (100 * s.mem.used) / s.mem.total, loadLevel((100 * s.mem.used) / s.mem.total)) : null,
+    s.gpu ? metered("VRAM", `${gb(s.gpu.mem)} of ${gb(s.gpu.mem_total)} GB`, "", (100 * s.gpu.mem) / s.gpu.mem_total) : null,
+    s.mem ? metered("RAM", `${gb(s.mem.used)} of ${gb(s.mem.total)} GB`, "", (100 * s.mem.used) / s.mem.total) : null,
   );
   const m = s.model;
   const model = m ? modelSection(m, s.gpu?.mem) : null;

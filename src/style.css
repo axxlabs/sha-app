@@ -347,8 +347,6 @@ svg { flex: none; }
 .tip-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .tip-meter, .tip-stack { grid-column: 1 / -1; display: flex; height: 6px; margin: 2px 0 4px; border-radius: 3px; background: var(--fill); overflow: hidden; }
 .tip-meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-.tip-meter i.lv-warn { background: var(--warn); }
-.tip-meter i.lv-hot { background: var(--hot); }
 .tip-stack i { display: block; height: 100%; flex: none; }
 .tip-stack i + i { box-shadow: -1px 0 0 var(--soft); }
 .tip-verdict { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--fill); font-size: calc(12px * var(--f)); line-height: 1.35; }

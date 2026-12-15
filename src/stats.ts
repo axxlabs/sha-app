@@ -5,9 +5,6 @@
 // read it.
 import type { ModelHeld, Stats } from "./client";
 
-export type Level = "ok" | "warn" | "hot";
-export const loadLevel = (pct: number): Level => (pct >= 85 ? "hot" : pct >= 60 ? "warn" : "ok");
-export const tempLevel = (c: number): Level => (c >= 85 ? "hot" : c >= 70 ? "warn" : "ok");
 
 const gb = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
 
