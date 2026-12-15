@@ -181,7 +181,7 @@ export function statusTip(words: string, s: Stats | null, note: string): HTMLEle
     s.mem ? metered("RAM", `${gb(s.mem.used)} of ${gb(s.mem.total)} GB`, "", (100 * s.mem.used) / s.mem.total, loadLevel((100 * s.mem.used) / s.mem.total)) : null,
   );
   const m = s.model;
-  const model = m ? modelSection(m) : null;
+  const model = m ? modelSection(m, s.gpu?.mem) : null;
   const remote = (s.remote ?? []).map(remoteSection);
   return el("div", "tip-rich", ...head, ...[load, memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
 }
@@ -198,11 +198,11 @@ function remoteSection(r: RemoteUse): HTMLElement {
   );
 }
 
-function modelSection(m: ModelHeld): HTMLElement {
+function modelSection(m: ModelHeld, vram?: number): HTMLElement {
   return section(
     "Model",
     el("div", "tip-name", modelName(m)),
-    ...modelRows(m).map((r) => {
+    ...modelRows(m, vram).map((r) => {
       const line = row(r.label, r.value);
       line.classList.toggle("lv-warn", !!r.warn);
       return line;

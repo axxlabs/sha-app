@@ -40,18 +40,22 @@ export interface ModelRow {
 
 const mb = (v: number) => `${Math.round(v).toLocaleString("en-US")} MB`;
 
-export function modelRows(m: ModelHeld): ModelRow[] {
+export function modelRows(m: ModelHeld, vram?: number): ModelRow[] {
+  const parts = [m.weights_mem, m.context_mem, m.compute_mem];
+  const other = vram !== undefined && parts.every((p) => p) ? Math.round(vram * 1024) - parts.reduce((sum, p) => sum + p!.card, 0) : undefined;
   return [
     ...(m.fit ?? []).map((f) => ({ label: "Layers in RAM", value: f, ...(f.startsWith("0 of") ? {} : { warn: true as const }) })),
     ...(m.in_use ? [{ label: "Slots in use", value: `${m.in_use.used} of ${m.in_use.total}` }] : m.slots ? [{ label: "Slots", value: `${m.slots}` }] : []),
     ...(m.weights_mem ? [{ label: "Layers VRAM", value: mb(m.weights_mem.card) }] : []),
     ...(m.context_mem ? [{ label: "Context VRAM", value: mb(m.context_mem.card) }] : []),
+    ...(m.compute_mem ? [{ label: "Compute VRAM", value: mb(m.compute_mem.card) }] : []),
+    ...(other !== undefined ? [{ label: "Other VRAM", value: mb(other) }] : []),
     ...(m.ngram ? [{ label: "N-grams", value: `${mib(m.ngram)} RAM` }] : []),
   ];
 }
 
 export const modelName = (m: ModelHeld) => (m.state === "loaded" ? m.id : `${m.id} · ${m.state}`);
 
-export function modelLines(m: ModelHeld): string[] {
-  return [`Model ${modelName(m)}`, ...modelRows(m).map((r) => `${r.label} · ${r.value}`)];
+export function modelLines(m: ModelHeld, vram?: number): string[] {
+  return [`Model ${modelName(m)}`, ...modelRows(m, vram).map((r) => `${r.label} · ${r.value}`)];
 }

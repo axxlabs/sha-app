@@ -457,6 +457,7 @@ export interface ModelHeld {
   ngram?: number;
   context_mem?: Placement;
   weights_mem?: Placement;
+  compute_mem?: Placement;
 }
 
 export interface Placement {
@@ -479,7 +480,7 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
   if (num(u.used) && num(u.total) && u.used >= 0 && u.used <= u.total) out.in_use = { used: u.used, total: u.total };
   const l = (m.layers ?? {}) as Record<string, unknown>;
   if (num(l.card) && num(l.total) && l.card >= 0 && l.card <= l.total) out.layers = { card: l.card, total: l.total };
-  for (const k of ["context_mem", "weights_mem"] as const) {
+  for (const k of ["context_mem", "weights_mem", "compute_mem"] as const) {
     const p = (m[k] ?? {}) as Record<string, unknown>;
     if (num(p.card) && num(p.ram) && p.card >= 0 && p.ram >= 0) out[k] = { card: p.card, ram: p.ram };
   }
