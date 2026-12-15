@@ -38,7 +38,7 @@ export interface ModelRow {
   warn?: true;
 }
 
-export const placed = (p: Placement) => [p.card ? `${mib(p.card)} card` : "", p.ram ? `${mib(p.ram)} RAM` : ""].filter(Boolean).join(", ") || mib(0);
+export const placed = (p: Placement) => [p.card ? `${mib(p.card)} VRAM` : "", p.ram ? `${mib(p.ram)} RAM` : ""].filter(Boolean).join(", ") || mib(0);
 
 export function modelRows(m: ModelHeld): ModelRow[] {
   return [

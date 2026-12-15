@@ -17,8 +17,8 @@ export function gb(n: number): string {
 export const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
 export const IDLE_WAITS = "Changes when sha is idle.";
-export const VISION_HELP = "More of the card for the model and its context. Reading images gets slower.";
-export const SLOTS_HELP = "Requests the local model serves at once. Each slot holds its own context: more slots need more memory.";
+export const VISION_HELP = "More VRAM for the model and its context. Reading images gets slower.";
+export const SLOTS_HELP = "Requests the local model serves at once. Each slot holds its own context: more slots need more VRAM.";
 const SLOT_COUNTS: SlotCount[] = ["1", "2", "3", "4"];
 export const CACHE_HELP = "More: fewer re-reads of long prompts. Less: more free RAM.";
 const CACHE_STEP = 256;
