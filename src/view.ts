@@ -873,6 +873,7 @@ export function chatView(d: ViewDeps) {
     order: () => order,
     /** Topic n's run, as the computer said it (SPEC §3.3); undefined: nothing runs there. */
     runOf: (n: number | null) => (n === null ? undefined : listed.find((x) => x.n === n)?.run),
+    titleOf: (n: number) => listed.find((x) => x.n === n)?.title ?? "",
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
     opened: () => open,
     expanded: () => openParts().length > 0,

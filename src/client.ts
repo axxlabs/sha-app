@@ -589,7 +589,15 @@ export interface BrowserState {
   control: boolean; // the person's input goes to the page
   handover: string; // the open hand-over card's id, or ""
   tabs?: number; // the browser's open pages; absent from a computer that doesn't count them
+  list?: BrowserTab[];
+  tab?: number;
   dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
+}
+
+export interface BrowserTab {
+  tab: number;
+  site: string;
+  topic?: number;
 }
 
 export interface BrowserFrame {
@@ -608,9 +616,16 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   const handover = typeof msg.handover === "string" ? msg.handover.slice(0, 64) : "";
   const url = typeof msg.url === "string" ? msg.url.slice(0, 4096) : "";
   const tabs = typeof msg.tabs === "number" && Number.isInteger(msg.tabs) && msg.tabs >= 0 ? { tabs: msg.tabs } : {};
+  const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+  const list = Array.isArray(msg.list)
+    ? msg.list
+        .filter((x): x is { tab: number; site?: unknown; topic?: unknown } => !!x && whole(x.tab))
+        .map((x) => ({ tab: x.tab, site: typeof x.site === "string" ? x.site.slice(0, 255) : "", ...(whole(x.topic) ? { topic: x.topic } : {}) }))
+    : undefined;
+  const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
   const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
   const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
-  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, ...tabs, ...(dialog ? { dialog } : {}) };
+  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, ...tabs, ...inView, ...(dialog ? { dialog } : {}) };
 }
 
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {

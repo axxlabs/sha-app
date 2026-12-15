@@ -1096,7 +1096,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   function showBrowser(): void {
     if (browserUi) return;
     closePanes();
-    browserUi = openBrowser(client, () => (browserUi = null));
+    browserUi = openBrowser(client, () => (browserUi = null), view.titleOf);
   }
   securityBtn.onclick = () => {
     if (securityUi) return securityUi.close();

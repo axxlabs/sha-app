@@ -41,7 +41,7 @@ const MAX_ZOOM = 4;
 type Ev = (string | number | boolean)[];
 type Touch = { mode: "wait" | "scroll" | "press" | "zoom"; x0: number; y0: number; rx: number; ry: number; timer: number };
 
-export function openBrowser(client: Client, onClose: () => void): BrowserUi {
+export function openBrowser(client: Client, onClose: () => void, titleOf: (topic: number) => string): BrowserUi {
   const button = (label: string, path: string) => h("button", { class: "icon-btn", type: "button", "aria-label": label }, icon(path));
   const back = button("Back", ICONS.back);
   const forward = button("Forward", ICONS.forward);
@@ -67,7 +67,8 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   sink.value = SENTINEL;
   const screen = h("div", { class: "browser-screen" }, img, says, ask);
   const box = h("div", { class: "browser-view" }, screen, sink);
-  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), box);
+  const tabRow = h("div", { class: "segmented browser-tab-row", role: "radiogroup", "aria-label": "Tabs", hidden: "" });
+  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, box);
 
   let state: BrowserState | null = null;
   let online = client.computer;
@@ -76,8 +77,8 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
   let shown = false; // an image of the page that's live now is drawn
   const live = () => online && state?.status === "live";
   const control = () => live() && shown && !!state?.control; // input goes to the page
-  const view = (on: boolean) => {
-    if (client.computer) void client.send({ t: "browser_view", on });
+  const view = (on: boolean, tab = state?.tab) => {
+    if (client.computer) void client.send({ t: "browser_view", on, ...(on && tab !== undefined ? { tab } : {}) });
   };
 
   // ---- Out: acks and events in one frame per EVERY ms at most; the first at once, later ones gathered meanwhile.
@@ -319,7 +320,17 @@ export function openBrowser(client: Client, onClose: () => void): BrowserUi {
     address.classList.toggle("insecure", live() && !!state?.site && !state?.secure);
     address.readOnly = !can;
     const n = state?.tabs;
-    tabs.hidden = n === undefined;
+    const list = state?.list ?? [];
+    tabRow.hidden = list.length < 2;
+    tabRow.replaceChildren(
+      ...list.map((t) => {
+        const title = t.topic === undefined ? "" : titleOf(t.topic);
+        const b = h("button", { type: "button", role: "radio", "aria-checked": String(t.tab === state?.tab) }, h("span", {}, t.site || "No page"), ...(title ? [h("small", {}, title)] : []));
+        b.onclick = () => view(true, t.tab);
+        return b;
+      }),
+    );
+    tabs.hidden = n === undefined || !tabRow.hidden;
     tabs.textContent = String(n ?? "");
     tabs.setAttribute("aria-label", n === 1 ? "1 tab" : `${n ?? 0} tabs`);
     box.classList.toggle("control", can);
