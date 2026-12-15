@@ -454,10 +454,8 @@ export interface ModelHeld {
   in_use?: { used: number; total: number };
   layers?: { card: number; total: number };
   fit?: string[];
-  slot_ctx?: number;
   ngram?: number;
   context_mem?: Placement;
-  weights_mem?: Placement;
 }
 
 export interface Placement {
@@ -471,7 +469,7 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
   const m = (raw ?? {}) as Record<string, unknown>;
   if (!word(m.id, 80) || typeof m.state !== "string" || (m.device !== "gpu" && m.device !== "cpu")) return undefined;
   const out: ModelHeld = { id: m.id, state: m.state.slice(0, 20), device: m.device };
-  for (const k of ["slots", "slot_ctx", "ngram"] as const) {
+  for (const k of ["slots", "ngram"] as const) {
     const v = m[k];
     if (num(v) && v >= 0) out[k] = v;
   }
@@ -480,7 +478,7 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
   if (num(u.used) && num(u.total) && u.used >= 0 && u.used <= u.total) out.in_use = { used: u.used, total: u.total };
   const l = (m.layers ?? {}) as Record<string, unknown>;
   if (num(l.card) && num(l.total) && l.card >= 0 && l.card <= l.total) out.layers = { card: l.card, total: l.total };
-  for (const k of ["context_mem", "weights_mem"] as const) {
+  for (const k of ["context_mem"] as const) {
     const p = (m[k] ?? {}) as Record<string, unknown>;
     if (num(p.card) && num(p.ram) && p.card >= 0 && p.ram >= 0) out[k] = { card: p.card, ram: p.ram };
   }
