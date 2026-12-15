@@ -3,7 +3,7 @@
 // Settings → Model (SPEC §3.2): one row per model, with the one in use chosen, a download for one not on the
 // computer, its progress, and Cancel. One choice and one download for the whole household. A model chosen is
 // tried first ("Trying…", Cancel); one that doesn't load leaves the one before.
-import type { ModelChoice, ModelDownload, ModelListing, RemoteListing, SlotCount } from "./client";
+import type { ModelChoice, ModelDownload, ModelListing, RemoteListing } from "./client";
 import { h } from "./dom";
 
 const GB = 1e9;
@@ -19,7 +19,6 @@ export const OFFLINE = "Computer offline.";
 export const IDLE_WAITS = "Changes when sha is idle.";
 export const VISION_HELP = "More VRAM for the model and its context. Reading images gets slower.";
 export const SLOTS_HELP = "Requests the local model serves at once. Each slot holds its own context: more slots need more VRAM.";
-const SLOT_COUNTS: SlotCount[] = ["1", "2", "3", "4"];
 export const CACHE_HELP = "More: fewer re-reads of long prompts. Less: more free RAM.";
 const CACHE_STEP = 256;
 
@@ -79,9 +78,13 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     cacheSlider.disabled = true;
     void go({ t: "model_cache", cache: Number(cacheSlider.value) });
   };
-  const counts = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Parallel slots" });
+  const counts = h("select", { "aria-label": "Parallel slots" }) as HTMLSelectElement;
+  counts.onchange = () => {
+    counts.disabled = true;
+    void go({ t: "model_slots", slots: counts.value });
+  };
   const slotsFine = h("small", {}, IDLE_WAITS);
-  const slots = h("div", { class: "row col-row", hidden: "" }, h("span", {}, "Parallel slots", h("small", {}, SLOTS_HELP), slotsFine), counts);
+  const slots = h("div", { class: "row", hidden: "" }, h("span", {}, "Parallel slots", h("small", {}, SLOTS_HELP), slotsFine), counts);
   const local = h("div", {}, rows, vision, cache, slots);
   const remote = h("div", { hidden: "" });
   const agents = h("div", {});
@@ -172,19 +175,9 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     const x = m.slots;
     slots.hidden = !x;
     if (!x) return;
-    const chosen = x.want ?? x.value;
-    counts.replaceChildren(
-      ...SLOT_COUNTS.map((id) => {
-        const b = h("button", { type: "button", role: "radio", "aria-checked": String(id === chosen) }, id) as HTMLButtonElement;
-        b.disabled = m.load?.state === "loading";
-        b.onclick = () => {
-          if (id === chosen) return;
-          for (const o of counts.querySelectorAll("button")) o.disabled = true;
-          void go({ t: "model_slots", slots: id });
-        };
-        return b;
-      }),
-    );
+    counts.replaceChildren(...Array.from({ length: x.max }, (_, i) => h("option", { value: String(i + 1) }, String(i + 1))));
+    counts.value = x.want ?? x.value;
+    counts.disabled = m.load?.state === "loading";
     slotsFine.hidden = x.want === undefined || x.want === x.value;
   }
 

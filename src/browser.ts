@@ -334,6 +334,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
           return b;
         }),
       );
+      tabRow.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     tabs.hidden = n === undefined || !tabRow.hidden;
     tabs.textContent = String(n ?? "");

@@ -531,7 +531,7 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 .browser-tabs { flex: none; min-width: 22px; height: 22px; margin: 0 var(--s1); padding: 0 4px; border: 1.5px solid currentColor; border-radius: 6px;
   text-align: center; font-size: 12px; font-weight: 600; line-height: 19px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .browser-bar .icon-btn:disabled { opacity: .3; cursor: default; }
-.browser-tab-row { flex: none; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.browser-tab-row { flex: none; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(80px, 1fr); overflow-x: auto; }
 .browser-tab-row[hidden] { display: none; }
 .browser-tab-row button { display: flex; flex-direction: column; justify-content: center; min-width: 0; font-size: 13px; }
 .browser-tab-row button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

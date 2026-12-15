@@ -263,11 +263,10 @@ export interface ModelVision {
   want?: VisionPlace;
 }
 
-export type SlotCount = "1" | "2" | "3" | "4";
-
 export interface ModelSlots {
-  value: SlotCount;
-  want?: SlotCount;
+  value: string;
+  want?: string;
+  max: number;
 }
 
 export interface ModelCache {
@@ -351,10 +350,11 @@ export function modelChoices(raw: unknown): ModelListing {
     out.vision = { value: vision.value };
     if (place(vision.want)) out.vision.want = vision.want;
   }
-  const count = (v: unknown): v is SlotCount => v === "1" || v === "2" || v === "3" || v === "4";
   const slots = (m.slots ?? null) as Record<string, unknown> | null;
+  const max = slots && Number.isInteger(slots.max) && (slots.max as number) >= 1 ? (slots.max as number) : 4;
+  const count = (v: unknown): v is string => typeof v === "string" && /^[1-9][0-9]*$/.test(v) && Number(v) <= max;
   if (slots && count(slots.value)) {
-    out.slots = { value: slots.value };
+    out.slots = { value: slots.value, max };
     if (count(slots.want)) out.slots.want = slots.want;
   }
   const mib = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
