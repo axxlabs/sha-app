@@ -65,7 +65,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     };
     enterSends.append(b);
   }
-  const unpair = h("button", { class: "btn", type: "button" }, "Unpair");
   // Settings → Connections (SPEC §7.4): one row per connected account, each with its own Disconnect, then Add.
   const connections = h("div", {}, h("p", { class: "fine" }, "Checking…"));
   const connect = connectView((m) => client.send(m), client.identity.name);
@@ -109,7 +108,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     client.settings = { ...client.settings, theme: slider.value };
     await store.put("settings", client.settings);
   };
-  const devicesSection = h("section", {}, h("h4", {}, "Your devices"), devices, h("div", { class: "row" }, h("span", {}, "Unpair this device", h("small", {}, "Deletes its keys and cached messages.")), unpair));
+  const devicesSection = h("section", {}, h("h4", {}, "Your devices"), devices);
   const content = h(
       "div",
       { class: "sheet-in" },
@@ -234,7 +233,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     notify.append(b);
   }
   showNotify();
-  unpair.onclick = async () => {
+  const unpair = async () => {
     if (!(await ask("Unpair this device? It won't be able to reach sha any more, and its keys and cached messages will be deleted. Pair it again with a new QR code.", "Unpair"))) return;
     await client.send({ t: "revoke_device", device: client.dev });
     client.stop();
@@ -295,9 +294,8 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
           const seen = d.last_seen ? new Date(d.last_seen * 1000).toLocaleString() : "never";
           const row = h("div", { class: "row" }, h("span", {}, d.name + (d.this ? " (this device)" : ""), h("small", {}, `last seen ${seen}`)));
           const b = h("button", { class: "btn", type: "button" }, "Revoke");
-          // This device too: the same as Unpair (its keys and cached messages are deleted here).
           b.onclick = d.this
-            ? () => unpair.click()
+            ? unpair
             : async () => {
                 if (await ask(`Revoke “${d.name}”? It won't be able to reach sha any more.`, "Revoke")) await client.send({ t: "revoke_device", device: d.id });
               };
