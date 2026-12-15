@@ -452,8 +452,7 @@ export interface ModelHeld {
   device: "gpu" | "cpu";
   slots?: number;
   in_use?: { used: number; total: number };
-  layers?: { card: number; total: number };
-  fit?: string[];
+  layers?: { ram: number; total: number };
   ngram?: number;
   context_mem?: Placement;
   weights_mem?: Placement;
@@ -475,11 +474,10 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
     const v = m[k];
     if (num(v) && v >= 0) out[k] = v;
   }
-  if (Array.isArray(m.fit) && m.fit.length > 0 && m.fit.every((f) => word(f, 120))) out.fit = m.fit;
   const u = (m.in_use ?? {}) as Record<string, unknown>;
   if (num(u.used) && num(u.total) && u.used >= 0 && u.used <= u.total) out.in_use = { used: u.used, total: u.total };
   const l = (m.layers ?? {}) as Record<string, unknown>;
-  if (num(l.card) && num(l.total) && l.card >= 0 && l.card <= l.total) out.layers = { card: l.card, total: l.total };
+  if (num(l.ram) && num(l.total) && l.ram >= 0 && l.ram <= l.total) out.layers = { ram: l.ram, total: l.total };
   for (const k of ["context_mem", "weights_mem", "compute_mem"] as const) {
     const p = (m[k] ?? {}) as Record<string, unknown>;
     if (num(p.card) && num(p.ram) && p.card >= 0 && p.ram >= 0) out[k] = { card: p.card, ram: p.ram };

@@ -5,7 +5,6 @@
 // read it.
 import type { ModelHeld, Stats } from "./client";
 
-
 const gb = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
 
 export interface Chip {
@@ -41,7 +40,7 @@ export function modelRows(m: ModelHeld, vram?: number): ModelRow[] {
   const parts = [m.weights_mem, m.context_mem, m.compute_mem];
   const other = vram !== undefined && parts.every((p) => p) ? Math.round(vram * 1024) - parts.reduce((sum, p) => sum + p!.card, 0) : undefined;
   return [
-    ...(m.fit ?? []).map((f) => ({ label: "Layers in RAM", value: f, ...(f.startsWith("0 of") ? {} : { warn: true as const }) })),
+    ...(m.layers ? [{ label: "Layers in RAM", value: `${m.layers.ram} of ${m.layers.total}`, ...(m.layers.ram ? { warn: true as const } : {}) }] : []),
     ...(m.in_use ? [{ label: "Slots in use", value: `${m.in_use.used} of ${m.in_use.total}` }] : m.slots ? [{ label: "Slots", value: `${m.slots}` }] : []),
     ...(m.weights_mem ? [{ label: "Layers VRAM", value: mb(m.weights_mem.card) }] : []),
     ...(m.context_mem ? [{ label: "Context VRAM", value: mb(m.context_mem.card) }] : []),

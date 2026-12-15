@@ -147,7 +147,8 @@ svg { flex: none; }
 .col > .fold { display: flex; align-items: center; gap: var(--s3); height: var(--row); flex: none; width: 100%; padding: 0; cursor: pointer;
   text-align: left; --title: color-mix(in srgb, var(--ink) 85%, var(--muted)); --title-last: color-mix(in srgb, var(--faint) 70%, var(--bg));
   color: var(--title); transition: color var(--m-calm) var(--m-ease); }
-.col > .fold:hover .title, .col > .fold:focus-visible .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.col > .fold:focus-visible .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+@media (hover: hover) { .col > .fold:hover .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } }
 .col > .fold.waiting { font-weight: 600; }
 .hidden-topics { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: calc(13px * var(--f)); color: var(--faint); }
 .hidden-topics button { min-height: var(--ctl); padding: 0 var(--s2); border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer;
@@ -185,8 +186,8 @@ svg { flex: none; }
 .bookmark svg { width: 16px; height: 16px; stroke-width: 1.7; fill: var(--ink); fill-opacity: 0; }
 .bookmark:focus-visible { color: var(--muted); }
 @media (hover: hover) { .bookmark:hover { color: var(--muted); } }
-.page-head .bookmark.marked svg { fill-opacity: 1; }
-.page-head .bookmark.marked { color: var(--ink); }
+.bookmark.marked { color: var(--ink); }
+.bookmark.marked svg { fill-opacity: 1; }
 @media (pointer: coarse) {
   .bookmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }

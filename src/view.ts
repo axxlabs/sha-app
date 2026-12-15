@@ -149,6 +149,7 @@ export function actTexts(all: Item[]): Map<string, ActState> {
 const MAX_ARRIVALS = 6;
 const HELD_WORDS = { queued: "Queued", "not-sent": "Not sent" };
 const MAX_LISTED = 30;
+const MARK_FADE_MS = 2500;
 
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
@@ -469,34 +470,48 @@ export function chatView(d: ViewDeps) {
     // The card's question is in the row's name; the row itself stays one line (2026-12-07).
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
     el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${question}`);
-    el.toggleAttribute("data-marked", !!t.marked);
     return el;
+  }
+
+  function markButton(): HTMLButtonElement {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "bookmark";
+    el.append(icon(ICONS.dot));
+    return el;
+  }
+
+  function markLabel(button: HTMLButtonElement, t: Topic): void {
+    const label = t.marked ? "Remove mark" : "Mark topic";
+    if (button.dataset.tip === label) return;
+    button.setAttribute("aria-label", label);
+    tip(button, label, { press: true });
   }
 
   function marker(t: Topic): HTMLButtonElement | null {
     if (!d.mark || !t.n) return null;
     let el = markers.get(t.n);
     if (!el) {
-      el = document.createElement("button");
-      el.type = "button";
-      el.className = "bookmark";
-      el.setAttribute("aria-label", "Mark topic");
-      el.append(icon(ICONS.dot));
+      el = markButton();
       markers.set(t.n, el);
     }
     const button = el;
     button.onclick = (e) => {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
-      if (button.closest(".fold")) button.firstElementChild?.animate([{ fillOpacity: 1 }, { fillOpacity: 0 }], { duration: 2500, easing: "ease-out" });
+      button.firstElementChild?.animate([{ fillOpacity: 1 }, { fillOpacity: 0 }], { duration: MARK_FADE_MS, easing: "ease-out" });
     };
-    const label = t.marked ? "Remove mark" : "Mark topic";
-    button.classList.toggle("marked", t.marked);
-    if (button.dataset.tip !== label) {
-      button.setAttribute("aria-label", label);
-      tip(button, label, { press: true });
-    }
+    markLabel(button, t);
     return button;
+  }
+
+  const headMark = markButton();
+  function headMarker(t: Topic): HTMLButtonElement | null {
+    if (!d.mark || !t.n) return null;
+    headMark.onclick = () => d.mark?.(t.n, !t.marked);
+    headMark.classList.toggle("marked", t.marked);
+    markLabel(headMark, t);
+    return headMark;
   }
 
   function stripFor(t: Topic): HTMLElement | null {
@@ -795,7 +810,7 @@ export function chatView(d: ViewDeps) {
       if (d.welcome && every.length === 0 && pending.size === 0) want.push(d.welcome);
     }
     place(d.col, want);
-    d.page?.(page ? page.title : null, every.some((x) => x.n !== open && (x.needsInput || x.unseen.length > 0)) && !!page, page ? marker(page) : null);
+    d.page?.(page ? page.title : null, every.some((x) => x.n !== open && (x.needsInput || x.unseen.length > 0)) && !!page, page ? headMarker(page) : null);
     if (query) {
       const phrase = phraseOf(query);
       for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, phrase); // made anew each draw
