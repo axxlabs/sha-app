@@ -65,9 +65,9 @@ const PANE_MEDIA = "(min-width: 1400px)"; // the pane is 30% of it, 420 to 520 p
 // Tips (SPEC §7.4.44-45): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
 // shows at a time. With a mouse, hovering shows it; with the keyboard, focusing does. A tap pins it on something
 // with no action of its own; a long press does on a button or a topic's line, and the click after it is dropped.
-// A tap elsewhere, a second tap or Escape closes it. A scroll closes a hover's tip; a pinned or focused one follows
-// what it's about, as the chat moves under it by itself (the phone's keyboard closing after the tap, content
-// growing), and goes when that leaves the screen. Never `title`: a phone can't show one.
+// A tap elsewhere, a second tap or Escape closes it. A scroll that moves what a hover's tip is about closes it; a
+// pinned or focused one follows what it's about, as the chat moves under it by itself (the phone's keyboard closing
+// after the tap, content growing), and goes when that leaves the screen. Never `title`: a phone can't show one.
 const PRESS_MS = 450;
 const PRESS_SLOP = 10; // px the finger may drift before a press is a scroll
 const tipNodes = new WeakMap<Element, Node>();
@@ -75,6 +75,7 @@ const pressActions = new WeakMap<Element, () => boolean>();
 let popup: HTMLElement | null = null;
 let anchor: HTMLElement | null = null;
 let pinned = false;
+let anchorTop = 0;
 let byPointer = false; // the focus that follows a tap or click is not the keyboard asking
 let pressing: { el: HTMLElement; x: number; y: number; timer: number } | null = null;
 let pressed: Element | null = null; // a long press fired here: its click and menu are dropped
@@ -169,12 +170,12 @@ function areaOf(el: Element): { top: number; bottom: number } {
   return { top: Math.max(area.top, 0), bottom: Math.min(area.bottom || window.innerHeight, window.innerHeight) };
 }
 
-// What a tip is about moved (a scroll, the window resized): a hover's tip goes; a pinned or focused one follows
+// A scroll or the window resized: a hover's tip goes when what it's about moved; a pinned or focused one follows
 // it, while some of it is on screen.
 function follow(): void {
   if (!anchor) return;
-  if (!pinned && anchor !== document.activeElement) return hide();
   const at = anchor.getBoundingClientRect();
+  if (!pinned && anchor !== document.activeElement && Math.abs(at.top - anchorTop) >= 1) return hide();
   const area = areaOf(anchor);
   if (at.height > 0 && at.bottom > area.top && at.top < area.bottom) place();
   else hide();
@@ -185,6 +186,7 @@ function follow(): void {
 function place(): void {
   if (!popup || !anchor) return;
   const at = anchor.getBoundingClientRect();
+  anchorTop = at.top;
   const { top: areaTop, bottom } = areaOf(anchor);
   const height = popup.scrollHeight + popup.offsetHeight - popup.clientHeight;
   const below = bottom - at.bottom - 10;
