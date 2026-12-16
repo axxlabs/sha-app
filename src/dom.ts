@@ -281,6 +281,41 @@ export type Closer = [isOpen: () => boolean, close: () => void];
 
 export const tipCloser: Closer = [() => !!anchor, () => hide()];
 
+/** Back (Android's edge swipe, the browser's button) closes what Escape closes, one thing at a time, and with all
+ * closed leaves the app, as Back does anywhere. One history entry of ours stands for each thing open, its depth in
+ * its state; entries are added only just after a tap or key, since Chrome's Back skips the entry a page adds others
+ * from without one, and taken off as things close. */
+export function holdHistory(closers: Closer[]): void {
+  const openCount = () => closers.filter(([isOpen]) => isOpen()).length;
+  const depth = () => Number((history.state as { sha?: number } | null)?.sha) || 0;
+  let held = depth();
+  let unholding = false;
+  const unhold = () => {
+    const open = openCount();
+    if (unholding || open >= held) return;
+    unholding = true;
+    history.go(open - held);
+    held = open;
+  };
+  const hold = () => {
+    if (unholding) return;
+    while (held < openCount()) history.pushState({ sha: ++held }, "");
+    unhold();
+  };
+  const holdSoon = () => setTimeout(hold, 0);
+  document.addEventListener("click", holdSoon, true);
+  document.addEventListener("keydown", holdSoon, true);
+  window.addEventListener("popstate", () => {
+    held = depth();
+    if (unholding) {
+      unholding = false;
+      return;
+    }
+    closers.find(([isOpen]) => isOpen())?.[1]();
+    unhold();
+  });
+}
+
 /** A small (i) button with its tip (SPEC §7.4): a card's "why". */
 /** A menu button (⋯) and its menu: the one framed surface (style.css .menu). A press on the button opens or closes
  * it; an item, a press elsewhere, Escape or Tab closes it; ↑ ↓ move between the items. */

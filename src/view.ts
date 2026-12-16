@@ -597,7 +597,7 @@ export function chatView(d: ViewDeps) {
     if (note.textContent !== HELD_WORDS[held]) note.textContent = HELD_WORDS[held];
   }
 
-  const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .act-more[aria-expanded='true'], .task-edit .quiet") ?? [])];
+  const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .task-edit .quiet") ?? [])];
   const unfolded = new WeakSet<HTMLElement>();
   const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement; texts: string[] }>();
   function foldActs(want: Node[]): Node[] {

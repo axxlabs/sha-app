@@ -9,7 +9,7 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
-import { BUILD, type Closer, ICONS, ask, h, icon, infoPopup, modalCloser, paneCloser, tell, tip, tipCloser, topMenu as makeTopMenu } from "./dom";
+import { BUILD, type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, tell, tip, tipCloser, topMenu as makeTopMenu } from "./dom";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
@@ -1135,37 +1135,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     closer[1]();
   });
 
-  // Back (Android's edge swipe, the browser's button) closes what Escape closes, one thing at a time, and with all
-  // closed leaves the app, as Back does anywhere. So a history entry of our own sits on top only while something is
-  // open, added after a tap or key (Chrome skips entries a page adds without one) and taken off once all is closed.
-  const anyOpen = () => closers.some(([isOpen]) => isOpen());
-  let held = !!(history.state as { sha?: number } | null)?.sha; // a reload on our entry: it's still there
-  let unholding = false; // our history.back() is on its way: its popstate isn't the person's Back
-  const holdBack = () => {
-    if (unholding) return;
-    const open = anyOpen();
-    if (open && !held) {
-      history.pushState({ sha: 1 }, "");
-      held = true;
-    } else if (!open && held) {
-      held = false;
-      unholding = true;
-      history.back();
-    }
-  };
-  const holdSoon = () => setTimeout(holdBack, 0);
-  document.addEventListener("click", holdSoon, true);
-  document.addEventListener("keydown", holdSoon, true);
-  window.addEventListener("popstate", () => {
-    if (unholding) {
-      unholding = false;
-      holdBack(); // opened again meanwhile
-      return;
-    }
-    held = false;
-    closers.find(([isOpen]) => isOpen())?.[1]();
-    holdBack(); // more left open: Back again closes the next
-  });
+  holdHistory(closers);
   // Looked at again: drawn again (a day may have turned, so "Today" and "Yesterday" move); where it was scrolled
   // stays (2026-11-29: switching desktops and back to the browser jumped the chat to its end).
   document.addEventListener("visibilitychange", () => {
