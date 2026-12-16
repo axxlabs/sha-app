@@ -64,11 +64,15 @@ function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   return e;
 }
 
-function stepChart(points: StepPoint[]): HTMLElement {
+function stepChart(steps: [StepPoint, number][]): HTMLElement {
+  const points = steps.map(([p]) => p);
   const x = (i: number) => (i * CHART_W) / (HISTORY_STEPS - 1);
   const y = (v: number) => CHART_H - (v * CHART_H) / 100;
   const chart = svg("svg", { viewBox: `0 -2 ${CHART_W} ${CHART_H + 4}`, class: "step-chart", "aria-hidden": "true" });
   for (const v of [0, 50, 100]) chart.append(svg("line", { x1: 0, x2: CHART_W, y1: y(v), y2: y(v), class: "grid" }));
+  steps.forEach(([, run], i) => {
+    if (i && run !== steps[i - 1][1]) chart.append(svg("line", { x1: x(i - 0.5), x2: x(i - 0.5), y1: y(0), y2: y(100), class: "run-start" }));
+  });
   const at = (i: number, series: 0 | 1) => `${x(i).toFixed(1)} ${y(points[i][series]!).toFixed(1)}`;
   for (const [series, n] of [["fill", 0], ["hit", 1]] as const) {
     let d = "";
@@ -87,8 +91,9 @@ function stepChart(points: StepPoint[]): HTMLElement {
 }
 
 function stepCharts(points: StepPoint[]): HTMLElement {
-  const models = new Map<string, StepPoint[]>();
-  for (const p of points) models.set(p[2], [...(models.get(p[2]) ?? []), p]);
+  const models = new Map<string, [StepPoint, number][]>();
+  let run = 0;
+  for (const p of points) models.set(p[2], [...(models.get(p[2]) ?? []), [p, (run += p[3] ? 1 : 0)]]);
   return section(`Last ${HISTORY_STEPS} steps`, ...[...models.values()].map(stepChart));
 }
 
@@ -158,7 +163,7 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
         c.sub ? row("Sub-task", c.sub.of === 1 ? "running" : `${c.sub.n} of ${c.sub.of}`) : null,
       )
     : null;
-  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? ""] as StepPoint];
+  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? "", false] as StepPoint];
   const spent = tokenSection("Topic tokens", usage ?? []);
   return el("div", "tip-rich", head, fill, stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
 }

@@ -350,6 +350,7 @@ svg { flex: none; }
 .step-chart-wrap { position: relative; }
 .step-chart { display: block; width: 100%; height: auto; overflow: visible; }
 .step-chart .grid { stroke: var(--line); stroke-width: 1; }
+.step-chart .run-start { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 2 2; }
 .step-chart path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .step-chart .fill, .tip-dot.series.fill { --series: var(--ink); }
 .step-chart .hit, .tip-dot.series.hit { --series: #4C8BD8; }
