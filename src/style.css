@@ -233,6 +233,9 @@ svg { flex: none; }
   font-size: calc(15px * var(--f)); line-height: calc((18px + 6px * var(--d)) * var(--f)); color: var(--muted); overflow-wrap: anywhere; }
 .act .tick { margin: 0; text-align: center; font-size: calc(13px * var(--f)); color: var(--faint); }
 .act.failed > .tick { color: var(--warn); }
+.act > .tick[data-mark="dots"] { display: flex; align-items: center; justify-content: center; gap: 2px; height: calc((18px + 6px * var(--d)) * var(--f)); }
+.act > .tick i { width: 3px; height: 3px; border-radius: 50%; background: var(--accent); animation: breathe var(--m-breath) ease-in-out infinite both; }
+.act > .tick i:nth-child(2) { animation-delay: .3s; } .act > .tick i:nth-child(3) { animation-delay: .6s; }
 /* The control of a folded group: as quiet as the lines, 24 px in the text, a 44 px target. */
 .act-more { align-self: flex-start; max-width: 100%; display: grid; grid-template-columns: 18px minmax(0, auto); column-gap: 8px; align-items: center;
   min-height: var(--ctl); margin-bottom: calc((24px * var(--f) - var(--ctl)) / 2); padding: 0; border: 0; background: none; font-size: calc(15px * var(--f)); line-height: calc(24px * var(--f));
@@ -384,7 +387,7 @@ svg { flex: none; }
 .working i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: breathe var(--m-breath) ease-in-out infinite both; }
 .working i:nth-child(2) { animation-delay: .3s; } .working i:nth-child(3) { animation-delay: .6s; }
 @keyframes breathe { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .working i, .bookmark[data-glyph="dots"] i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
+@media (prefers-reduced-motion: reduce) { .working i, .act > .tick i, .bookmark[data-glyph="dots"] i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
 
 /* Quick replies (SPEC §7.4.32): under sha's latest message; a tap sends the text. */
 .reply-link { padding: 0 .35em; border: 1px solid transparent; border-radius: .5em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

@@ -484,7 +484,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     frame: (fn) => void client.handled().then(() => requestAnimationFrame(fn)),
     working,
     // A run that waits for a slot of the model or for the browser says so (SPEC §3.3).
-    workingWords: (waits) => workingBox.words(waits),
+    workingWords: (waits, doing) => workingBox.words(waits, doing),
     composer,
     footer,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),

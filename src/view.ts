@@ -17,7 +17,7 @@ export interface ViewDeps {
   col: HTMLElement; // where the chat goes
   scroller: HTMLElement; // what scrolls
   working: HTMLElement; // the working line ("Mining…", working.ts), in the topic that has a run working (SPEC §3.3)
-  workingWords?(waits: string): void; // its words: working, or what the run waits for
+  workingWords?(waits: string, doing: string): void; // its words: working, what the run waits for, or its running line
   composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
@@ -97,24 +97,34 @@ export function itemText(it: Item): string {
 
 /** What a line says and whether its call worked: `failed` from the computer. Its words end in " (didn't work)"
  * for apps from before the flag; with the flag, the glyph says it and the words don't. `why`: why it didn't work,
- * in a few words (SPEC §7.4.122-124); "" from a computer before it. */
-export type ActState = { text: string; failed: boolean; why: string };
+ * in a few words (SPEC §7.4.122-124); "" from a computer before it. `running`: its call hasn't ended. */
+export type ActState = { text: string; failed: boolean; why: string; running: boolean };
 const DIDNT_WORK = " (didn't work)";
+const UNFINISHED = "Didn't finish";
 
 function actState(it: Item): ActState {
   const failed = it.failed === true;
   const text = String(it.text);
   const why = failed && typeof it.why === "string" ? it.why.trim() : "";
-  return { text: failed && text.endsWith(DIDNT_WORK) ? text.slice(0, -DIDNT_WORK.length) : text, failed, why };
+  return { text: failed && text.endsWith(DIDNT_WORK) ? text.slice(0, -DIDNT_WORK.length) : text, failed, why, running: it.running === true };
 }
 
-/** A line's glyph and words: ✓ when its call worked, ✗ when it didn't, and then its words' tip says why. */
+/** A line still running in a topic with no run: its run ended without ending it (a restart). */
+const settled = (s: ActState, live: boolean): ActState => (s.running && !live ? { ...s, running: false, failed: true, why: UNFINISHED } : s);
+
+/** A line's glyph and words: moving dots while its call runs, ✓ when it worked, ✗ when it didn't, and then its
+ * words' tip says why. The glyph is made again only when it changes, so the dots never restart on a redraw. */
 function showAct(el: HTMLElement, s: ActState): void {
   el.classList.toggle("failed", s.failed);
-  el.setAttribute("aria-label", s.failed ? "sha tried, didn't work" : "sha did");
-  const tick = el.querySelector(":scope > .tick");
+  el.classList.toggle("running", s.running);
+  el.setAttribute("aria-label", s.running ? "sha is doing" : s.failed ? "sha tried, didn't work" : "sha did");
+  const tick = el.querySelector<HTMLElement>(":scope > .tick");
   const words = el.querySelector<HTMLElement>(":scope > .act-text");
-  if (tick) tick.textContent = s.failed ? "\u2717" : "\u2713";
+  const mark = s.running ? "dots" : s.failed ? "\u2717" : "\u2713";
+  if (tick && tick.dataset.mark !== mark) {
+    tick.dataset.mark = mark;
+    tick.replaceChildren(...(s.running ? [document.createElement("i"), document.createElement("i"), document.createElement("i")] : [mark]));
+  }
   if (!words) return;
   if (words.textContent !== s.text) words.textContent = s.text;
   if (s.why) {
@@ -517,6 +527,7 @@ export function chatView(d: ViewDeps) {
     // none: its `steps` item comes first, and the next run's ends it.
     let run: { it: Item; el: HTMLElement; at: number; groups: number } | null = null;
     let inGroup = false;
+    let doing = "";
     const endGroup = () => {
       const row = run && inGroup ? (run.groups ? d.runRow?.(run.it, run.groups) : run.el) : null;
       if (row && run) {
@@ -540,8 +551,9 @@ export function chatView(d: ViewDeps) {
       }
       if (it.t === "act") {
         const id = typeof it.id === "string" ? it.id : "";
-        const now = id ? acts.get(id) : undefined;
-        if (now) showAct(node, now); // updated in place
+        const now = settled((id ? acts.get(id) : undefined) ?? actState(it), !!t.run);
+        showAct(node, now); // updated in place
+        if (now.running) doing = now.text;
         if (id) actLines.set(id, node);
         const under = typeof it.under === "string" ? actLines.get(it.under) : undefined;
         if (under) {
@@ -562,7 +574,7 @@ export function chatView(d: ViewDeps) {
     endRun();
     const sent = [...pending.values()].filter((p) => p.topic === t.n);
     const working = works(t);
-    if (working) d.workingWords?.(t.run?.waits ?? "");
+    if (working) d.workingWords?.(t.run?.waits ?? "", doing);
     const latest = [...t.items].reverse().find((it) => it.t === "msg" || it.t === "approval");
     liven(sent.length || working || t.needsInput || latest?.t !== "msg" || latest.role !== "sha" ? undefined : els.get(latest.seq), t.n);
     want.push(...sent.map((p) => p.el));
@@ -647,7 +659,8 @@ export function chatView(d: ViewDeps) {
         button.onpointerleave = stop;
         folders.set(first, (f = shown));
       }
-      f.texts = [...lines].sort((x, y) => Number(y.dataset.seq) - Number(x.dataset.seq)).map((l) => l.querySelector(":scope > .act-text")?.textContent ?? "");
+      const order = (l: HTMLElement) => Number(l.dataset.seq) + (l.classList.contains("running") ? 1e15 : 0);
+      f.texts = [...lines].sort((x, y) => order(y) - order(x)).map((l) => l.querySelector(":scope > .act-text")?.textContent ?? "");
       f.button.setAttribute("aria-expanded", String(!folded));
       f.button.setAttribute("aria-label", `Details, ${lines.length} ${lines.length === 1 ? "action" : "actions"}`);
       out.push(f.button, ...group, ...tail);
