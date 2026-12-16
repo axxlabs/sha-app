@@ -93,6 +93,7 @@ export function icon(path: string): SVGSVGElement {
   svg.setAttribute("stroke-width", "2.2");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = path; // static, from this file only
   return svg;
 }
@@ -100,7 +101,6 @@ export function icon(path: string): SVGSVGElement {
 export const ICONS = {
   send: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
-  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
@@ -110,6 +110,12 @@ export const ICONS = {
   forward: '<path d="M9 6l6 6-6 6"/>',
   unlinked: '<path d="M18.8 12.3l1.7-1.7a5 5 0 00-7.1-7.1l-1.7 1.7M5.2 11.7l-1.7 1.7a5 5 0 007.1 7.1l1.7-1.7M8 2v3M2 8h3M16 19v3M19 16h3"/>',
   dot: '<circle cx="12" cy="12" r="5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9s1.2-6.4 3.6-9z"/>',
+  bubble: '<path d="M4 19.5V7a2 2 0 012-2h12a2 2 0 012 2v7a2 2 0 01-2 2H8z"/>',
+  funnel: '<path d="M4 7h16M7 12h10M10 17h4"/>',
+  layers: '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>',
+  prompt: '<path d="M5 7l5 5-5 5M13 17h6"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 };
 
@@ -411,9 +417,9 @@ export const MENU_GRACE_MS = 300;
 
 /** The ⋯ menu (SPEC §7.4.80): a mouse over its button opens it, and it closes a moment after the mouse leaves both;
  * a tap toggles it; the focus or Enter opens it, Escape closes it. */
-export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLElement; items: HTMLButtonElement[]; show(on: boolean, focusFirst?: boolean): void; isOpen(): boolean } {
+export function menu(entries: [label: string, iconPath: string][]): { button: HTMLButtonElement; list: HTMLElement; items: HTMLButtonElement[]; show(on: boolean, focusFirst?: boolean): void; isOpen(): boolean } {
   const button = h("button", { class: "menu-btn", type: "button", "aria-label": "Menu", "aria-haspopup": "menu", "aria-expanded": "false" }, icon(ICONS.more));
-  const items = labels.map((label) => h("button", { type: "button", role: "menuitem" }, label));
+  const items = entries.map(([label, iconPath]) => h("button", { type: "button", role: "menuitem" }, icon(iconPath), label));
   const list = h("div", { class: "menu", role: "menu", "aria-label": "Menu", hidden: "" }, ...items);
   const isOpen = () => !list.hidden;
   let hold: { later(): void; cancel(): void } | null = null;
@@ -467,8 +473,16 @@ export function menu(labels: string[]): { button: HTMLButtonElement; list: HTMLE
 /** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
  * says; until one does (or with an older computer or gateway, which never says), it stays off (SPEC §7.7.11). */
 export function topMenu() {
-  const m = menu(["Filter", "Browser", "Security", "Prompt", "Memory", "Feedback", "Settings"]);
-  const [filter, browser, security, prompt, memory, feedback, settings] = m.items as HTMLButtonElement[];
+  const m = menu([
+    ["Browser", ICONS.globe],
+    ["Feedback", ICONS.bubble],
+    ["Filter", ICONS.funnel],
+    ["Memory", ICONS.layers],
+    ["Prompt", ICONS.prompt],
+    ["Security", ICONS.shield],
+    ["Settings", ICONS.sliders],
+  ]);
+  const [browser, feedback, filter, memory, prompt, security, settings] = m.items as HTMLButtonElement[];
   feedback.hidden = true;
   const reports = (on: boolean) => {
     feedback.hidden = !on;
