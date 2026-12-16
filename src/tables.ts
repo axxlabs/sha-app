@@ -32,7 +32,7 @@ function fit(tables: HTMLTableElement[]): void {
   for (const table of stale) {
     table.classList.remove("cards");
     table.style.width = "max-content";
-    for (const cell of table.rows[0]?.cells ?? []) cell.style.width = "";
+    for (const cell of table.rows[0]?.cells ?? []) cell.style.minWidth = "";
   }
   const widest = stale.map(columnWidths);
   for (const table of stale) table.style.width = "min-content";
@@ -42,7 +42,7 @@ function fit(tables: HTMLTableElement[]): void {
     const font = fonts[tables.indexOf(table)];
     const readable = READABLE_EM * parseFloat(font);
     const floors = narrowest[i].map((least, column) => Math.ceil(Math.max(least, Math.min(widest[i][column], readable))));
-    [...(table.rows[0]?.cells ?? [])].forEach((cell, column) => (cell.style.width = `${floors[column]}px`));
+    [...(table.rows[0]?.cells ?? [])].forEach((cell, column) => (cell.style.minWidth = `${floors[column]}px`));
     measured.set(table, { font, needs: floors.reduce((sum, floor) => sum + floor, 0) });
   });
   const room = tables.map((table) => table.parentElement?.clientWidth ?? 0);
