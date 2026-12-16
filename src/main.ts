@@ -526,7 +526,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     async reply(n, text) {
       lastSend = Date.now();
       setTimeout(showStop, STOP_GRACE + 50);
-      const cid = await client.say(text, undefined, n);
+      const cid = await client.say(text, undefined, n, true);
       showPending(cid, text, client.computer, undefined, n);
     },
     news(any) {

@@ -805,7 +805,7 @@ export class Client {
 
   /** The messages typed while the computer couldn't take them. */
   private async flush(): Promise<void> {
-    for (const m of await this.store.outbox()) await this.send({ t: "say", text: m.text, cid: m.cid, ...(m.image ? { image: m.image } : {}), ...(m.topic ? { topic: m.topic } : {}) });
+    for (const { ts: _ts, ...m } of await this.store.outbox()) await this.send({ t: "say", ...m });
   }
 
   /** Enter or leave version-mismatch mode; leaving it sends what waits in the outbox. */
@@ -1028,10 +1028,11 @@ export class Client {
   }
 
   /** A message, in topic `topic` (the one open), or starting a new topic (0) (SPEC §4.1.23-24). */
-  async say(text: string, image?: Photo, topic = 0): Promise<string> {
+  async say(text: string, image?: Photo, topic = 0, reply = false): Promise<string> {
     const cid = c.b64e(c.randomBytes(9)).replace(/[+/=]/g, "x");
-    await this.store.queue({ cid, text, ts: Math.floor(Date.now() / 1000), ...(image ? { image } : {}), ...(topic ? { topic } : {}) });
-    if (this.computer) await this.send({ t: "say", text, cid, ...(image ? { image } : {}), ...(topic ? { topic } : {}) });
+    const said = { cid, text, ...(image ? { image } : {}), ...(topic ? { topic } : {}), ...(reply ? { reply: true as const } : {}) };
+    await this.store.queue({ ...said, ts: Math.floor(Date.now() / 1000) });
+    if (this.computer) await this.send({ t: "say", ...said });
     return cid;
   }
 }

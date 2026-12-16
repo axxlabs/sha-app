@@ -13,7 +13,9 @@ md.renderer.rules.heading_open = () => "<p><strong>";
 md.renderer.rules.heading_close = () => "</strong></p>\n";
 
 const SAFE_LINK = /^(https?:|mailto:)/i;
-md.validateLink = (url: string) => SAFE_LINK.test(url.trim());
+const REPLY = "#reply";
+const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+md.validateLink = (url: string) => SAFE_LINK.test(url.trim()) || url === REPLY;
 
 const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -22,10 +24,30 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
 
+md.core.ruler.push("reply_links", (state) => {
+  for (const block of state.tokens) {
+    if (block.type !== "inline" || !block.children) continue;
+    const out: typeof block.children = [];
+    const kids = block.children;
+    for (let i = 0; i < kids.length; i++) {
+      if (kids[i].type !== "link_open" || kids[i].attrGet("href") !== REPLY) {
+        out.push(kids[i]);
+        continue;
+      }
+      let label = "";
+      while (++i < kids.length && kids[i].type !== "link_close") label += kids[i].type.endsWith("break") ? " " : kids[i].content;
+      const reply = new state.Token("reply_link", "", 0);
+      reply.content = label.replace(/\s+/g, " ").trim();
+      out.push(reply);
+    }
+    block.children = out;
+  }
+});
+md.renderer.rules.reply_link = (tokens, idx) => (tokens[idx].content ? `<span class="reply-link">${escape(tokens[idx].content)}</span>` : "");
+
 // Labels (SPEC §7.4.6-9): every email address in a reply shows as a small tag, not plain text or a mail link;
 // the person's own connected accounts in another colour, so "in fe@work.com" stands out from someone else's
 // address. Decided here, from the addresses the computer sent; the model only writes the address.
-const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 md.renderer.rules.email_label = (tokens, idx) => {
   const mine = tokens[idx].meta?.mine === true;

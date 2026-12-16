@@ -372,10 +372,10 @@ svg { flex: none; }
 @media (prefers-reduced-motion: reduce) { .working i, .bookmark[data-glyph="dots"] i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
 
 /* Quick replies (SPEC §7.4.32): under sha's latest message; a tap sends the text. */
-.quick-replies { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.quick-reply { min-height: var(--ctl); border: 1px solid var(--line); background: none; color: var(--ink); border-radius: 22px;
-  padding: 0 var(--s4); font-size: calc(15px * var(--f)); cursor: pointer; text-align: left; }
-.quick-reply:hover, .quick-reply:focus-visible { background: var(--soft); }
+.reply-link { padding: 0 .35em; border: 1px solid transparent; border-radius: .5em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.reply-link[role="button"] { border-color: var(--line); background: var(--soft); cursor: pointer; }
+.reply-link[role="button"]:focus-visible { outline-offset: 0; }
+@media (hover: hover) { .reply-link[role="button"]:hover { background: var(--fill); } }
 
 /* Delete topic, and the small text buttons like it */
 .cut { min-height: var(--ctl); background: none; border: 0; padding: 0; font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }

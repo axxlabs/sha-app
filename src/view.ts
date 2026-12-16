@@ -36,7 +36,7 @@ export interface ViewDeps {
   see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
   looking?(): boolean; // the person is looking at the app (tests: always)
-  reply?(topic: number, text: string): void; // a quick reply tapped: sent as the person's message (SPEC §7.4)
+  reply?(topic: number, text: string): void; // a reply link tapped: sent as the person's message (SPEC §7.4.30-33)
   drawn?(): void; // drawn again: the filter's ▲ ▼ count again (find.ts)
 }
 
@@ -162,7 +162,6 @@ export function chatView(d: ViewDeps) {
   const removers = new Map<number, HTMLElement>(); // each open topic's Delete topic button
   const markers = new Map<number, HTMLButtonElement>();
   const answered = new Set<number>(); // cards already shown as answered
-  const replyRows = new Map<number, HTMLElement>(); // quick replies, by the message's seq
   const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
   const lives = new Map<number, LiveContext>(); // each topic's latest model call, from the computer (SPEC §7.4)
   const usages = new Map<number, TokenRow[]>();
@@ -563,8 +562,8 @@ export function chatView(d: ViewDeps) {
     const sent = [...pending.values()].filter((p) => p.topic === t.n);
     const working = works(t);
     if (working) d.workingWords?.(t.run?.waits ?? "");
-    const quick = sent.length || working || t.needsInput ? null : repliesFor(t);
-    if (quick) want.push(quick);
+    const latest = [...t.items].reverse().find((it) => it.t === "msg" || it.t === "approval");
+    liven(sent.length || working || t.needsInput || latest?.t !== "msg" || latest.role !== "sha" ? undefined : els.get(latest.seq), t.n);
     want.push(...sent.map((p) => p.el));
     if (working) want.push(d.working);
     const behind = working ? null : behindWords(t);
@@ -682,29 +681,29 @@ export function chatView(d: ViewDeps) {
     return b.el;
   }
 
-  /** Quick replies (SPEC §7.4): buttons under sha's message while it's the topic's latest word, nothing sent or
-   * running since; a tap sends that text in the topic, as if typed. */
-  function repliesFor(t: Topic): HTMLElement | null {
-    const last = [...t.items].reverse().find((it) => it.t === "msg" || it.t === "approval");
-    const replies = last?.t === "msg" && last.role === "sha" && Array.isArray(last.replies) ? last.replies : [];
-    const texts = replies.filter((r): r is string => typeof r === "string" && r.trim() !== "");
-    if (!last || !texts.length || !d.reply) return null;
-    let row = replyRows.get(last.seq);
-    if (!row) {
-      row = document.createElement("div");
-      row.className = "quick-replies";
-      for (const text of texts) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "quick-reply";
-        b.textContent = text;
-        b.onclick = () => d.reply?.(t.n, text);
-        row.append(b);
-      }
-      replyRows.set(last.seq, row);
+  let liveReplies: { el: HTMLElement; topic: number } | null = null;
+  function liven(el: HTMLElement | undefined, topic: number): void {
+    if (liveReplies && liveReplies.el !== el) {
+      for (const link of liveReplies.el.querySelectorAll(".reply-link")) for (const name of ["role", "tabindex", "aria-label"]) link.removeAttribute(name);
     }
-    return row;
+    liveReplies = el && d.reply ? { el, topic } : null;
+    for (const link of liveReplies?.el.querySelectorAll<HTMLElement>(".reply-link") ?? []) {
+      link.setAttribute("role", "button");
+      link.tabIndex = 0;
+      link.setAttribute("aria-label", `Reply: ${link.textContent}`);
+    }
   }
+  function sendReply(e: Event): void {
+    const link = (e.target as Element).closest?.(".reply-link[role=button]");
+    if (!link || !liveReplies) return;
+    e.preventDefault();
+    d.reply?.(liveReplies.topic, link.textContent ?? "");
+    liven(undefined, 0);
+  }
+  d.col.addEventListener("click", sendReply);
+  d.col.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") sendReply(e);
+  });
 
   function remover(n: number): HTMLElement {
     let el = removers.get(n);
