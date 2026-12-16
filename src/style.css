@@ -352,8 +352,8 @@ svg { flex: none; }
 .step-chart .grid { stroke: var(--line); stroke-width: 1; }
 .step-chart .run-start { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 2 2; }
 .step-chart path { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-.step-chart .fill, .heat-chart.fill, .tip-dot.series.fill { --series: var(--ink); }
-.step-chart .hit, .heat-chart.hit, .tip-dot.series.hit { --series: #4C8BD8; }
+.step-chart .fill, .heat-chart.fill, .heat-temps.fill, .tip-dot.series.fill { --series: var(--ink); }
+.step-chart .hit, .heat-chart.hit, .heat-temps.hit, .tip-dot.series.hit { --series: #4C8BD8; }
 .step-chart path { stroke: var(--series); }
 .step-chart circle { fill: var(--series); }
 .tip-dot.series { background: var(--series); }
@@ -362,12 +362,15 @@ svg { flex: none; }
 .step-chart-y0 { bottom: -10px; }
 .tip-legend { display: flex; gap: 16px; margin-top: 6px; color: var(--muted); }
 .heat-model + .heat-model { margin-top: 8px; }
-.heat-model .tip-legend { margin: 0 0 6px; }
+.heat-model .tip-legend { margin: 0 0 6px; font-size: calc(12px * var(--f)); }
+.heat-temps { color: var(--series); }
+.heat-temps .edge { opacity: .7; }
 .heat-chart-wrap { position: relative; }
 .heat-chart { display: block; }
 .heat-chart .grid { fill: var(--line); }
 .heat-chart .day { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 2; }
-.heat-chart .bar { fill: var(--series); }
+.heat-chart .bar { fill: var(--series); opacity: .45; }
+.heat-chart .mean { fill: var(--series); }
 .heat-y, .heat-y0 { position: absolute; right: 0; line-height: 1; font-size: calc(10px * var(--f)); }
 .heat-y { top: -4px; }
 .heat-y0 { bottom: -4px; }

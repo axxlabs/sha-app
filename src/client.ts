@@ -507,7 +507,7 @@ export function stats(raw: unknown): Stats {
   return out;
 }
 
-export type HeatBar = [number, number] | null;
+export type HeatBar = [number, number, number | null] | null;
 
 export interface Thermal {
   hour: number;
@@ -518,7 +518,7 @@ export interface Thermal {
 export function thermal(raw: unknown): Thermal | null {
   const m = (raw ?? {}) as Record<string, unknown>;
   if (!num(m.hour)) return null;
-  const bars = (v: unknown) => (Array.isArray(v) ? v.map((b): HeatBar => (Array.isArray(b) && b.length === 2 && num(b[0]) && num(b[1]) ? [b[0], b[1]] : null)) : []);
+  const bars = (v: unknown) => (Array.isArray(v) ? v.map((b): HeatBar => (Array.isArray(b) && b.length === 3 && num(b[0]) && num(b[1]) ? [b[0], b[1], num(b[2]) ? b[2] : null] : null)) : []);
   const out: Thermal = { hour: m.hour };
   for (const part of ["cpu", "gpu"] as const) if (bars(m[part]).some(Boolean)) out[part] = bars(m[part]);
   return out;

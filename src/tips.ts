@@ -101,7 +101,7 @@ const HEAT_LOW = 20;
 const HEAT_HIGH = 100;
 const HEAT_H = 40;
 
-function heatChart(name: string, series: string, bars: HeatBar[], hour: number): HTMLElement {
+function heatChart(name: string, series: string, bars: HeatBar[], hour: number, now?: number): HTMLElement {
   const w = bars.length;
   const y = (v: number) => Math.round(((HEAT_HIGH - Math.max(HEAT_LOW, Math.min(HEAT_HIGH, v))) * HEAT_H) / (HEAT_HIGH - HEAT_LOW));
   const chart = svg("svg", { width: w, height: HEAT_H, viewBox: `0 0 ${w} ${HEAT_H}`, class: `heat-chart ${series}`, "shape-rendering": "crispEdges", "aria-hidden": "true" });
@@ -114,19 +114,25 @@ function heatChart(name: string, series: string, bars: HeatBar[], hour: number):
     if (!b) return;
     const top = Math.min(y(b[1]), HEAT_H - 1);
     chart.append(svg("rect", { x: i, y: top, width: 1, height: Math.max(1, y(b[0]) - top), class: "bar" }));
+    if (b[2] !== null) chart.append(svg("rect", { x: i, y: Math.max(0, Math.min(y(b[2]) - 1, HEAT_H - 2)), width: 1, height: 2, class: "mean" }));
   });
-  const peak = Math.max(...bars.map((b) => (b ? b[1] : -Infinity)));
-  const wrap = el("div", "heat-chart-wrap", chart, el("span", "heat-y tip-s", `${HEAT_HIGH}°`), el("span", "heat-y0 tip-s", `${HEAT_LOW}°`));
-  return el("div", "heat-model", el("div", "tip-legend", el("span", "", el("i", `tip-dot series ${series}`), `${name} · max ${peak}°C`)), wrap);
+  const low = Math.min(...bars.map((b) => (b ? b[0] : Infinity)));
+  const high = Math.max(...bars.map((b) => (b ? b[1] : -Infinity)));
+  const middle = now;
+  const temps = el("span", `heat-temps ${series}`, ...[el("span", "edge", `${low}°C, `), ...(middle === undefined ? [] : [el("span", "", `${middle}°C, `)]), el("span", "edge", `${high}°C`)]);
+  temps.setAttribute("role", "img");
+  temps.setAttribute("aria-label", `low ${low}°C, ${middle === undefined ? "" : `now ${middle}°C, `}high ${high}°C`);
+  const wrap = el("div", "heat-chart-wrap", chart, el("span", "heat-y tip-s", `${HEAT_HIGH}°C`), el("span", "heat-y0 tip-s", `${HEAT_LOW}°C`));
+  return el("div", "heat-model", el("div", "tip-legend", el("span", "", el("i", `tip-dot series ${series}`), name, temps)), wrap);
 }
 
-function thermalSection(t: Thermal | null): HTMLElement | null {
-  const parts = ([["CPU", "fill", t?.cpu], ["GPU", "hit", t?.gpu]] as [string, string, HeatBar[] | undefined][]).filter((p): p is [string, string, HeatBar[]] => !!p[2]);
+function thermalSection(t: Thermal | null, s: Stats): HTMLElement | null {
+  const parts = ([["CPU", "fill", t?.cpu, s.cpu?.temp], ["GPU", "hit", t?.gpu, s.gpu?.temp]] as [string, string, HeatBar[] | undefined, number | undefined][]).filter((p): p is [string, string, HeatBar[], number | undefined] => !!p[2]);
   if (!t || !parts.length) return null;
   const hours = parts[0][2].length;
   const time = el("div", "heat-time tip-s", el("span", "", `−${Math.round(hours / 24)} d`), el("span", "", "now"));
   time.style.width = `${hours}px`;
-  return section("Temperature", ...parts.map(([name, series, bars]) => heatChart(name, series, bars, t.hour)), time);
+  return section("Temperature", ...parts.map(([name, series, bars, now]) => heatChart(name, series, bars, t.hour, now)), time);
 }
 
 export const PART_SHORT: Record<string, string> = {
@@ -220,7 +226,7 @@ export function statusTip(words: string, s: Stats | null, note: string, t: Therm
   const m = s.model;
   const model = m ? modelSection(m, s.gpu?.mem) : null;
   const remote = (s.remote ?? []).map(remoteSection);
-  return el("div", "tip-rich", ...head, ...[load, thermalSection(t), memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
+  return el("div", "tip-rich", ...head, ...[load, thermalSection(t, s), memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
 }
 
 function remoteSection(r: RemoteUse): HTMLElement {
