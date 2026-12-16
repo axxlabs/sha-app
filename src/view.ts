@@ -354,14 +354,6 @@ export function chatView(d: ViewDeps) {
   /** sha works in topic t: it has a run that doesn't wait for the person (SPEC §3.3: the computer says so). */
   const works = (t: Topic) => !!t.run && t.run.waits !== "card";
 
-  /** A topic's state, as icons on its line (SPEC §7.4.10-25): one, and the clock beside a card waiting on the
-   * person while its schedule goes on. */
-  function stateIcons(t: Topic): HTMLElement[] {
-    const icon = stateIcon(t);
-    const clock = t.needsInput ? clockIcon(t) : null;
-    return [icon, clock].filter((x): x is HTMLElement => x !== null);
-  }
-
   /** The clock and its next wake, from the schedule alone (SPEC §4.1): whatever the topic's state. */
   function clockIcon(t: Topic): HTMLElement | null {
     if (!scheduledNow(t) || !t.schedule) return null;
@@ -387,8 +379,7 @@ export function chatView(d: ViewDeps) {
       el.setAttribute("aria-label", label);
       return tip(el, label);
     };
-    // A card waiting on the person comes first: a wakeup's card leaves its dots on (SPEC §4.1).
-    if (t.needsInput) return span("waiting", "", "Waiting on you"); // an accent dot (style.css)
+    if (t.needsInput) return clockIcon(t);
     if (works(t)) {
       const dots = span("running", "", "sha is working on it"); // the dots of "sha is working…", moving
       // On the clock: the line is drawn again often, and a fresh element would start its blink over each time.
@@ -447,12 +438,10 @@ export function chatView(d: ViewDeps) {
       };
       lines.set(t.n, el);
     }
-    // One row (SPEC §7.4.12): the state in a slot of its own, the title, then the time. No number: the list is
-    // read by titles (2026-12-07, direction F).
-    const [first, ...more] = stateIcons(t);
+    const state = stateIcon(t);
     const slot = document.createElement("span");
     slot.className = "st";
-    if (first) slot.append(first);
+    if (state) slot.append(state);
     const title = document.createElement("span");
     title.className = "title";
     const titleText = document.createElement("span"); // what scrolls on a long press
@@ -460,16 +449,14 @@ export function chatView(d: ViewDeps) {
     title.append(titleText);
     const time = document.createElement("time");
     time.textContent = lastTime(t.last, Date.now() / 1000);
-    // Something new in it the person hasn't seen (SPEC §4.1.25-28): a dot, no count.
-    const fresh = t.unseen.length ? [tip(Object.assign(document.createElement("span"), { className: "new-dot" }), "New")] : [];
     const hits = matches?.get(t.n) ?? 0;
     const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
     const mark = marker(t);
-    el.replaceChildren(slot, title, ...count, ...more, ...fresh, time, ...(mark ? [mark] : []));
+    place(el, [...(mark ? [mark] : []), title, ...count, time, slot]);
     el.classList.toggle("waiting", t.needsInput);
     // The card's question is in the row's name; the row itself stays one line (2026-12-07).
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
-    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${question}`);
+    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${t.unseen.length ? " · New" : ""}${question}`);
     return el;
   }
 
@@ -499,8 +486,9 @@ export function chatView(d: ViewDeps) {
     button.onclick = (e) => {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
-      button.firstElementChild?.animate([{ fillOpacity: 1 }, { fillOpacity: 0 }], { duration: MARK_FADE_MS, easing: "ease-out" });
+      button.firstElementChild?.animate([{ offset: 0, fill: "var(--ink)", fillOpacity: 1 }], { duration: MARK_FADE_MS, easing: "ease-out" });
     };
+    button.classList.toggle("unread", t.unseen.length > 0);
     markLabel(button, t);
     return button;
   }

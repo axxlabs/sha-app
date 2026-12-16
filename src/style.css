@@ -168,12 +168,11 @@ svg { flex: none; }
 .fold .title.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
 @keyframes reveal { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(var(--shift, 0)); } }
 @media (prefers-reduced-motion: reduce) { .fold .title.reveal { white-space: normal; } .fold .title.reveal > span { animation: none; } }
-/* The state glyphs: ✓ done, a clock, ••• active, ! failed, an accent dot for waiting on the person. */
+/* The state glyphs: ✓ done, a clock, ••• active, ! failed. */
 .fold .state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: calc(13px * var(--f)); font-weight: 700;
   color: var(--muted); line-height: 1; }
 .fold .state-icon.done { color: var(--ok); }
 .fold .state-icon.failed { color: var(--warn); }
-.fold .state-icon.waiting::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .fold .state-icon.scheduled svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .fold .state-icon.running { gap: 2px; }
 .fold .state-icon.running i { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--muted);
@@ -188,11 +187,16 @@ svg { flex: none; }
 @media (hover: hover) { .bookmark:hover { color: var(--muted); } }
 .bookmark.marked { color: var(--ink); }
 .bookmark.marked svg { fill-opacity: 1; }
+.bookmark.unread { color: var(--accent); }
+.bookmark.unread svg { fill: var(--accent); fill-opacity: 1; }
+@media (hover: hover) {
+  .fold .bookmark:not(.unread) { opacity: 0; transition: opacity 2.5s ease-out; }
+  .fold:hover .bookmark, .fold:focus-visible .bookmark, .fold .bookmark:focus-visible { opacity: 1; transition: none; }
+}
 @media (pointer: coarse) {
   .bookmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }
 /* Something new the person hasn't seen: one dot, no count. */
-.fold .new-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .fold .match-count { flex: none; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
 /* What sha is, while there are no topics yet (SPEC §7.4.9). */
 .welcome-note { margin: 0; padding-top: var(--block); color: var(--muted); }
