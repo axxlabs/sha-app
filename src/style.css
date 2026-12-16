@@ -412,14 +412,18 @@ svg { flex: none; }
 
 /* ---- The message box (SPEC §7.4.26-29): one line, no frame */
 .composer { flex: none; background: var(--bg); padding: var(--s2) var(--gutter) calc(var(--s6) + env(safe-area-inset-bottom)); }
-.composer > .composer-in { max-width: var(--col); margin: 0 auto; border-top: 1px solid var(--line); padding-top: var(--s1); }
+.composer > .composer-in { position: relative; max-width: var(--col); margin: 0 auto; border-top: 1px solid var(--line); padding-top: var(--s1); }
+.slate-cancel { position: absolute; right: 0; bottom: 100%; display: none; align-items: flex-end; min-height: var(--ctl); padding: var(--s4) 0 var(--s1) var(--s4);
+  border: 0; background: none; font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--faint); white-space: nowrap; cursor: pointer; }
+body.slate:not(.slate-sent) .slate-cancel { display: flex; }
+@media (hover: hover) { .slate-cancel:hover { color: var(--muted); } }
+@media (pointer: coarse) { .slate-cancel { color: var(--muted); font-size: calc(15px * var(--f)); } }
 .composer[hidden] { display: none; }
 .composer-in form { position: relative; display: flex; align-items: flex-end; gap: var(--s2); }
 .composer-in textarea { flex: 1; min-width: 0; resize: none; max-height: 40vh; min-height: var(--ctl); border: 0; background: none;
   padding: calc((var(--ctl) - var(--base) * var(--lh)) / 2) 0; outline: none; line-height: var(--lh); scrollbar-width: none; }
 .composer-in textarea::-webkit-scrollbar { display: none; }
 .composer-in textarea::placeholder { color: var(--muted); opacity: 1; }
-body.slate:not(.slate-sent) .composer-in textarea::placeholder { text-align: right; }
 .composer-in textarea.measure { position: absolute; visibility: hidden; height: 0; min-height: 0; overflow: hidden; pointer-events: none; }
 /* Key hints recede: lighter than muted (SPEC §7.4.95). */
 .send-hint { flex: none; align-self: center; font-size: calc(13px * var(--f)); color: var(--faint); white-space: nowrap; }

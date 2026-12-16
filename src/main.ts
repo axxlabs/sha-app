@@ -31,6 +31,8 @@ import { keysHint as keysHintBox } from "./keys";
 import { workingLine } from "./working";
 import { blankSlate } from "./slate";
 
+const NEW_TOPIC = "Ask sha something new";
+const NEW_TOPIC_LABEL = "Message to sha: starts a new topic";
 const app = document.getElementById("app") as HTMLElement;
 
 // The look at once, from the copy kept in localStorage: this module runs before DOMContentLoaded, when Firefox
@@ -300,12 +302,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const scroller = h("main", { class: "chat" }, col);
   const workingBox = workingLine(); // what the run does now (working.ts)
   const working = workingBox.el;
-  const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
+  const input = h("textarea", { rows: "1", placeholder: NEW_TOPIC, "aria-label": NEW_TOPIC_LABEL, enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
   let openedSlate = false;
-  const slate = blankSlate(input, () => view.opened() === null, (focus) => {
-    if (view.opened() === null) input.placeholder = focus ? (desktop ? "(Esc to cancel)" : "(in focus)") : "New topic";
-  });
+  const slate = blankSlate(input, () => view.opened() === null);
+  const leaveSlate = () => {
+    slate.off();
+    input.blur();
+  };
+  const slateCancel = h("button", { class: "slate-cancel", type: "button" }, desktop ? "Esc cancels" : "Cancel");
+  slateCancel.onpointerdown = (e) => e.preventDefault();
+  slateCancel.onclick = leaveSlate;
   const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
   const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
   const fileInput = h("input", { type: "file", accept: "image/*", hidden: "" }) as HTMLInputElement;
@@ -316,7 +323,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const inputMeasure = h("textarea", { class: "measure", rows: "1", tabindex: "-1", "aria-hidden": "true" }) as HTMLTextAreaElement;
   const form = h("form", {}, input, inputMeasure, sendHint, fileInput, photoBtn, sendBtn);
   // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1.23-24).
-  const composer = h("div", { class: "composer-in" }, attachment, form);
+  const composer = h("div", { class: "composer-in" }, slateCancel, attachment, form);
   const footer = h("footer", { class: "composer" }, composer);
   if (desktop) {
     // Moving around by keyboard (2026-11-29), each said in the margin (keysHint).
@@ -517,7 +524,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     opened(n) {
       if (n) openedSlate = true;
-      input.placeholder = n ? "Reply" : "New topic";
+      input.placeholder = n ? "Reply" : NEW_TOPIC;
+      input.setAttribute("aria-label", n ? "Reply" : NEW_TOPIC_LABEL);
       switchDraft(n ?? 0);
       queueMicrotask(showStop); // Stop shows only in the topic sha works in
       askTopic(n);
@@ -708,7 +716,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // No send button while the box is empty (2026-12-07, direction F): it shows with text or a photo, or as Stop.
     const has = !!input.value.trim() || !!photo;
     sendBtn.hidden = !stop && !has;
-    sendHint.textContent = client.settings.enterSends ? "Enter sends" : "Ctrl+Enter sends";
+    sendHint.textContent = client.settings.enterSends ? "Enter sends" : `${/Mac/.test(navigator.userAgent) ? "Cmd" : "Ctrl"}+Enter sends`;
     sendHint.hidden = !desktop || has;
   }
 
@@ -1118,10 +1126,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     [() => !!records?.isOpen(), () => records?.close()],
     [view.expanded, view.collapse],
     [() => view.opened() !== null, () => view.open(null)],
-    [slate.isOn, () => {
-      slate.off();
-      input.blur();
-    }],
+    [slate.isOn, leaveSlate],
     [() => !filterBar.hidden, () => {
       clearFilter();
       filterBox.blur();
