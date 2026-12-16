@@ -3,7 +3,7 @@
 // Settings → Connections → Add (SPEC §3.4.42-45): the person connects their own Google account. The
 // computer makes the sign-in link; after Google, the phone lands on a page that doesn't load (127.0.0.1), and its
 // address is pasted back here. The app only ever gets the link and the address, never a token.
-import { ICONS, h, icon, openSheet, tip } from "./dom";
+import { ICONS, h, icon, openSheet, row, say, tip } from "./dom";
 import { externalUrl, platform, standalone } from "./links";
 
 /** Google's services, as `sha mail connect --services` names them, in its order; all three by default. */
@@ -19,9 +19,9 @@ export interface ConnectReply {
   error?: string;
 }
 
-const OFFLINE = "Your computer is offline: try again when it's back.";
+const OFFLINE = "Computer offline. Try again later.";
 const ERRORS: Record<string, string> = {
-  no_client: "Google isn't set up on your computer yet. Run `sha mail setup` there first (`sha mail --help` has the steps).",
+  no_client: "Google isn't set up on the computer yet. Run `sha mail setup` there first (`sha mail --help` has the steps).",
   expired: "That sign-in expired. Tap Add to start again.",
   state: "That address is from another sign-in. Paste the one from this sign-in.",
   denied: "Google's page was cancelled. Nothing was connected.",
@@ -35,19 +35,17 @@ const FAILED = "That didn't work. Tap Add to try again.";
 type Send = (message: object) => Promise<boolean>;
 
 const status = () => h("p", { class: "fine", role: "status", hidden: "" });
-const say = (el: HTMLElement, text: string) => {
-  el.textContent = text;
-  el.hidden = !text;
-};
 
 /** The last row of Settings → Connections: "Google account" with Add, which opens the sign-in sheet. `name`: the
  * person, for the computer's command an older sha needs. */
 export function connectView(send: Send, name: string) {
   const add = h("button", { class: "btn", type: "button" }, "Add");
   tip(add, "Sign in with Google. Mail stays between Google and the computer.", { press: true });
-  const note = h("small", {}, "Gmail, Calendar, Drive");
+  const note = h("small", {}, "Gmail · Calendar · Drive");
   const after = status(); // why a sign-in ended, under the row whose Add starts the next one
-  const el = h("div", {}, h("div", { class: "row account" }, h("span", {}, "Google account", note), add), after);
+  const google = row("Google account", add, note);
+  google.classList.add("account");
+  const el = h("div", {}, google, after);
   let sheet: ReturnType<typeof addSheet> | null = null;
   let waiting: "" | "start" | "finish" = ""; // what the computer is answering
 
@@ -89,7 +87,7 @@ export function connectView(send: Send, name: string) {
       const services = chips.filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.value);
       if (!services.length) return say(one, ERRORS.bad_services);
       waiting = "start";
-      say(one, "Asking your computer…");
+      say(one, "Asking the computer…");
       if (!(await send({ t: "connect_start", services })) && waiting === "start") {
         waiting = "";
         say(one, OFFLINE);
@@ -152,7 +150,7 @@ export function connectView(send: Send, name: string) {
     el,
     /** Whether any account is connected: the row says what Add gives, or that nothing is. */
     connected(any: boolean) {
-      note.textContent = any ? "Gmail, Calendar, Drive" : "Not connected";
+      note.textContent = any ? "Gmail · Calendar · Drive" : "Not connected";
     },
     /** The computer's answer: the link, the address connected (its row follows), or why not. */
     onReply(r: ConnectReply) {
@@ -166,7 +164,7 @@ export function connectView(send: Send, name: string) {
     /** The computer didn't know the message: a sha from before Connect in the app. True if it was ours. */
     onUnknown(): boolean {
       if (!waiting) return false;
-      end(`sha on your computer can't connect from here yet: update it, or run \`sha mail connect ${name}\` there.`);
+      end(`sha on the computer can't connect from here yet: update it, or run \`sha mail connect ${name}\` there.`);
       return true;
     },
     /** Settings closed: the sheet goes too. */

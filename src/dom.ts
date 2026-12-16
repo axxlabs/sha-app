@@ -15,6 +15,20 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<s
   return el;
 }
 
+export function row(label: Node | string, control: Node | null, ...under: Node[]): HTMLElement {
+  const box = control instanceof HTMLInputElement && (control.type === "checkbox" || control.type === "radio");
+  return h(box ? "label" : "div", { class: "row" }, h("span", {}, label, ...under), ...(control ? [control] : []));
+}
+
+export function line(kind = ""): HTMLElement {
+  return h("small", { class: kind, hidden: "" });
+}
+
+export function say(el: HTMLElement, text: string): void {
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 export function arrange(parent: HTMLElement, want: Node[]): void {
   let cur = parent.firstChild;
   for (const n of want) {

@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Settings (SPEC §7.4).
 import { APPEARANCES, SIZES, applyTheme, stopFor } from "./themes";
 import { STOPS, track } from "./hue";
-import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, shortFingerprint } from "./client";
-import { BUILD, ICONS, ask, h, icon, longPress, openSheet, reveal, tell } from "./dom";
+import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, type Settings, cacheDays, shortFingerprint } from "./client";
+import { BUILD, ICONS, ask, h, icon, line, longPress, openSheet, reveal, row, say, tell } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
-import { modelsView } from "./models";
+import { OFFLINE, modelsView } from "./models";
+import { formatDate } from "./markdown";
+import { platform, standalone } from "./links";
 import type { Store } from "./store";
+
 export interface SettingsUi {
   showHistory(days: number | null): void;
   showDevices(list: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
@@ -18,153 +20,141 @@ export interface SettingsUi {
   showModel(m: ModelListing): void;
   modelNote(text: string): void;
   modelUnknown(): boolean;
-  toDevices(): void; // scroll to Your devices (the new-device pop-up's button)
+  toDevices(): void;
   close(): void;
 }
 
+const OFFLINE_TRY_LATER = `${OFFLINE} Try again later.`;
+
+function tabs<T extends string>(label: string, choices: { id: T; name: string }[], chosen: T, pick: (id: T) => void): HTMLElement {
+  const el = h("div", { class: choices.length === 2 ? "segmented two" : "segmented", role: "radiogroup", "aria-label": label });
+  for (const c of choices) {
+    const b = h("button", { type: "button", role: "radio", "aria-checked": String(c.id === chosen) }, c.name);
+    b.onclick = () => {
+      for (const o of el.children) o.setAttribute("aria-checked", String(o === b));
+      pick(c.id);
+    };
+    el.append(b);
+  }
+  return el;
+}
+
+const checkbox = (label: string, on: boolean) => {
+  const box = h("input", { type: "checkbox", "aria-label": label }) as HTMLInputElement;
+  box.checked = on;
+  return box;
+};
+const small = (text: string) => h("small", {}, text);
+const section = (title: string, ...children: Node[]) => h("section", {}, h("h4", {}, title), ...children);
+const foot = (...children: (Node | string)[]) => h("p", { class: "fine foot" }, ...children);
+const cut = (text: string) => h("button", { class: "cut", type: "button" }, text);
+
+function seenWords(epoch: number): string {
+  if (!epoch) return "Not seen yet";
+  const d = new Date(epoch * 1000);
+  const clock = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return `Seen ${new Date().toDateString() === d.toDateString() ? "today" : formatDate(d)}, ${clock}`;
+}
+
 export function openSettings(store: Store, client: Client, onClose: () => void): SettingsUi {
+  const save = async (change: Partial<Settings>) => {
+    client.settings = { ...client.settings, ...change };
+    await store.put("settings", client.settings);
+  };
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  const devices = h("div", {}, h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline."));
-  // Model (SPEC §3.2): one choice for the whole household, since there is one graphics card.
-  const models = modelsView((m) => client.send(m), client.computer);
-  // Your history (SPEC §3.8.10-15): kept on the computer for as long as the person chooses; this device keeps 5 days.
-  const keep = h("select", { "aria-label": "Keep my history", disabled: "" }) as HTMLSelectElement;
-  for (const [days, label] of HISTORY_CHOICES) keep.append(h("option", { value: days === null ? "forever" : String(days) }, label));
-  const showKeep = (days: number | null | undefined) => {
-    if (days === undefined) return;
-    keep.value = days === null ? "forever" : String(days);
-  };
-  showKeep(client.settings.historyDays);
-  const clearHistory = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
-  const historyNote = h("p", { class: "fine" });
-  const note = (text: string) => {
-    historyNote.textContent = text;
-    historyNote.hidden = !text;
-  };
-  note(client.computer ? "" : "Your computer is offline: these need it online.");
-  const notify = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Notifications" });
-  const notifyHint = h("small", { hidden: "" });
-  // Open links (links.ts): only the installed app on a phone can choose.
-  const linkModes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Open links" });
-  for (const [id, name] of [["app", "In the app"], ["browser", "In my browser"]] as const) {
-    const b = h("button", { type: "button", role: "radio", "aria-checked": String(id === (client.settings.links ?? "app")) }, name);
-    b.onclick = async () => {
-      for (const o of linkModes.children) o.setAttribute("aria-checked", String(o === b));
-      client.settings = { ...client.settings, links: id };
-      await store.put("settings", client.settings);
-    };
-    linkModes.append(b);
-  }
-  const enterSends = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Enter" });
-  for (const [on, name] of [[false, "New line"], [true, "Sends"]] as const) {
-    const b = h("button", { type: "button", role: "radio", "aria-checked": String(on === !!client.settings.enterSends) }, name);
-    b.onclick = async () => {
-      for (const o of enterSends.children) o.setAttribute("aria-checked", String(o === b));
-      client.settings = { ...client.settings, enterSends: on };
-      await store.put("settings", client.settings);
-    };
-    enterSends.append(b);
-  }
-  // Settings → Connections (SPEC §7.4): one row per connected account, each with its own Disconnect, then Add.
-  const connections = h("div", {}, h("p", { class: "fine" }, "Checking…"));
-  const connect = connectView((m) => client.send(m), client.identity.name);
-  const modes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Appearance" });
-  for (const m of APPEARANCES) {
-    const b = h("button", { type: "button", role: "radio", "aria-checked": String(m.id === (client.settings.appearance ?? "auto")) }, m.name);
-    b.onclick = async () => {
-      for (const o of modes.children) o.setAttribute("aria-checked", String(o === b));
-      applyTheme(client.settings.theme, m.id, client.settings.size);
-      client.settings = { ...client.settings, appearance: m.id };
-      await store.put("settings", client.settings);
-      paintSlider();
-    };
-    modes.append(b);
-  }
-  // Text size (SPEC §7.4): about 1 pt a step.
-  const sizes = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Text size" });
-  for (const z of SIZES) {
-    const b = h("button", { type: "button", role: "radio", "aria-checked": String(z.id === (client.settings.size ?? "large")) }, z.name);
-    b.onclick = async () => {
-      for (const o of sizes.children) o.setAttribute("aria-checked", String(o === b));
-      applyTheme(client.settings.theme, client.settings.appearance, z.id);
-      client.settings = { ...client.settings, size: z.id };
-      await store.put("settings", client.settings);
-    };
-    sizes.append(b);
-  }
-  // Colour (SPEC §7.4): one slider; grey, then pastels, then the hues saturated (hue.ts). Its track shows each stop.
+
+  const theme = tabs("Theme", APPEARANCES, client.settings.appearance ?? "auto", async (id) => {
+    applyTheme(client.settings.theme, id, client.settings.size);
+    await save({ appearance: id });
+    paintSlider();
+  });
+  const sizes = tabs("Text size", SIZES, client.settings.size ?? "large", async (id) => {
+    applyTheme(client.settings.theme, client.settings.appearance, id);
+    await save({ size: id });
+  });
   const slider = h("input", { type: "range", class: "hue", min: "0", max: String(STOPS - 1), step: "1", "aria-label": "Colour" }) as HTMLInputElement;
   slider.value = String(stopFor(client.settings.theme));
   const paintSlider = () => {
     const set = document.documentElement.dataset.mode;
     const mode = set === "dark" || (set !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
     slider.dataset.mode = mode;
-    slider.style.setProperty("--track", track(mode)); // the stops as they show in this appearance; CSSOM, which the CSP allows
+    slider.style.setProperty("--track", track(mode));
   };
   paintSlider();
-  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", paintSlider); // Auto: the system turned
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", paintSlider);
   slider.oninput = () => applyTheme(slider.value, client.settings.appearance, client.settings.size);
-  slider.onchange = async () => {
-    client.settings = { ...client.settings, theme: slider.value };
-    await store.put("settings", client.settings);
+  slider.onchange = () => save({ theme: slider.value });
+
+  const notify = checkbox("Notifications", !!client.settings.notifications);
+  const notifyNote = line("warn");
+  const enterSends = checkbox("Send with Enter", !!client.settings.enterSends);
+  enterSends.onchange = () => save({ enterSends: enterSends.checked });
+  const linksApply = standalone() && platform(navigator.userAgent, navigator.maxTouchPoints) !== "other";
+  const links = tabs(
+    "Links",
+    [
+      { id: "app" as const, name: "In the app" },
+      { id: "browser" as const, name: "In the browser" },
+    ],
+    client.settings.links ?? "app",
+    (id) => save({ links: id }),
+  );
+
+  const keep = h("select", { "aria-label": "Keep history", disabled: "" }) as HTMLSelectElement;
+  for (const [days, label] of HISTORY_CHOICES) keep.append(h("option", { value: days === null ? "forever" : String(days) }, label));
+  const keepNote = line("warn");
+  const keptFoot = foot();
+  const showKeep = (days: number | null | undefined) => {
+    if (days === undefined) return;
+    keep.value = days === null ? "forever" : String(days);
+    const kept = cacheDays({ ...client.settings, historyDays: days });
+    keptFoot.textContent = `Kept on the computer. This device keeps the last ${kept === 1 ? "day" : `${kept} days`}; older messages load on scrolling up.`;
   };
-  const devicesSection = h("section", {}, h("h4", {}, "Your devices"), devices);
+  showKeep(client.settings.historyDays);
+  const clearHistory = h("button", { class: "cut danger", type: "button" }, "Clear chat history…");
+  const clearNote = line("warn");
+
+  const connections = h("div", { class: "group" });
+  const connect = connectView((m) => client.send(m), client.identity.name);
+  const models = modelsView((m) => client.send(m));
+  const devices = h("div", { class: "group" });
+
+  const waiting = section("On the computer", h("p", { class: "fine" }, client.computer ? "Loading…" : `${OFFLINE} History, accounts, model and devices need it.`));
+  const history = section("History", row("Keep history", keep, keepNote), row(clearHistory, null, clearNote), keptFoot);
+  const accounts = section("Accounts", connections, connect.el);
+  const model = section("Model", models.el, foot("Shared by the household. The first reply after a change is slower."));
+  const devicesSection = section("Devices", devices);
+  for (const s of [history, accounts, model, devicesSection]) s.hidden = true;
+  const arrived = (s: HTMLElement) => {
+    s.hidden = false;
+    waiting.hidden = true;
+  };
+  const fp = client.identity.fp;
+
   const content = h(
-      "div",
-      { class: "sheet-in" },
-      h("header", {}, h("h2", {}, "Settings"), close),
-      h("section", {}, h("h4", {}, "Appearance"), modes),
-      h("section", {}, h("h4", {}, "Text size"), sizes),
-      h("section", {}, h("h4", {}, "Colour"), slider),
-      h(
-        "section",
-        {},
-        h("h4", {}, "This device"),
-        h("div", { class: "row col-row" }, h("span", {}, "Enter key", h("small", {}, "With Sends, Shift+Enter is a new line. Ctrl/Cmd+Enter always sends.")), enterSends),
-        h("div", { class: "row" }, h("span", {}, "Notifications", h("small", {}, "They only say “New message from sha”."), notifyHint), notify),
-        h("div", { class: "row col-row" }, h("span", {}, "Open links", h("small", {}, "In the installed app on a phone: over the app, or in your phone's browser.")), linkModes),
-      ),
-      h(
-        "section",
-        {},
-        h("h4", {}, "Your history"),
-        h("div", { class: "row" }, h("span", {}, "Keep my history", h("small", {}, "On your computer. This device keeps the last 5 days; scroll up for older messages.")), keep),
-        historyNote,
-      ),
-      h(
-        "section",
-        {},
-        h("h4", {}, "Connections"),
-        connections,
-        connect.el,
-      ),
-      h(
-        "section",
-        {},
-        h("h4", {}, "Model"),
-        h("p", { class: "fine" }, "For everyone in your household. The first reply after a change takes a little longer while it loads."),
-        models.el,
-      ),
-      h(
-        "section",
-        {},
-        h("h4", {}, "Clear"),
-        h("div", { class: "row" }, h("span", {}, "Chat history", h("small", {}, "Deletes every topic and its messages from your computer and all your devices, and stops everything sha was checking on for you. Sign-ins stay.")), clearHistory),
-      ),
-      devicesSection,
-      h(
-        "section",
-        {},
-        h("h4", {}, "Your computer"),
-        h(
-          "div",
-          { class: "row" },
-          h("span", {}, client.identity.home, h("small", {}, client.identity.fp ? "Fingerprint: compare with `sha status` on your computer." : "Pair again to see its fingerprint.")),
-          h("code", { class: "fp" }, client.identity.fp ? shortFingerprint(client.identity.fp) : "—"),
-        ),
-      ),
-      h("p", { class: "fine" }, `sha ${APP_VERSION} (${BUILD}) · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source")),
-    );
+    "div",
+    { class: "sheet-in settings" },
+    h("header", {}, h("h2", {}, "Settings"), close),
+    section("Appearance", row("Theme", theme), row("Text size", sizes), row("Colour", slider), foot("Text size changes the chat only.")),
+    section(
+      "This device",
+      row("Notifications", notify, small("Show only “New message from sha”."), notifyNote),
+      row("Send with Enter", enterSends, small("Shift+Enter starts a new line.")),
+      ...(linksApply ? [row("Links", links)] : []),
+    ),
+    waiting,
+    history,
+    accounts,
+    model,
+    devicesSection,
+    section(
+      "Computer",
+      row("Name", h("span", { class: "value" }, client.identity.home)),
+      ...(fp ? [row("Fingerprint", h("code", { class: "fp" }, shortFingerprint(fp)))] : []),
+      foot(...(fp ? ["The fingerprint matches ", h("code", {}, "sha status"), " on the computer."] : ["Pair again to see the fingerprint."])),
+    ),
+    h("p", { class: "fine" }, `sha ${APP_VERSION} (${BUILD}) · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source")),
+  );
   const { shut } = openSheet("Settings", content, () => {
     connect.close();
     onClose();
@@ -176,45 +166,39 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   void client.send({ t: "model_request" });
 
   keep.onchange = async () => {
+    say(keepNote, "");
     const days = keep.value === "forever" ? null : Number(keep.value);
     const shorter = days !== null && (client.settings.historyDays == null || days < client.settings.historyDays);
-    const label = keep.selectedOptions[0]?.textContent ?? "";
-    if (shorter && !(await ask(`Keep ${label.toLowerCase()} of history? Anything older is deleted from your computer now.`, `Keep ${label.toLowerCase()}`))) {
+    const label = (keep.selectedOptions[0]?.textContent ?? "").toLowerCase();
+    if (shorter && !(await ask(`Keep ${label} of history? Older messages are deleted from the computer now.`, `Keep ${label}`))) {
       showKeep(client.settings.historyDays);
       return;
     }
     keep.disabled = true;
     if (!(await client.send({ t: "history_settings_set", days }))) {
-      note("Your computer is offline: try again when it's back.");
+      say(keepNote, OFFLINE);
       showKeep(client.settings.historyDays);
       keep.disabled = false;
     }
   };
   clearHistory.onclick = async () => {
-    if (!(await ask("Delete every topic and its messages from your computer and all your devices, and stop everything sha was checking on? Sign-ins stay.", "Clear chat history"))) return;
+    say(clearNote, "");
+    if (!(await ask("Delete every topic and its messages, from the computer and from the devices listed here? Scheduled checks stop. Sign-ins stay.", "Clear chat history"))) return;
     clearHistory.disabled = true;
-    if (await client.send({ t: "history_clear" })) clearHistory.textContent = "Cleared";
+    if (await client.send({ t: "history_clear" })) clearHistory.textContent = "Chat history cleared";
     else {
-      note("Your computer is offline: try again when it's back.");
+      say(clearNote, OFFLINE);
       clearHistory.disabled = false;
     }
   };
-  const notifyNote = (text: string) => {
-    notifyHint.textContent = text;
-    notifyHint.hidden = !text;
-  };
-  const showNotify = () => {
-    for (const o of notify.children) o.setAttribute("aria-checked", String((o === notify.lastChild) === !!client.settings.notifications));
-  };
+
   const setNotifications = async (on: boolean, push: unknown) => {
-    client.settings = { ...client.settings, notifications: on };
-    await store.put("settings", client.settings);
+    await save({ notifications: on });
     await client.send({ t: "hello", name: client.identity.deviceName, version: `${APP_VERSION} (${BUILD})`, push });
-    showNotify();
   };
   const turnOn = async () => {
-    if (!("Notification" in window) || !("serviceWorker" in navigator) || !client.vapid) return notifyNote("Not available here");
-    if ((await Notification.requestPermission()) !== "granted") return notifyNote("Blocked in browser settings");
+    if (!("Notification" in window) || !("serviceWorker" in navigator) || !client.vapid) return say(notifyNote, "Not available in this browser.");
+    if ((await Notification.requestPermission()) !== "granted") return say(notifyNote, "Blocked in the browser's settings.");
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlDecode(client.vapid) as BufferSource });
     await setNotifications(true, sub.toJSON());
@@ -224,27 +208,29 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     await (await reg?.pushManager.getSubscription())?.unsubscribe();
     await setNotifications(false, null);
   };
-  for (const [on, name] of [[false, "Off"], [true, "On"]] as const) {
-    const b = h("button", { type: "button", role: "radio" }, name);
-    b.onclick = async () => {
-      notifyNote("");
-      if (on !== !!client.settings.notifications) await (on ? turnOn() : turnOff());
-    };
-    notify.append(b);
-  }
-  showNotify();
+  notify.onchange = async () => {
+    say(notifyNote, "");
+    await (notify.checked ? turnOn() : turnOff());
+    notify.checked = !!client.settings.notifications;
+  };
+
   const unpair = async () => {
-    if (!(await ask("Unpair this device? It won't be able to reach sha any more, and its keys and cached messages will be deleted. Pair it again with a new QR code.", "Unpair"))) return;
+    if (!(await ask("Unpair this device? Its keys and cached messages are deleted. Pairing again needs a new QR code.", "Unpair"))) return;
     await client.send({ t: "revoke_device", device: client.dev });
     client.stop();
     await store.wipe();
     location.reload();
   };
+  let scrollToDevices = false;
 
   return {
-    toDevices: () => devicesSection.scrollIntoView({ block: "start" }),
+    toDevices() {
+      scrollToDevices = devicesSection.hidden === true;
+      if (!scrollToDevices) devicesSection.scrollIntoView({ block: "start" });
+    },
     close: shut,
     showModel(m) {
+      arrived(model);
       models.show(m);
     },
     modelNote(text) {
@@ -254,10 +240,10 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       return models.unknown();
     },
     showHistory(days) {
+      arrived(history);
       showKeep(days);
       keep.disabled = false;
-      clearHistory.disabled = false;
-      note("");
+      say(keepNote, "");
     },
     onConnect(r) {
       connect.onReply(r);
@@ -266,43 +252,43 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       return connect.onUnknown();
     },
     showConnections(emails, services) {
+      arrived(accounts);
+      const names = Object.fromEntries(SERVICES);
       const rows = emails.map((email) => {
-        const btn = h("button", { class: "btn", type: "button" }, "Disconnect");
+        const btn = cut("Disconnect");
         btn.onclick = async () => {
-          if (!(await ask(`Disconnect ${email}? sha won't be able to use its email or calendar until it's connected again.`, "Disconnect"))) return;
-          btn.setAttribute("disabled", "");
+          if (!(await ask(`Disconnect ${email}? sha loses its mail and calendar until it is connected again.`, "Disconnect"))) return;
+          btn.disabled = true;
           if (!(await client.send({ t: "email_disconnect", email }))) {
-            btn.removeAttribute("disabled");
-            void tell("Your computer is offline: try again when it's back.");
+            btn.disabled = false;
+            void tell(OFFLINE_TRY_LATER);
           }
         };
-        // What this account was given (SPEC §3.4.46-48): the person chose, or unticked some on Google's page.
-        const names = Object.fromEntries(SERVICES);
         const given = services?.[email];
         const what = given ? (given.length ? given.map((x) => names[x] ?? x).join(" · ") : "Nothing") : "Gmail · Calendar · Drive";
-        // A long address is cut short; a long press slides the rest into view (dom.ts reveal).
         const address = h("span", { class: "address" }, h("span", {}, email));
         longPress(address, () => reveal(address));
-        return h("div", { class: "row account" }, h("span", {}, address, h("small", {}, what)), btn);
+        const r = row(address, btn, small(what));
+        r.classList.add("account");
+        return r;
       });
       connections.replaceChildren(...rows);
       connect.connected(emails.length > 0);
     },
     showDevices(list) {
+      arrived(devicesSection);
       devices.replaceChildren(
         ...list.map((d) => {
-          const seen = d.last_seen ? new Date(d.last_seen * 1000).toLocaleString() : "never";
-          const row = h("div", { class: "row" }, h("span", {}, d.name + (d.this ? " (this device)" : ""), h("small", {}, `last seen ${seen}`)));
-          const b = h("button", { class: "btn", type: "button" }, "Revoke");
+          const b = cut(d.this ? "Unpair" : "Remove");
           b.onclick = d.this
             ? unpair
             : async () => {
-                if (await ask(`Revoke “${d.name}”? It won't be able to reach sha any more.`, "Revoke")) await client.send({ t: "revoke_device", device: d.id });
+                if (await ask(`Remove “${d.name}”? It can no longer reach sha.`, "Remove")) await client.send({ t: "revoke_device", device: d.id });
               };
-          row.append(b);
-          return row;
+          return row(d.name, b, small(d.this ? "This device" : seenWords(d.last_seen)));
         }),
       );
+      if (scrollToDevices) this.toDevices();
     },
   };
 }
