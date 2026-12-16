@@ -302,7 +302,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     const d = m.download;
     const name = (id?: string) => m.choices.find((c) => c.id === id)?.name ?? id ?? "";
     if (m.load?.state === "loading") note(`Trying ${name(m.load.model)}…`);
-    else if (m.load?.state === "failed") note(`${name(m.load.model)} couldn't load on this computer. Back on ${name(m.load.back)}.`);
+    else if (m.load?.state === "failed") note(`${name(m.load.model)} couldn't load on this computer. ${m.load.back ? `Back on ${name(m.load.back)}.` : "Choose another model."}`);
     else if (d?.state === "error") note(downloadError(d.code ?? "", d));
     else if (m.choices.some((c) => !c.ready && c.id !== m.current && c.size === undefined)) note(OUTDATED);
     else note("");
