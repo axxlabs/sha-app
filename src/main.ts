@@ -297,7 +297,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     location.href = url;
   });
   const scroller = h("main", { class: "chat" }, col);
-  const workingBox = workingLine(); // "Mining…": one random word per run (working.ts)
+  const workingBox = workingLine(); // what the run does now (working.ts)
   const working = workingBox.el;
   const input = h("textarea", { rows: "1", placeholder: "New topic", "aria-label": "Message", enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;

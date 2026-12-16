@@ -16,7 +16,7 @@ import type { LiveContext, TokenRow } from "./client";
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
   scroller: HTMLElement; // what scrolls
-  working: HTMLElement; // the working line ("Mining…", working.ts), in the topic that has a run working (SPEC §3.3)
+  working: HTMLElement; // the working line ("Thinking…", working.ts), in the topic that has a run working (SPEC §3.3)
   workingWords?(waits: string, doing: string): void; // its words: working, what the run waits for, or its running line
   composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
