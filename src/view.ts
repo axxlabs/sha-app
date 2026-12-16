@@ -8,6 +8,7 @@ import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, gr
 import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
 import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
+import { everyWords, nextWords } from "./topics";
 import { SLOW_MS, glide, settle } from "./motion";
 import { barTip, tokenTotal } from "./tips";
 import type { Item } from "./store";
@@ -441,11 +442,14 @@ export function chatView(d: ViewDeps) {
     el.className = "bookmark";
     el.dataset.glyph = "ring";
     el.append(...glyphParts("ring"));
+    longPress(el, () => false);
     return el;
   }
 
-  function markLabel(button: HTMLButtonElement, t: Topic, words = ""): void {
-    const label = `${t.marked ? "Remove mark" : "Mark topic"}${words ? ` · ${words}` : ""}`;
+  const markWords = (t: Topic, words = "") => `${t.marked ? "Remove mark" : "Mark topic"}${words ? ` · ${words}` : ""}`;
+
+  function markLabel(button: HTMLButtonElement, t: Topic): void {
+    const label = markWords(t);
     if (button.dataset.tip === label) return;
     button.setAttribute("aria-label", label);
     tip(button, label, { press: true });
@@ -471,7 +475,9 @@ export function chatView(d: ViewDeps) {
       button.replaceChildren(...glyphParts(glyph.kind));
     }
     button.classList.toggle("unread", t.unseen.length > 0);
-    markLabel(button, t, glyph.words);
+    button.setAttribute("aria-label", markWords(t, glyph.words));
+    if (glyph.kind === "clock" && t.schedule) tip(button, `${nextWords(t.schedule, Date.now() / 1000, nextTime)} · ${everyWords(t.schedule)}`, { press: true });
+    else untip(button);
     return button;
   }
 

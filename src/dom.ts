@@ -93,7 +93,7 @@ export function tip(el: HTMLElement, content: string | Node, opts: { press?: boo
     tipNodes.set(el, content);
   }
   if (!el.matches("button, a[href], input, select, textarea") && !el.hasAttribute("tabindex")) el.tabIndex = 0;
-  if (opts.press) longPress(el, () => show(el, true));
+  if (opts.press) longPress(el, () => el.hasAttribute("data-tip") && (show(el, true), true));
   if (anchor === el) {
     fill();
     place();
