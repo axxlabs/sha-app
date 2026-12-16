@@ -23,6 +23,7 @@ import { type SecurityUi, openSecurity } from "./security";
 import type { Snapshot } from "./fold";
 import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
+import { fitTables } from "./tables";
 import { externalUrl, platform, standalone } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
 import { versionPane } from "./version";
@@ -570,6 +571,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       const text = String(it.text ?? "");
       const el = h("div", { class: "sha" });
       el.innerHTML = render(text, accounts); // html disabled; labels
+      fitTables(el);
       const img = it.image as { mime?: string; b64?: string } | undefined;
       if (isImage(img)) el.append(picture(img, "Image"));
       // When it came, at its foot (SPEC §7.4): the open topic's line no longer says it.

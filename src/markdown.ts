@@ -44,6 +44,12 @@ md.core.ruler.push("reply_links", (state) => {
   }
 });
 md.renderer.rules.reply_link = (tokens, idx) => (tokens[idx].content ? `<span class="reply-link">${escape(tokens[idx].content)}</span>` : "");
+md.core.ruler.push("table_align", (state) => {
+  for (const token of state.tokens) {
+    const align = String(token.attrGet("style") ?? "").replace("text-align:", "");
+    if (align) token.attrs = [["data-align", align]];
+  }
+});
 
 // Labels (SPEC §7.4.6-9): every email address in a reply shows as a small tag, not plain text or a mail link;
 // the person's own connected accounts in another colour, so "in fe@work.com" stands out from someone else's

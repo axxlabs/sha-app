@@ -137,7 +137,7 @@ svg { flex: none; }
 
 /* ---- The page: one column, bottom first (stick.ts); overflow-anchor: none, as stick.ts keeps the view */
 .chat { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; display: flex; flex-direction: column;
-  scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent; scrollbar-gutter: stable;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
 .col { margin: auto auto 0; width: 100%; max-width: calc(var(--col) + 2 * var(--gutter)); padding: 0 var(--gutter) var(--block);
   display: flex; flex-direction: column; }
@@ -218,8 +218,18 @@ svg { flex: none; }
 .sha h1, .sha h2, .sha h3, .sha h4 { margin: var(--s4) 0 var(--s1); font-size: var(--base); font-weight: 600; line-height: var(--lh); }
 .sha code { background: var(--soft); padding: 1px 4px; font-size: .9em; }
 .sha pre { background: var(--soft); padding: var(--s2) var(--s3); overflow-x: auto; }
-.sha table { border-collapse: collapse; font-size: calc(15px * var(--f)); display: block; overflow-x: auto; }
-.sha th, .sha td { border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3) var(--s2) 0; text-align: left; }
+.sha table { margin-bottom: var(--s3); border-collapse: collapse; font-size: calc(15px * var(--f)); }
+.sha th, .sha td { border-bottom: 1px solid var(--line); padding: var(--s2) var(--s3) var(--s2) 0; text-align: left; overflow-wrap: break-word; }
+.sha th { font-weight: 600; }
+.sha table:not(.cards) [data-align="center"] { text-align: center; }
+.sha table:not(.cards) [data-align="right"] { text-align: right; }
+.sha table.cards, .sha .cards :is(tbody, tr, td) { display: block; }
+.sha .cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sha .cards tr { padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.sha .cards td { padding: 0; border: 0; overflow-wrap: anywhere; }
+.sha .cards td:first-child:not(:last-child) { font-weight: 600; }
+.sha .cards td:not(:first-child):not([data-label=""])::before { content: attr(data-label) ": " / ""; color: var(--muted); }
+.sha .cards td:empty { display: none; }
 .picture { display: block; margin-inline: auto; max-width: min(100%, 360px); max-height: min(50vh, 420px); border: 1px solid var(--line); border-radius: 12px; }
 .sha .msg-time { display: block; margin-top: var(--s1); font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
 /* One of the person's own accounts, named in a reply (SPEC §7.4.6-9): a faint fill in the text. */
@@ -438,7 +448,7 @@ body.slate:not(.slate-sent) .composer-in textarea::placeholder { text-align: rig
 .new-below.only-arrow { width: var(--ctl); padding: 0; }
 .new-below[hidden] { display: none; }
 .col, .filter-bar, .new-below, .keys-hint { transition: opacity var(--m-slow) var(--m-ease), visibility var(--m-slow); }
-body.slate .chat { overflow-y: hidden; scrollbar-gutter: stable; }
+body.slate .chat { overflow-y: hidden; }
 body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.slate .filter-bar, body.slate .new-below, body.slate .keys-hint { opacity: 0; visibility: hidden; }
 
 /* The context bar (SPEC §7.4.40-42): 2 px under the message box, the topic's last line, scrolling with it; no label,
