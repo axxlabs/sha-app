@@ -3,7 +3,7 @@
 // The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
-import type { LiveContext, ModelHeld, RemoteUse, Stats, TokenRow } from "./client";
+import type { HeatBar, LiveContext, ModelHeld, RemoteUse, Stats, Thermal, TokenRow } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
 import { modelName, modelRows } from "./stats";
 
@@ -97,6 +97,38 @@ function stepCharts(points: StepPoint[]): HTMLElement {
   return section(`Last ${HISTORY_STEPS} steps`, ...[...models.values()].map(stepChart));
 }
 
+const HEAT_LOW = 20;
+const HEAT_HIGH = 100;
+const HEAT_H = 40;
+
+function heatChart(name: string, series: string, bars: HeatBar[], hour: number): HTMLElement {
+  const w = bars.length;
+  const y = (v: number) => Math.round(((HEAT_HIGH - Math.max(HEAT_LOW, Math.min(HEAT_HIGH, v))) * HEAT_H) / (HEAT_HIGH - HEAT_LOW));
+  const chart = svg("svg", { width: w, height: HEAT_H, viewBox: `0 0 ${w} ${HEAT_H}`, class: `heat-chart ${series}`, "shape-rendering": "crispEdges", "aria-hidden": "true" });
+  for (const v of [HEAT_HIGH, (HEAT_LOW + HEAT_HIGH) / 2, HEAT_LOW]) chart.append(svg("rect", { x: 0, y: Math.min(y(v), HEAT_H - 1), width: w, height: 1, class: "grid" }));
+  const day = (i: number) => new Date((hour - w + 1 + i) * 3_600_000).getDate();
+  bars.forEach((_, i) => {
+    if (i && day(i) !== day(i - 1)) chart.append(svg("line", { x1: i + 0.5, x2: i + 0.5, y1: 0, y2: HEAT_H, class: "day" }));
+  });
+  bars.forEach((b, i) => {
+    if (!b) return;
+    const top = Math.min(y(b[1]), HEAT_H - 1);
+    chart.append(svg("rect", { x: i, y: top, width: 1, height: Math.max(1, y(b[0]) - top), class: "bar" }));
+  });
+  const peak = Math.max(...bars.map((b) => (b ? b[1] : -Infinity)));
+  const wrap = el("div", "heat-chart-wrap", chart, el("span", "heat-y tip-s", `${HEAT_HIGH}°`), el("span", "heat-y0 tip-s", `${HEAT_LOW}°`));
+  return el("div", "heat-model", el("div", "tip-legend", el("span", "", el("i", `tip-dot series ${series}`), `${name} · max ${peak}°C`)), wrap);
+}
+
+function thermalSection(t: Thermal | null): HTMLElement | null {
+  const parts = ([["CPU", "fill", t?.cpu], ["GPU", "hit", t?.gpu]] as [string, string, HeatBar[] | undefined][]).filter((p): p is [string, string, HeatBar[]] => !!p[2]);
+  if (!t || !parts.length) return null;
+  const hours = parts[0][2].length;
+  const time = el("div", "heat-time tip-s", el("span", "", `−${Math.round(hours / 24)} d`), el("span", "", "now"));
+  time.style.width = `${hours}px`;
+  return section("Temperature", ...parts.map(([name, series, bars]) => heatChart(name, series, bars, t.hour)), time);
+}
+
 export const PART_SHORT: Record<string, string> = {
   system: "System prompt",
   tools: "Tools",
@@ -170,7 +202,7 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
  * with the fit line of the model server. */
-export function statusTip(words: string, s: Stats | null, note: string): HTMLElement {
+export function statusTip(words: string, s: Stats | null, note: string, t: Thermal | null = null): HTMLElement {
   const providers = [...new Set((s?.remote ?? []).map((r) => r.provider))];
   const lines = ["End-to-end encrypted", ...(providers.length ? [`Remote: ${providers.join(", ")}`] : []), ...(note ? [note] : [])];
   const head = [el("div", "tip-title", words), ...lines.map((line) => el("div", "tip-sub", line))];
@@ -188,7 +220,7 @@ export function statusTip(words: string, s: Stats | null, note: string): HTMLEle
   const m = s.model;
   const model = m ? modelSection(m, s.gpu?.mem) : null;
   const remote = (s.remote ?? []).map(remoteSection);
-  return el("div", "tip-rich", ...head, ...[load, memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
+  return el("div", "tip-rich", ...head, ...[load, thermalSection(t), memory, model, ...remote].filter((x): x is HTMLElement => !!x && x.childElementCount > 1));
 }
 
 function remoteSection(r: RemoteUse): HTMLElement {

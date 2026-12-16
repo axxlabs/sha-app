@@ -4,7 +4,7 @@
 // The sha app (SPEC §7.4): your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
@@ -256,13 +256,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const link = { connected: false, computer: false };
   let loadLines: string[] = [];
   let lastStats: Stats | null = null;
+  let lastThermal: Thermal | null = null;
   const topicSeen = { open: false, elsewhere: false };
   const statusTip = () => {
     const state = !link.connected ? "connecting" : !link.computer ? "offline" : lastStats?.busy ? "working" : "online";
     statusBox.dataset.state = state === "connecting" || state === "offline" ? state : topicSeen.open ? (topicSeen.elsewhere ? "unread" : "") : lastStats?.busy ? "working" : "";
     const statusWords = `${identity.home} · ${state === "connecting" ? "connecting…" : state}`;
     const unreadWords = topicSeen.elsewhere ? "Unread in other topics" : "";
-    tip(statusBox, statusTipOf(statusWords, lastStats, unreadWords)); // drawn: bars, meters, one verdict (tips.ts)
+    tip(statusBox, statusTipOf(statusWords, lastStats, unreadWords, lastThermal)); // drawn: bars, meters, one verdict (tips.ts)
     statusBox.setAttribute("aria-label", [`sha: ${statusWords}`, unreadWords, ...loadLines].filter(Boolean).join("; "));
   };
   statusTip();
@@ -678,6 +679,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (!computer) {
       loadLines = [];
       lastStats = null;
+      lastThermal = null;
     }
     statusTip();
     banner.toggleAttribute("hidden", !connected || computer);
@@ -842,6 +844,10 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     stats(s) {
       loadLines = [...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model, s.gpu?.mem) : []), ...(s.remote ?? []).map((r) => `${r.provider} ${r.model}: ${r.agents.join(", ")}`)];
       lastStats = s;
+      statusTip();
+    },
+    thermal(t) {
+      lastThermal = t;
       statusTip();
     },
     context(c) {

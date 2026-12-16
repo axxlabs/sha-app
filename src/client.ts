@@ -507,6 +507,23 @@ export function stats(raw: unknown): Stats {
   return out;
 }
 
+export type HeatBar = [number, number] | null;
+
+export interface Thermal {
+  hour: number;
+  cpu?: HeatBar[];
+  gpu?: HeatBar[];
+}
+
+export function thermal(raw: unknown): Thermal | null {
+  const m = (raw ?? {}) as Record<string, unknown>;
+  if (!num(m.hour)) return null;
+  const bars = (v: unknown) => (Array.isArray(v) ? v.map((b): HeatBar => (Array.isArray(b) && b.length === 2 && num(b[0]) && num(b[1]) ? [b[0], b[1]] : null)) : []);
+  const out: Thermal = { hour: m.hour };
+  for (const part of ["cpu", "gpu"] as const) if (bars(m[part]).some(Boolean)) out[part] = bars(m[part]);
+  return out;
+}
+
 /** A topic's latest model call, for its context bar (SPEC §7.4.40-42, §6.5 `context`): what the prompt
  * held (by part) of the window, and how the call went. Only `topic`, `tokens` and `window` are sure to be there. */
 export interface LiveContext {
@@ -676,6 +693,7 @@ export interface Events {
   step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4.37-39)
   fullResult?(part: FullResultPart): void;
   stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4.43)
+  thermal?(t: Thermal): void;
   context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4.40-42)
   usage?(topic: number, u: TokenRow[]): void;
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
@@ -971,6 +989,11 @@ export class Client {
       case "stats":
         this.on.stats(stats(msg));
         break;
+      case "thermal": {
+        const t = thermal(msg);
+        if (t) this.on.thermal?.(t);
+        break;
+      }
       case "browser_state": {
         const s = browserState(msg);
         if (s) this.on.browserState?.(s);
