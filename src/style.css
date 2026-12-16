@@ -181,10 +181,9 @@ svg { flex: none; }
 .bookmark.marked { color: var(--ink); }
 .bookmark.unread { color: var(--accent); }
 .bookmark.marked .ring, .bookmark.unread .ring { fill-opacity: 1; }
-@media (hover: hover) {
-  .fold :where(.bookmark[data-glyph="ring"]:not(.unread)) { opacity: 0; transition: opacity 2.5s ease-out; }
-  .fold .bookmark:hover, .fold .bookmark:focus-visible { opacity: 1; transition: none; }
-}
+.fold :where(.bookmark[data-glyph="ring"]:not(.unread)) { opacity: 0; transition: opacity 2.5s ease-out; }
+.fold .bookmark:focus-visible { opacity: 1; transition: none; }
+@media (hover: hover) { .fold .bookmark:hover { opacity: 1; transition: none; } }
 @media (pointer: coarse) {
   .bookmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }

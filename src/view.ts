@@ -453,7 +453,7 @@ export function chatView(d: ViewDeps) {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
       const fade = { duration: MARK_FADE_MS, easing: "ease-out" };
-      button.animate([{ offset: 0, color: "var(--ink)" }], fade);
+      button.animate([{ offset: 0, color: "var(--ink)", opacity: 1 }], fade);
       button.querySelector(".ring")?.animate([{ offset: 0, fillOpacity: 1 }], fade);
     };
     if (glyph.kind === "dots" || button.dataset.glyph !== glyph.kind) {
