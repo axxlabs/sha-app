@@ -354,57 +354,22 @@ export function chatView(d: ViewDeps) {
   /** sha works in topic t: it has a run that doesn't wait for the person (SPEC §3.3: the computer says so). */
   const works = (t: Topic) => !!t.run && t.run.waits !== "card";
 
-  /** The clock and its next wake, from the schedule alone (SPEC §4.1): whatever the topic's state. */
-  function clockIcon(t: Topic): HTMLElement | null {
-    if (!scheduledNow(t) || !t.schedule) return null;
-    const el = document.createElement("span");
-    el.className = "state-icon scheduled";
-    // A clock outline; the next wake in its tip (SPEC §7.4.13).
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    svg.innerHTML = '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'; // fixed markup, no data in it
-    el.append(svg);
-    const label = `Checks on its own · next ${nextTime(t.schedule.next)}`;
-    el.setAttribute("aria-label", label);
-    return tip(el, label);
+  function glyphOf(t: Topic): { kind: string; words: string } {
+    if (works(t)) return { kind: "dots", words: "sha is working on it" };
+    const behind = behindWords(t);
+    if (behind) return { kind: "bars", words: behind.icon };
+    if (scheduledNow(t) && t.schedule) return { kind: "clock", words: `Checks on its own · next ${nextTime(t.schedule.next)}` };
+    if (t.state === "failed") return { kind: "failed", words: "Couldn't be done" };
+    return { kind: "ring", words: "" };
   }
 
-  /** The one icon for a topic's state. */
-  function stateIcon(t: Topic): HTMLElement | null {
-    const span = (cls: string, text: string, label: string) => {
-      const el = document.createElement("span");
-      el.className = `state-icon ${cls}`;
-      el.textContent = text;
-      el.setAttribute("aria-label", label);
-      return tip(el, label);
-    };
-    if (t.needsInput) return clockIcon(t);
-    if (works(t)) {
-      const dots = span("running", "", "sha is working on it"); // the dots of "sha is working…", moving
-      // On the clock: the line is drawn again often, and a fresh element would start its blink over each time.
-      const at = Date.now() % 4000;
-      dots.append(
-        ...[0, 1, 2].map((i) => {
-          const dot = document.createElement("i");
-          dot.style.animationDelay = `${i * 300 - at}ms`;
-          return dot;
-        }),
-      );
-      return dots;
-    }
-    const behind = behindWords(t);
-    if (behind) {
-      // Two bars drawn in CSS: the ⏸ character shows as a coloured emoji on phones.
-      const bars = span("behind", "", behind.icon);
-      bars.append(document.createElement("i"), document.createElement("i"));
-      return bars;
-    }
-    const clock = clockIcon(t);
-    if (clock) return clock;
-    if (t.state === "done") return span("done", "\u2713", "Done");
-    if (t.state === "failed") return span("failed", "!", "Couldn't be done");
-    return null;
+  function glyphParts(kind: string): Node[] {
+    if (kind === "ring") return [Object.assign(icon(ICONS.dot), { classList: "ring" })];
+    if (kind === "clock") return [Object.assign(icon('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'), { classList: "clock" })];
+    if (kind === "failed") return [document.createTextNode("!")];
+    if (kind === "bars") return [document.createElement("i"), document.createElement("i")];
+    const at = Date.now() % 4000;
+    return [0, 1, 2].map((i) => Object.assign(document.createElement("i"), { style: `animation-delay: ${i * 300 - at}ms` }));
   }
 
   // The topic filter (SPEC §7.4.51-53): topic → how many of its items match; null when not filtering.
@@ -429,7 +394,10 @@ export function chatView(d: ViewDeps) {
         const title = line.querySelector<HTMLElement>(".title");
         return !!title && reveal(title); // it all shows already: a click opens
       });
-      el.onclick = toggle; // not after a long press that showed the title (dom.ts longPress)
+      el.onclick = (e) => {
+        if ((e as PointerEvent).pointerType === "touch" && (e.target as Element).closest("time")) return;
+        toggle();
+      };
       el.onkeydown = (e) => {
         if (e.target === el && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
@@ -438,10 +406,7 @@ export function chatView(d: ViewDeps) {
       };
       lines.set(t.n, el);
     }
-    const state = stateIcon(t);
-    const slot = document.createElement("span");
-    slot.className = "st";
-    if (state) slot.append(state);
+    const glyph = glyphOf(t);
     const title = document.createElement("span");
     title.className = "title";
     const titleText = document.createElement("span"); // what scrolls on a long press
@@ -451,12 +416,12 @@ export function chatView(d: ViewDeps) {
     time.textContent = lastTime(t.last, Date.now() / 1000);
     const hits = matches?.get(t.n) ?? 0;
     const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
-    const mark = marker(t);
-    place(el, [...(mark ? [mark] : []), title, ...count, time, slot]);
+    const mark = marker(t, glyph);
+    place(el, [...(mark ? [mark] : []), title, ...count, time]);
     el.classList.toggle("waiting", t.needsInput);
     // The card's question is in the row's name; the row itself stays one line (2026-12-07).
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
-    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${t.unseen.length ? " · New" : ""}${question}`);
+    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${glyph.words ? ` · ${glyph.words}` : ""}${t.unseen.length ? " · New" : ""}${question}`);
     return el;
   }
 
@@ -464,18 +429,19 @@ export function chatView(d: ViewDeps) {
     const el = document.createElement("button");
     el.type = "button";
     el.className = "bookmark";
-    el.append(icon(ICONS.dot));
+    el.dataset.glyph = "ring";
+    el.append(...glyphParts("ring"));
     return el;
   }
 
-  function markLabel(button: HTMLButtonElement, t: Topic): void {
-    const label = t.marked ? "Remove mark" : "Mark topic";
+  function markLabel(button: HTMLButtonElement, t: Topic, words = ""): void {
+    const label = `${t.marked ? "Remove mark" : "Mark topic"}${words ? ` · ${words}` : ""}`;
     if (button.dataset.tip === label) return;
     button.setAttribute("aria-label", label);
     tip(button, label, { press: true });
   }
 
-  function marker(t: Topic): HTMLButtonElement | null {
+  function marker(t: Topic, glyph: { kind: string; words: string }): HTMLButtonElement | null {
     if (!d.mark || !t.n) return null;
     let el = markers.get(t.n);
     if (!el) {
@@ -486,10 +452,16 @@ export function chatView(d: ViewDeps) {
     button.onclick = (e) => {
       e.stopPropagation();
       d.mark?.(t.n, !t.marked);
-      button.firstElementChild?.animate([{ offset: 0, fill: "var(--ink)", fillOpacity: 1 }], { duration: MARK_FADE_MS, easing: "ease-out" });
+      const fade = { duration: MARK_FADE_MS, easing: "ease-out" };
+      button.animate([{ offset: 0, color: "var(--ink)" }], fade);
+      button.querySelector(".ring")?.animate([{ offset: 0, fillOpacity: 1 }], fade);
     };
+    if (glyph.kind === "dots" || button.dataset.glyph !== glyph.kind) {
+      button.dataset.glyph = glyph.kind;
+      button.replaceChildren(...glyphParts(glyph.kind));
+    }
     button.classList.toggle("unread", t.unseen.length > 0);
-    markLabel(button, t);
+    markLabel(button, t, glyph.words);
     return button;
   }
 
