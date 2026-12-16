@@ -653,15 +653,14 @@ select option { background: var(--bg); color: var(--ink); }
 .report-draft { white-space: pre-wrap; word-break: break-word; font: calc(13px * var(--f))/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   background: var(--soft); border: 0; padding: var(--s3); max-height: 40vh; overflow: auto; margin: 0; }
 [hidden] { display: none !important; }
-/* Colour (SPEC §7.4): one slider; its track is the stops themselves, as they show in the appearance (settings.ts
-   --track), on a hairline; the thumb is the chosen accent, ringed in the page's background. Chrome and Firefox alike. */
-input.hue { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 8px 0; padding: 0; background: transparent; cursor: pointer; }
-input.hue::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: var(--track, var(--fill)); box-shadow: inset 0 0 0 1px var(--line); }
-input.hue::-moz-range-track { height: 12px; border-radius: 6px; background: var(--track, var(--fill)); box-shadow: inset 0 0 0 1px var(--line); }
-input.hue::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -8px; border-radius: 50%; background: var(--accent);
-  border: 3px solid var(--bg); box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgba(0,0,0,.35); }
-input.hue::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid var(--bg);
-  box-shadow: 0 0 0 1px var(--line), 0 1px 4px rgba(0,0,0,.35); }
+input.hue { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
+input.hue:focus-visible { outline: none; }
+input.hue::-webkit-slider-runnable-track { height: 2px; border: 0; background: var(--track, var(--line)); }
+input.hue::-moz-range-track { height: 2px; border: 0; background: var(--track, var(--line)); }
+input.hue::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: none; }
+input.hue::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: none; }
+input.hue:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+input.hue:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 input.hue::-moz-range-progress { background: transparent; }
 .warn-box { border-top: 1px solid var(--warn); border-bottom: 1px solid var(--warn); padding: var(--s3) 0; display: flex; flex-direction: column; gap: var(--s2); }
 .warn-box p { margin: 0; color: var(--warn); }
@@ -672,15 +671,7 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .segmented button[aria-checked="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
 .trust { display: flex; align-items: center; gap: 4px; font-size: calc(13px * var(--f)); font-weight: 600; }
 /* Open links: the choice under its label */
-.row.col-row { flex-direction: column; align-items: stretch; border-bottom: 0; }
 /* Settings → Model: a row per model, its radio, Download, or progress and Cancel on the right */
-.model-row > span:first-child { flex: 1; min-width: 0; }
-.model-row .btn { flex: none; white-space: nowrap; }
-.model-progress { display: flex; align-items: center; gap: var(--s2); flex: none; }
-.cache-head { display: flex; justify-content: space-between; gap: var(--s2); }
-.segmented.two { grid-template-columns: repeat(2, 1fr); }
-.model-key input { flex: 1; min-width: 0; min-height: var(--ctl); font-size: 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); }
-.model-key .model-progress { flex: 1; }
 .note-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--s3) 0; display: flex; flex-direction: column; gap: var(--s2); }
 .note-box p { margin: 0; }
 /* Prompt (prompt.ts, SPEC §7.4): the person's three texts, each a field with its count and Save. */
@@ -731,7 +722,6 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 .row.account .address.reveal { text-overflow: clip; }
 .row.account .address.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
 @media (prefers-reduced-motion: reduce) { .row.account .address.reveal > span { animation: none; } }
-.row.account .btn { flex: none; white-space: nowrap; }
 /* Add Google account (connect.ts): the services, two numbered steps, Cancel and Finish on the right */
 .connect .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .connect .chips button { min-height: var(--pill); border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 18px;
@@ -761,35 +751,45 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
 /* What sha sends (prompt.ts): the prompt as the model receives it, in a scrolling box of its own. */
 .prompt-view { margin: 0; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(12px * var(--f)) / 1.45 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; padding: var(--s2); }
 .settings { gap: var(--s8); }
+.settings > header::after { content: ""; position: absolute; inset-inline: 0; top: 100%; height: var(--s3); background: linear-gradient(var(--bg), transparent); pointer-events: none; }
 .settings section { gap: 0; }
-.settings section > h4 { padding-bottom: var(--s1); }
-.settings .row.col-row { border-bottom: 1px solid var(--line); }
-.settings .row:not(:has(~ :not([hidden]))), .settings .row:has(+ .foot), .settings .group:has(+ .foot) > .row:last-child { border-bottom: 0; }
-.settings .group:has(~ :not([hidden]):not(.foot)) > .row:last-child { border-bottom: 1px solid var(--line); }
-.settings .foot { padding-top: var(--s2); border-top: 1px solid var(--line); }
-.settings .foot code { font: inherit; background: var(--soft); padding: 1px 4px; }
-.settings .value { color: var(--muted); font-size: calc(15px * var(--f)); }
-.settings .row > .segmented { border-bottom: 0; width: 216px; }
-.settings .row > .segmented.two { width: 232px; }
-.settings .row > .segmented button { padding: 0; }
-.settings .row > input.hue { width: 216px; margin: 0; }
-.settings .row.col-row > input.hue { width: 100%; margin: var(--s1) 0 0; }
-.settings .row > .cut, .settings .acts .cut, .settings .under .cut { min-width: 44px; text-align: right; color: var(--ink); font-weight: 600; }
-.settings .acts { display: flex; gap: var(--s4); }
-.settings .cut.danger { width: 100%; min-height: var(--ctl); text-align: left; color: var(--warn); }
-.settings .cut.danger:disabled { color: var(--muted); cursor: default; }
-.settings select { min-width: 44px; text-align: right; }
-.settings label.row { cursor: pointer; }
-.settings .row small.wait, .settings .row small.told { color: var(--ink); }
-.settings .row small.wait::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
-.settings .row small.warn { color: var(--warn); }
-.settings .under { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s1); }
-.settings .under progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--accent); }
-.settings .under small { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.settings details.fold > summary { justify-content: space-between; min-height: calc(var(--row) + 8px); font-size: calc(15px * var(--f)); border-bottom: 1px solid var(--line); }
-.settings details.fold > summary > span:first-child { flex: 1; }
+.settings h4 { font-weight: 400; letter-spacing: 0; padding-bottom: var(--s1); }
+.settings .row { min-height: var(--row); padding: 0; border: 0; gap: var(--s4); }
+.settings .row:has(small:not([hidden])) { padding-block: var(--s2); }
+.settings .row small { line-height: 1.4; }
+.settings .value, .settings select, .settings code.fp { color: var(--muted); }
+.settings select { min-width: 44px; text-align: end; }
+.settings code.fp { font-weight: 400; }
+.settings .foot { padding-top: var(--s2); }
+.settings .foot code { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+.settings .do, .settings .cut, .settings .opts button { flex: none; min-width: 44px; min-height: var(--ctl); border: 0; background: none; font-size: calc(15px * var(--f)); color: var(--muted);
+  cursor: pointer; transition: color var(--m-calm) var(--m-ease); }
+.settings .do, .settings .cut { padding: 0; text-align: end; }
+.settings .row > span > .cut:first-child { text-align: start; }
+.settings .do:focus-visible, .settings .do:active, .settings .opts button:active, .settings .opts button[aria-checked="true"] { color: var(--ink); }
+.settings .opts button[aria-checked="true"] { font-weight: 600; }
+@media (hover: hover) { .settings .do:hover, .settings .opts button:hover { color: var(--ink); } }
+.settings :is(.do, .cut, .opts button, select):disabled { opacity: .45; cursor: default; }
+.settings .opts { flex: none; display: flex; margin-inline-end: calc(-1 * var(--s2)); }
+.settings .opts button { padding: 0 var(--s2); border-radius: 6px; }
+.settings .acts { flex: none; display: flex; align-items: center; gap: var(--s4); }
+.settings .row.key input { width: 148px; min-width: 0; min-height: var(--ctl); padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font-size: 16px; }
+.settings .row.key input[type="number"] { width: 64px; }
+.settings .wait::before, .settings .bad::before, .settings .inuse::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 6px;
+  border-radius: 50%; vertical-align: 1px; background: var(--accent); }
+.settings .bad { color: var(--ink); }
+.settings .bad::before { background: var(--warn); }
+.settings .row.model { position: relative; }
+.settings .bar { position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--fill); }
+.settings .bar i { display: block; height: 100%; background: var(--accent); transition: width var(--m-slow) var(--m-ease); }
+.settings .row > input.hue { width: 216px; }
 .settings details.fold[open] { gap: 0; }
-.settings details.fold[open] > :not(summary) { margin-left: var(--s4); }
-.settings details.fold[open] > .foot { border-top: 0; padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
-.settings .models > details.fold:not(:has(~ details:not([hidden]))):not([open]) > summary { border-bottom: 0; }
-.settings > header::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--s3); background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+.settings details.fold > summary { min-height: var(--row); font-size: calc(15px * var(--f)); }
+.settings details.fold > summary > span:first-child { flex: 1; }
+.settings details.fold > summary::after, .settings details.fold[open] > summary::after { content: "›" / ""; transition: transform var(--m-calm) var(--m-ease); }
+.settings details.fold[open] > summary::after { transform: rotate(90deg); }
+.settings details.fold > .in { margin-block-end: var(--s2); padding-inline-start: var(--s3); border-inline-start: 1px solid var(--line); }
+.settings details.fold[open] > .in { animation: settle var(--m-calm) var(--m-ease); }
+@keyframes settle { from { opacity: 0; transform: translateY(calc(-1 * var(--m-rise))); } }
+[dir="rtl"] .settings details.fold > summary::after { transform: scaleX(-1); }
+[dir="rtl"] .settings details.fold[open] > summary::after { transform: scaleX(-1) rotate(90deg); }

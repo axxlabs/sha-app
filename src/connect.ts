@@ -3,7 +3,7 @@
 // Settings → Connections → Add (SPEC §3.4.42-45): the person connects their own Google account. The
 // computer makes the sign-in link; after Google, the phone lands on a page that doesn't load (127.0.0.1), and its
 // address is pasted back here. The app only ever gets the link and the address, never a token.
-import { ICONS, h, icon, openSheet, row, say, tip } from "./dom";
+import { ICONS, action, h, icon, openSheet, row, say, tip } from "./dom";
 import { externalUrl, platform, standalone } from "./links";
 
 /** Google's services, as `sha mail connect --services` names them, in its order; all three by default. */
@@ -39,7 +39,7 @@ const status = () => h("p", { class: "fine", role: "status", hidden: "" });
 /** The last row of Settings → Connections: "Google account" with Add, which opens the sign-in sheet. `name`: the
  * person, for the computer's command an older sha needs. */
 export function connectView(send: Send, name: string) {
-  const add = h("button", { class: "btn", type: "button" }, "Add");
+  const add = action("Add");
   tip(add, "Sign in with Google. Mail stays between Google and the computer.", { press: true });
   const note = h("small", {}, "Gmail · Calendar · Drive");
   const after = status(); // why a sign-in ended, under the row whose Add starts the next one

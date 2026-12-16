@@ -29,6 +29,47 @@ export function say(el: HTMLElement, text: string): void {
   el.hidden = !text;
 }
 
+export const OFF_ON: { id: "off" | "on"; name: string }[] = [
+  { id: "off", name: "Off" },
+  { id: "on", name: "On" },
+];
+
+export type Words = HTMLElement & { set(id: string): void; enable(on: boolean): void };
+
+export function words<T extends string>(label: string, options: { id: T; name: string }[], current: T, pick: (id: T) => unknown): Words {
+  const buttons = options.map((o) => h("button", { type: "button", role: "radio", value: o.id }, o.name));
+  const el = h("span", { class: "opts", role: "radiogroup", "aria-label": label }, ...buttons) as Words;
+  el.set = (id) => {
+    for (const b of buttons) {
+      b.setAttribute("aria-checked", String(b.value === id));
+      b.tabIndex = b.value === id ? 0 : -1;
+    }
+  };
+  el.enable = (on) => {
+    for (const b of buttons) b.disabled = !on;
+  };
+  for (const b of buttons)
+    b.onclick = () => {
+      if (b.getAttribute("aria-checked") === "true") return;
+      el.set(b.value);
+      void pick(b.value as T);
+    };
+  el.onkeydown = (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + step + buttons.length) % buttons.length];
+    next.focus();
+    next.click();
+  };
+  el.set(current);
+  return el;
+}
+
+export function action(text: string, removes = false): HTMLButtonElement {
+  return h("button", { class: removes ? "cut" : "do", type: "button" }, text);
+}
+
 export function arrange(parent: HTMLElement, want: Node[]): void {
   let cur = parent.firstChild;
   for (const n of want) {

@@ -3,7 +3,7 @@
 import { APPEARANCES, SIZES, applyTheme, stopFor } from "./themes";
 import { STOPS, track } from "./hue";
 import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, type Settings, cacheDays, shortFingerprint } from "./client";
-import { BUILD, ICONS, ask, h, icon, line, longPress, openSheet, reveal, row, say, tell } from "./dom";
+import { BUILD, ICONS, OFF_ON, action, ask, h, icon, line, longPress, openSheet, reveal, row, say, tell, words } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
 import { OFFLINE, modelsView } from "./models";
@@ -26,28 +26,9 @@ export interface SettingsUi {
 
 const OFFLINE_TRY_LATER = `${OFFLINE} Try again later.`;
 
-function tabs<T extends string>(label: string, choices: { id: T; name: string }[], chosen: T, pick: (id: T) => void): HTMLElement {
-  const el = h("div", { class: choices.length === 2 ? "segmented two" : "segmented", role: "radiogroup", "aria-label": label });
-  for (const c of choices) {
-    const b = h("button", { type: "button", role: "radio", "aria-checked": String(c.id === chosen) }, c.name);
-    b.onclick = () => {
-      for (const o of el.children) o.setAttribute("aria-checked", String(o === b));
-      pick(c.id);
-    };
-    el.append(b);
-  }
-  return el;
-}
-
-const checkbox = (label: string, on: boolean) => {
-  const box = h("input", { type: "checkbox", "aria-label": label }) as HTMLInputElement;
-  box.checked = on;
-  return box;
-};
 const small = (text: string) => h("small", {}, text);
 const section = (title: string, ...children: Node[]) => h("section", {}, h("h4", {}, title), ...children);
 const foot = (...children: (Node | string)[]) => h("p", { class: "fine foot" }, ...children);
-const cut = (text: string) => h("button", { class: "cut", type: "button" }, text);
 
 function seenWords(epoch: number): string {
   if (!epoch) return "Not seen yet";
@@ -63,12 +44,12 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   };
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
 
-  const theme = tabs("Theme", APPEARANCES, client.settings.appearance ?? "auto", async (id) => {
+  const theme = words("Theme", APPEARANCES, client.settings.appearance ?? "auto", async (id) => {
     applyTheme(client.settings.theme, id, client.settings.size);
     await save({ appearance: id });
     paintSlider();
   });
-  const sizes = tabs("Text size", SIZES, client.settings.size ?? "large", async (id) => {
+  const sizes = words("Text size", SIZES, client.settings.size ?? "large", async (id) => {
     applyTheme(client.settings.theme, client.settings.appearance, id);
     await save({ size: id });
   });
@@ -85,12 +66,16 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   slider.oninput = () => applyTheme(slider.value, client.settings.appearance, client.settings.size);
   slider.onchange = () => save({ theme: slider.value });
 
-  const notify = checkbox("Notifications", !!client.settings.notifications);
-  const notifyNote = line("warn");
-  const enterSends = checkbox("Send with Enter", !!client.settings.enterSends);
-  enterSends.onchange = () => save({ enterSends: enterSends.checked });
+  const onOff = (on: unknown) => (on ? "on" : "off");
+  const notify = words("Notifications", OFF_ON, onOff(client.settings.notifications), async (id) => {
+    say(notifyNote, "");
+    await (id === "on" ? turnOn() : turnOff());
+    notify.set(onOff(client.settings.notifications));
+  });
+  const notifyNote = line("bad");
+  const enterSends = words("Send with Enter", OFF_ON, onOff(client.settings.enterSends), (id) => save({ enterSends: id === "on" }));
   const linksApply = standalone() && platform(navigator.userAgent, navigator.maxTouchPoints) !== "other";
-  const links = tabs(
+  const links = words(
     "Links",
     [
       { id: "app" as const, name: "In the app" },
@@ -102,7 +87,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
 
   const keep = h("select", { "aria-label": "Keep history", disabled: "" }) as HTMLSelectElement;
   for (const [days, label] of HISTORY_CHOICES) keep.append(h("option", { value: days === null ? "forever" : String(days) }, label));
-  const keepNote = line("warn");
+  const keepNote = line("bad");
   const keptFoot = foot();
   const showKeep = (days: number | null | undefined) => {
     if (days === undefined) return;
@@ -111,8 +96,8 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     keptFoot.textContent = `Kept on the computer. This device keeps the last ${kept === 1 ? "day" : `${kept} days`}; older messages load on scrolling up.`;
   };
   showKeep(client.settings.historyDays);
-  const clearHistory = h("button", { class: "cut danger", type: "button" }, "Clear chat history…");
-  const clearNote = line("warn");
+  const clearHistory = action("Clear chat history…", true);
+  const clearNote = line("bad");
 
   const connections = h("div", { class: "group" });
   const connect = connectView((m) => client.send(m), client.identity.name);
@@ -122,7 +107,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   const waiting = section("On the computer", h("p", { class: "fine" }, client.computer ? "Loading…" : `${OFFLINE} History, accounts, model and devices need it.`));
   const history = section("History", row("Keep history", keep, keepNote), row(clearHistory, null, clearNote), keptFoot);
   const accounts = section("Accounts", connections, connect.el);
-  const model = section("Model", models.el, foot("Shared by the household. The first reply after a change is slower."));
+  const model = h("section", {}, models.el);
   const devicesSection = section("Devices", devices);
   for (const s of [history, accounts, model, devicesSection]) s.hidden = true;
   const arrived = (s: HTMLElement) => {
@@ -208,11 +193,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     await (await reg?.pushManager.getSubscription())?.unsubscribe();
     await setNotifications(false, null);
   };
-  notify.onchange = async () => {
-    say(notifyNote, "");
-    await (notify.checked ? turnOn() : turnOff());
-    notify.checked = !!client.settings.notifications;
-  };
 
   const unpair = async () => {
     if (!(await ask("Unpair this device? Its keys and cached messages are deleted. Pairing again needs a new QR code.", "Unpair"))) return;
@@ -255,7 +235,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       arrived(accounts);
       const names = Object.fromEntries(SERVICES);
       const rows = emails.map((email) => {
-        const btn = cut("Disconnect");
+        const btn = action("Disconnect", true);
         btn.onclick = async () => {
           if (!(await ask(`Disconnect ${email}? sha loses its mail and calendar until it is connected again.`, "Disconnect"))) return;
           btn.disabled = true;
@@ -279,7 +259,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       arrived(devicesSection);
       devices.replaceChildren(
         ...list.map((d) => {
-          const b = cut(d.this ? "Unpair" : "Remove");
+          const b = action(d.this ? "Unpair" : "Remove", true);
           b.onclick = d.this
             ? unpair
             : async () => {

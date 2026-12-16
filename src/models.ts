@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 import type { ModelChoice, ModelDownload, ModelListing, RemoteListing } from "./client";
-import { h, line, row, say } from "./dom";
+import { OFF_ON, action, h, line, row, say, words } from "./dom";
 
 const GB = 1e9;
 
@@ -15,8 +15,7 @@ const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
 const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
 const IDLE_WAITS = "Changes when sha is idle.";
-const CACHE_STEP = 256;
-const FIT: Record<string, [kind: string, text: string]> = { slow: ["", "May be slow on this computer."], wont_fit: ["warn", "Probably won't fit this computer."] };
+const FIT: Record<string, [kind: string, text: string]> = { slow: ["", "May be slow on this computer."], wont_fit: ["bad", "Probably won't fit this computer."] };
 export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model", "bad_remote_context", "bad_agent_steps"];
 const LOCAL = "local";
 const CONTEXT_HELP = "Larger: longer topics. Each step costs more.";
@@ -46,20 +45,24 @@ export interface ModelsView {
 }
 
 const small = (text: string, kind = "") => h("small", { class: kind }, text);
-const action = (kind: string, text: string, act: () => void) => {
-  const b = h("button", { class: kind, type: "button" }, text);
-  b.onclick = act;
+const act = (text: string, removes: boolean, fn: (b: HTMLButtonElement) => void) => {
+  const b = action(text, removes);
+  b.onclick = () => fn(b);
   return b;
 };
-const fill = (pick: HTMLSelectElement, values: number[], value: string, disabled: boolean) => {
-  if (pick.dataset.values !== String(values)) {
-    pick.dataset.values = String(values);
-    pick.replaceChildren(...values.map((n) => h("option", { value: String(n) }, String(n))));
+const fill = (pick: HTMLSelectElement, options: [value: string, label: string][], value: string, disabled: boolean) => {
+  if (pick.dataset.options !== JSON.stringify(options)) {
+    pick.dataset.options = JSON.stringify(options);
+    pick.replaceChildren(...options.map(([v, label]) => h("option", { value: v }, label)));
   }
   if (pick.value !== value) pick.value = value;
   if (pick.disabled !== disabled) pick.disabled = disabled;
 };
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => String(from + i)).map((n): [string, string] => [n, n]);
+const cacheChoices = (max: number, chosen: number) =>
+  [...new Set([...Array.from({ length: Math.floor(max / 1024) + 1 }, (_, n) => n * 1024), chosen])].sort((a, b) => a - b).map((mib): [string, string] => [String(mib), ramGb(mib)]);
+
+const opened = new Set<string>();
 
 export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean>): ModelsView {
   const notes = new Map<string, string>();
@@ -70,9 +73,9 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   let last: ModelListing | null = null;
   let drawnRemote = "";
 
-  const said = (key: string) => (notes.has(key) ? [small(notes.get(key)!, "warn")] : []);
+  const said = (key: string) => (notes.has(key) ? [small(notes.get(key)!, "bad")] : []);
   const noteLine = (key: string) => {
-    const el = line("warn");
+    const el = line("bad");
     lines.set(key, el);
     return el;
   };
@@ -86,46 +89,69 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     }
   };
 
-  const rows = h("div", { class: "group", role: "radiogroup", "aria-label": "Model" });
+  const rows = h("div", { role: "group", "aria-label": "Model" });
 
-  const inRam = h("input", { type: "checkbox", "aria-label": "Read images in RAM" }) as HTMLInputElement;
+  const inRam = words("Read images in RAM", OFF_ON, "off", (id) => {
+    inRam.enable(false);
+    void go("vision", { t: "model_vision", vision: id === "on" ? "ram" : "card" });
+  });
   const visionWaits = small(IDLE_WAITS, "wait");
   const vision = row("Read images in RAM", inRam, small("Frees VRAM for the model. Images read slower."), visionWaits, noteLine("vision"));
-  inRam.onchange = () => {
-    inRam.disabled = true;
-    void go("vision", { t: "model_vision", vision: inRam.checked ? "ram" : "card" });
-  };
 
-  const cacheSlider = h("input", { type: "range", class: "hue", min: "0", step: String(CACHE_STEP), "aria-label": "Prompt cache" }) as HTMLInputElement;
-  const cacheValue = h("span", { class: "value" });
+  const cachePick = h("select", { "aria-label": "Prompt cache" }) as HTMLSelectElement;
   const cacheWaits = small(IDLE_WAITS, "wait");
-  const cache = row(h("span", { class: "cache-head" }, "Prompt cache", cacheValue), cacheSlider, small("Larger: fewer long waits before a reply."), cacheWaits, noteLine("cache"));
-  cache.classList.add("col-row");
-  cacheSlider.oninput = () => {
-    cacheValue.textContent = ramGb(Number(cacheSlider.value));
-  };
-  cacheSlider.onchange = () => {
-    cacheSlider.disabled = true;
-    void go("cache", { t: "model_cache", cache: Number(cacheSlider.value) });
-  };
-
+  const cache = row("Prompt cache", cachePick, small("Larger: fewer long waits before a reply."), cacheWaits, noteLine("cache"));
   const counts = h("select", { "aria-label": "Requests at once" }) as HTMLSelectElement;
   const slotsWaits = small(IDLE_WAITS, "wait");
   const slots = row("Requests at once", counts, small("Each takes VRAM for its own context."), slotsWaits, noteLine("slots"));
   const stepPick = h("select", { "aria-label": "Agent step limit" }) as HTMLSelectElement;
   const steps = row("Agent step limit", stepPick, small("More: longer tasks, longer waits."), noteLine("steps"));
+  for (const [pick, key, frame] of [
+    [cachePick, "cache", () => ({ t: "model_cache", cache: Number(cachePick.value) })],
+    [counts, "slots", () => ({ t: "model_slots", slots: counts.value })],
+    [stepPick, "steps", () => ({ t: "model_agent_steps", steps: Number(stepPick.value) })],
+  ] as const)
+    pick.onchange = () => {
+      pick.disabled = true;
+      void go(key, frame());
+    };
 
+  const fold = (label: string, value: HTMLElement, ...inside: Node[]) => {
+    const d = h("details", { class: "fold" }, h("summary", {}, h("span", {}, label), value), h("div", { class: "in" }, ...inside)) as HTMLDetailsElement;
+    d.open = opened.has(label);
+    d.ontoggle = () => (d.open ? opened.add(label) : opened.delete(label));
+    return d;
+  };
   const remoteState = h("span", { class: "value" });
-  const remoteRows = h("div", { class: "group" });
-  const remote = h(
-    "details",
-    { class: "fold" },
-    h("summary", {}, h("span", {}, "Remote models"), remoteState),
-    remoteRows,
-    h("p", { class: "fine foot" }, "An agent on a remote model sends everything it reads to the provider."),
-  );
-  const advanced = h("details", { class: "fold" }, h("summary", {}, h("span", {}, "Advanced")), vision, cache, slots, steps);
-  const el = h("div", { class: "models" }, rows, remote, advanced);
+  const remoteRows = h("div", {});
+  const contextRows = h("div", {});
+  const remote = fold("Remote models", remoteState, remoteRows, steps, contextRows, h("p", { class: "fine foot" }, "An agent on a remote model sends everything it reads to the provider."));
+  const modelState = h("span", { class: "value", "aria-live": "polite" });
+  const el = fold("Model", modelState, rows, vision, cache, slots, remote, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower."));
+  let problemShown = "";
+
+  function summarize(m: ModelListing) {
+    const name = (id?: string) => m.choices.find((c) => c.id === id)?.name;
+    const d = m.download;
+    const waits = [m.vision, m.cache, m.slots].some((x) => x?.want !== undefined && x.want !== x.value);
+    const first = (text: string) => text.split(". ")[0].replace(/\.$/, "");
+    const problem = m.load?.state === "failed" ? "Couldn't load" : d?.state === "error" ? first(downloadError(d.code ?? "")) : !name(m.current) ? "None" : notes.size ? first([...notes.values()][0]) : "";
+    const [kind, words, more] = problem
+      ? ["bad", problem, ""]
+      : m.load?.state === "loading"
+        ? ["wait", `Trying ${name(m.load.model) ?? ""}…`, ""]
+        : d?.state === "checking"
+          ? ["wait", "Checking…", ""]
+          : d
+            ? ["wait", "Downloading", ` ${Math.floor((100 * d.done) / (d.total || 1))}%`]
+            : waits
+              ? ["wait", IDLE_WAITS.replace(/\.$/, ""), ""]
+              : ["", name(m.current) ?? "", ""];
+    modelState.className = `value ${kind}`;
+    modelState.replaceChildren(words, ...(more ? [h("span", { "aria-hidden": "true" }, more)] : []));
+    if (problem && problem !== problemShown) el.open = true;
+    problemShown = problem;
+  }
 
   function modelRow(c: ModelChoice, m: ModelListing): HTMLElement {
     const d = m.download?.model === c.id ? m.download : undefined;
@@ -136,84 +162,78 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     const fit = c.fit ? FIT[c.fit] : undefined;
     if (fit) under.push(small(fit[1], fit[0]));
     let control: Node | null = null;
+    let bar: Node | null = null;
+    const labelled = (b: HTMLButtonElement) => (b.setAttribute("aria-label", `${b.textContent} ${c.name}`), b);
     if (trying === c.id) {
       under.push(small("Trying…", "wait"));
-      const cancel = action("cut", "Cancel", () => {
-        cancel.disabled = true;
-        void go(c.id, { t: "model_set_cancel" });
-      });
-      control = cancel;
-    } else if (c.ready || c.id === m.current) {
-      const radio = h("input", { type: "radio", name: "sha-model", "aria-label": c.name }) as HTMLInputElement;
-      radio.checked = c.id === m.current;
-      radio.disabled = !c.ready || trying !== undefined;
-      radio.onchange = () => {
-        for (const r of rows.querySelectorAll("input")) r.disabled = true;
-        void go(c.id, { t: "model_set", model: c.id });
-      };
-      control = radio;
+      control = labelled(act("Cancel", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_set_cancel" }))));
+    } else if (c.id === m.current) control = h("span", { class: "value inuse" }, "In use");
+    else if (c.ready) {
+      const use = labelled(
+        act("Use", false, () => {
+          for (const b of rows.querySelectorAll("button")) b.disabled = true;
+          void go(c.id, { t: "model_set", model: c.id });
+        }),
+      );
+      use.disabled = trying !== undefined;
+      control = use;
     } else if (d && d.state === "checking") under.push(small("Checking…", "wait"));
     else if (d && d.state !== "error") {
-      const bar = h("progress", { max: String(d.total || 1), value: String(d.done), "aria-label": `${c.name} download` });
-      const cancel = action("cut", "Cancel", () => {
-        cancel.disabled = true;
-        void go(c.id, { t: "model_download_cancel" });
-      });
-      under.push(h("span", { class: "under" }, bar, small(`${(d.done / GB).toFixed(1)} of ${gb(d.total)}`), cancel));
-    } else if (c.size !== undefined) {
-      const download = action("btn", "Download", () => {
-        download.disabled = true;
-        void go(c.id, { t: "model_download", model: c.id });
-      });
-      control = download;
-    }
+      under.push(small(`${(d.done / GB).toFixed(1)} of ${gb(d.total)}`));
+      control = labelled(act("Cancel", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_download_cancel" }))));
+      const done = h("i", {});
+      done.style.width = `${Math.min(100, (100 * d.done) / (d.total || 1))}%`;
+      bar = h("span", { class: "bar", role: "progressbar", "aria-label": `${c.name} download`, "aria-valuemin": "0", "aria-valuemax": String(d.total || 1), "aria-valuenow": String(d.done) }, done);
+    } else if (c.size !== undefined) control = labelled(act("Download", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_download", model: c.id }))));
     const failed = m.load?.state === "failed" && m.load.model === c.id;
     const problem =
       notes.get(c.id) ??
       (failed ? `Couldn't load on this computer. ${m.load?.back ? `Back on ${name(m.load.back)}.` : "Choose another model."}` : d?.state === "error" ? downloadError(d.code ?? "", d) : offered && c.size === undefined ? OUTDATED : "");
-    if (problem) under.push(small(problem, "warn"));
+    if (problem) under.push(small(problem, "bad"));
     const r = row(c.name, control, ...under);
-    r.classList.add("model-row");
+    r.classList.add("model");
+    if (bar) r.append(bar);
     return r;
   }
 
   function keyRow(id: string, name: string, set: boolean): HTMLElement {
     const label = `${name} key`;
     if (set) {
-      const remove = action("cut", "Remove", () => {
-        remove.disabled = true;
-        void go(`key:${id}`, { t: "model_key", provider: id, key: "" });
-      });
-      const r = row(label, h("span", { class: "acts" }, action("cut", "Replace", () => r.replaceWith(keyRow(id, name, false))), remove), small("Set"), ...said(`key:${id}`));
+      const r = row(
+        label,
+        h("span", { class: "acts" }, act("Replace", false, () => r.replaceWith(keyRow(id, name, false))), act("Remove", true, (b) => ((b.disabled = true), void go(`key:${id}`, { t: "model_key", provider: id, key: "" })))),
+        small("Set"),
+        ...said(`key:${id}`),
+      );
       return r;
     }
     const entry = h("input", { type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": label }) as HTMLInputElement;
-    const save = action("btn", "Save", () => {
+    const save = act("Save", false, (b) => {
       const key = entry.value.trim();
       entry.value = "";
       if (!key) return;
-      save.disabled = true;
+      b.disabled = true;
       void go(`key:${id}`, { t: "model_key", provider: id, key });
     });
-    const r = row(label, h("span", { class: "model-progress" }, entry, save), ...said(`key:${id}`));
-    r.classList.add("col-row", "model-key");
+    const r = row(label, h("span", { class: "acts" }, entry, save), ...said(`key:${id}`));
+    r.classList.add("key");
     return r;
   }
 
   function contextRow(c: NonNullable<RemoteListing["context"]>): HTMLElement {
     remoteRange = `Between ${c.min}k and ${c.max}k.`;
     const entry = h("input", { type: "number", inputmode: "numeric", min: String(c.min), max: String(c.max), step: "1", value: String(c.value), "aria-label": "Context size in k" }) as HTMLInputElement;
-    const wrong = line("warn");
-    const save = action("btn", "Save", () => {
+    const wrong = line("bad");
+    const save = act("Save", false, (b) => {
       const k = Number(entry.value);
       say(wrong, Number.isInteger(k) && k >= c.min && k <= c.max ? "" : remoteRange);
       if (wrong.hidden && k !== c.value) {
-        save.disabled = true;
+        b.disabled = true;
         void go("context", { t: "model_remote_context", context: k });
       }
     });
-    const r = row("Context size", h("span", { class: "model-progress" }, entry, h("span", {}, "k"), save), small(CONTEXT_HELP), wrong, ...said("context"));
-    r.classList.add("col-row", "model-key");
+    const r = row("Context size", h("span", { class: "acts" }, entry, h("span", { class: "value" }, "k"), save), small(CONTEXT_HELP), wrong, ...said("context"));
+    r.classList.add("key");
     return r;
   }
 
@@ -222,7 +242,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     for (const [id, label] of choices) pick.append(h("option", { value: id }, label));
     if (!choices.some(([id]) => id === a.model)) pick.append(h("option", { value: a.model }, a.model));
     pick.value = a.model;
-    const toldLine = line("told");
+    const toldLine = line();
     say(toldLine, told.get(a.id) ?? "");
     pick.onchange = () => {
       const provider = choices.find(([id]) => id === pick.value)?.[2];
@@ -241,7 +261,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     if (sig === drawnRemote && !again) return;
     drawnRemote = sig;
     const choices: [string, string, string][] = [[LOCAL, "Local", ""], ...r.providers.flatMap((p) => p.models.map((x): [string, string, string] => [`${p.id}/${x.id}`, x.images ? x.name : `${x.name} (no images)`, p.name]))];
-    remoteRows.replaceChildren(...r.providers.map((p) => keyRow(p.id, p.name, p.key)), ...r.agents.map((a) => agentRow(a, choices)), ...(r.context ? [contextRow(r.context)] : []));
+    remoteRows.replaceChildren(...r.providers.map((p) => keyRow(p.id, p.name, p.key)), ...r.agents.map((a) => agentRow(a, choices)));
+    contextRows.replaceChildren(...(r.context ? [contextRow(r.context)] : []));
   }
 
   function show(m: ModelListing) {
@@ -254,17 +275,14 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
 
     vision.hidden = !m.vision;
     if (m.vision) {
-      inRam.checked = (m.vision.want ?? m.vision.value) === "ram";
-      inRam.disabled = loading;
+      inRam.set((m.vision.want ?? m.vision.value) === "ram" ? "on" : "off");
+      inRam.enable(!loading);
       visionWaits.hidden = m.vision.want === undefined || m.vision.want === m.vision.value;
     }
     cache.hidden = !m.cache;
     if (m.cache) {
       const chosen = m.cache.want ?? m.cache.value;
-      cacheSlider.max = String(m.cache.max);
-      cacheSlider.value = String(chosen);
-      cacheSlider.disabled = loading;
-      cacheValue.textContent = ramGb(chosen);
+      fill(cachePick, cacheChoices(m.cache.max, chosen), String(chosen), loading);
       cacheWaits.hidden = m.cache.want === undefined || m.cache.want === m.cache.value;
     }
     slots.hidden = !m.slots;
@@ -275,20 +293,11 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     const s = m.remote?.steps;
     steps.hidden = !s;
     if (s) fill(stepPick, range(s.min, s.max), String(s.value), false);
-    advanced.hidden = vision.hidden && cache.hidden && slots.hidden && steps.hidden;
-    for (const [key, el] of lines) say(el, notes.get(key) ?? "");
+    for (const [key, line] of lines) say(line, notes.get(key) ?? "");
+    summarize(m);
 
     rows.replaceChildren(...m.choices.map((c) => modelRow(c, m)));
   }
-
-  counts.onchange = () => {
-    counts.disabled = true;
-    void go("slots", { t: "model_slots", slots: counts.value });
-  };
-  stepPick.onchange = () => {
-    stepPick.disabled = true;
-    void go("steps", { t: "model_agent_steps", steps: Number(stepPick.value) });
-  };
 
   return {
     el,
