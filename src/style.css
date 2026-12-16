@@ -234,10 +234,11 @@ svg { flex: none; }
 .act .tick { margin: 0; text-align: center; font-size: calc(13px * var(--f)); color: var(--faint); }
 .act.failed > .tick { color: var(--warn); }
 /* The control of a folded group: as quiet as the lines, 24 px in the text, a 44 px target. */
-.act-more { align-self: flex-start; display: grid; grid-template-columns: 18px auto; column-gap: 8px; align-items: center;
+.act-more { align-self: flex-start; max-width: 100%; display: grid; grid-template-columns: 18px minmax(0, auto); column-gap: 8px; align-items: center;
   min-height: var(--ctl); margin-bottom: calc((24px * var(--f) - var(--ctl)) / 2); padding: 0; border: 0; background: none; font-size: calc(15px * var(--f)); line-height: calc(24px * var(--f));
   color: var(--muted); text-align: left; cursor: pointer; }
 .topic-box > * + .act-more { margin-top: calc(var(--block) + (24px * var(--f) - var(--ctl)) / 2); }
+.act-more .words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .act-more .chev { text-align: center; font-size: calc(13px * var(--f)); color: var(--faint); transition: transform .15s; }
 .act-more[aria-expanded="true"] .chev { transform: rotate(90deg); }
 .act-more:hover .words, .act-more:focus-visible .words { text-decoration: underline; text-decoration-color: var(--line); }
@@ -245,8 +246,7 @@ svg { flex: none; }
 /* A for_each's items' lines, under its line: indented, a hairline on their left. */
 .act > .act-subs { grid-column: 2; display: flex; flex-direction: column; margin: var(--s1) 0; padding-left: var(--s3); border-left: 1px solid var(--line); }
 .act-subs > .act { align-self: stretch; }
-.act[hidden], .act.via > .tick, .act.via > .act-text { display: none; }
-.act.via > .act-subs { margin: 0; }
+.act[hidden] { display: none; }
 /* The harness telling the person something about the topic (SPEC §4.1): a muted line across the column. */
 .note { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: calc(13px * var(--f)); color: var(--muted); text-align: center; }
 .note::before, .note::after { content: ""; flex: 1 1 24px; border-top: 1px solid var(--line); }

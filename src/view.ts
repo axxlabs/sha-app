@@ -150,6 +150,7 @@ const MAX_ARRIVALS = 6;
 const HELD_WORDS = { queued: "Queued", "not-sent": "Not sent" };
 const MAX_LISTED = 30;
 const MARK_FADE_MS = 2500;
+const TICK_MS = 1600;
 
 export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
@@ -586,7 +587,7 @@ export function chatView(d: ViewDeps) {
 
   const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .act-more[aria-expanded='true'], .task-edit .quiet") ?? [])];
   const unfolded = new WeakSet<HTMLElement>();
-  const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement }>();
+  const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement; texts: string[] }>();
   function foldActs(want: Node[]): Node[] {
     const isAct = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("act");
     const isRow = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("run-row");
@@ -604,17 +605,9 @@ export function chatView(d: ViewDeps) {
       i = j + tail.length;
       const lines = group.flatMap((g) => [g, ...g.querySelectorAll<HTMLElement>(".act")]);
       const first = group[0];
-      const folded = lines.length > 1 && !unfolded.has(first);
-      const newest = lines.reduce((a, b) => (Number(b.dataset.seq) > Number(a.dataset.seq) ? b : a));
-      for (const l of lines) {
-        l.hidden = folded && !l.contains(newest);
-        l.classList.toggle("via", folded && l !== newest && l.contains(newest));
-      }
+      const folded = !unfolded.has(first);
+      for (const g of group) g.hidden = folded;
       for (const r of tail) r.hidden = folded;
-      if (lines.length === 1) {
-        out.push(...group, ...tail);
-        continue;
-      }
       let f = folders.get(first);
       if (!f) {
         const button = document.createElement("button");
@@ -626,18 +619,37 @@ export function chatView(d: ViewDeps) {
         chev.textContent = "\u203a";
         const words = document.createElement("span");
         words.className = "words";
+        words.textContent = "details";
         button.append(chev, words);
+        let ticker = 0;
+        const stop = () => {
+          window.clearInterval(ticker);
+          ticker = 0;
+          words.textContent = "details";
+        };
         button.onclick = () => {
+          stop();
           if (unfolded.has(first)) unfolded.delete(first);
           else unfolded.add(first);
           invalidate();
         };
-        folders.set(first, (f = { button, words }));
+        const shown = { button, words, texts: [] as string[] };
+        button.onpointerenter = (e) => {
+          if (e.pointerType !== "mouse" || ticker || button.getAttribute("aria-expanded") === "true") return;
+          let at = 0;
+          const show = () => {
+            words.textContent = shown.texts[at++ % shown.texts.length] ?? "details";
+            words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
+          };
+          show();
+          ticker = window.setInterval(show, TICK_MS);
+        };
+        button.onpointerleave = stop;
+        folders.set(first, (f = shown));
       }
-      const rest = lines.length - 1;
+      f.texts = [...lines].sort((x, y) => Number(y.dataset.seq) - Number(x.dataset.seq)).map((l) => l.querySelector(":scope > .act-text")?.textContent ?? "");
       f.button.setAttribute("aria-expanded", String(!folded));
-      f.words.textContent = folded ? `${rest} more` : "Fewer";
-      f.button.setAttribute("aria-label", folded ? `Show ${rest} more action lines` : "Show only the newest action line");
+      f.button.setAttribute("aria-label", `Details, ${lines.length} ${lines.length === 1 ? "action" : "actions"}`);
       out.push(f.button, ...group, ...tail);
     }
     return out;
