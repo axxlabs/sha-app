@@ -13,9 +13,9 @@ md.renderer.rules.heading_open = () => "<p><strong>";
 md.renderer.rules.heading_close = () => "</strong></p>\n";
 
 const SAFE_LINK = /^(https?:|mailto:)/i;
-const REPLY = "#reply";
+const REPLY = /^#/;
 const escape = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-md.validateLink = (url: string) => SAFE_LINK.test(url.trim()) || url === REPLY;
+md.validateLink = (url: string) => SAFE_LINK.test(url.trim()) || REPLY.test(url);
 
 const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
 md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
@@ -30,7 +30,7 @@ md.core.ruler.push("reply_links", (state) => {
     const out: typeof block.children = [];
     const kids = block.children;
     for (let i = 0; i < kids.length; i++) {
-      if (kids[i].type !== "link_open" || kids[i].attrGet("href") !== REPLY) {
+      if (kids[i].type !== "link_open" || !REPLY.test(String(kids[i].attrGet("href")))) {
         out.push(kids[i]);
         continue;
       }
