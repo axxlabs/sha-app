@@ -5,7 +5,7 @@
    the phone's list). An 8 px unit; 44 px controls; 48 px rows; 1 px hairlines; one pill radius, on the one filled
    button. The accent is a fill only, never the colour of text. */
 :root {
-  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --card: #FFFFFF; --faint: #8E8E93;
+  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --faint: #8E8E93;
   --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
   /* The colour (themes.ts, from the slider): the accent and the tinted neutrals, light (--l-…) and dark (--d-…). */
   --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
@@ -20,7 +20,7 @@
 @media (prefers-reduced-motion: reduce) { :root { --m-calm: 80ms; --m-slow: 80ms; --m-rise: 0px; } }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6;
-    --faint: #7C7C80; --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009;
+    --faint: #7C7C80; --ok: #5FBF6C; --warn: #F79009;
     --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
     --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
     --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
@@ -82,7 +82,6 @@ svg { flex: none; }
 .page-title .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-title svg { width: 14px; height: 14px; stroke-width: 1.7; }
 .page-title:hover, .page-title:focus-visible { color: var(--ink); outline: none; }
-/* A different topic needs input or has something new, while the list is hidden. */
 .right { margin-left: auto; display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .mark.status { --dot: 9px; --slot: 16px; cursor: default; gap: var(--s3); }
 .mark.status:focus-visible { outline: none; }
@@ -240,7 +239,6 @@ svg { flex: none; }
 /* One of the person's own accounts, named in a reply (SPEC §7.4.6-9): a faint fill in the text. */
 .label { display: inline; padding: 0 4px; background: var(--soft); white-space: nowrap; }
 .label.mine { background: var(--accent-soft); }
-.older { align-self: center; font-size: calc(13px * var(--f)); color: var(--muted); background: none; border: 0; text-decoration: underline; }
 
 /* What sha did (SPEC §7.4.34-36): one muted line each, the computer's words, a glyph. */
 /* The glyph in a slot of 18 px (as the list's); a wrapped line hangs under its words. ✓ is the normal case: faint. */
@@ -404,7 +402,7 @@ svg { flex: none; }
 @keyframes breathe { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .working i, .act > .tick i, .bookmark[data-glyph="dots"] i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
 
-/* Quick replies (SPEC §7.4.32): under sha's latest message; a tap sends the text. */
+/* Reply links (SPEC §7.4.30-33): a tap sends the text; internal links (.place) open a place in the app. */
 .reply-link { padding: 0 .35em; border: 1px solid transparent; border-radius: .5em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .reply-link[role="button"] { border-color: var(--line); background: var(--soft); cursor: pointer; }
 .reply-link[role="button"]:focus-visible { outline-offset: 0; }
@@ -486,7 +484,6 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
   #app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
 }
 
-/* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
 /* The keys (keys.ts): a quiet glyph in the margin; over it, or focused, the list in two columns, keys then words.
    From 1,440 px: the open list (about 300 px) never touches the column. */
 .keys-hint { position: fixed; left: 12px; bottom: calc(var(--composer-h, 76px) + 8px); z-index: 3; display: none;
@@ -784,7 +781,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 /* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
 :root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --faint: #7C7C80;
-  --card: #1C1C1E; --ok: #5FBF6C; --warn: #F79009; color-scheme: dark;
+  --ok: #5FBF6C; --warn: #F79009; color-scheme: dark;
   --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
   --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
