@@ -415,10 +415,6 @@ svg { flex: none; }
 @keyframes pointed { 0%, 55% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) { .pointed { animation-timing-function: steps(1, end); } }
 
-/* Delete topic, and the small text buttons like it */
-.cut { min-height: var(--ctl); background: none; border: 0; padding: 0; font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }
-.cut:hover, .cut:focus-visible { color: var(--warn); }
-.cut[hidden] { display: none; }
 
 /* ---- The message box (SPEC §7.4.26-29): one line, no frame */
 .composer { flex: none; background: var(--bg); padding: var(--s2) var(--gutter) calc(var(--s6) + env(safe-area-inset-bottom)); }
@@ -551,7 +547,8 @@ mark.hit.current { background: var(--accent); color: var(--on-accent); }
 .screen code { background: var(--soft); padding: 1px 4px; }
 .screen .mark { align-self: center; font-size: calc(28px * var(--f)); }
 .screen input { min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); background: none; padding: 0; text-align: center; color: inherit; }
-.screen .primary:disabled, .btn:disabled { opacity: .45; cursor: not-allowed; }
+.screen .primary:disabled { opacity: .45; cursor: not-allowed; }
+.screen .do { align-self: center; }
 
 /* ---- The Browser panel */
 dialog.sheet:has(> .browser) { height: 88vh; }
@@ -571,9 +568,11 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 .browser-tabs { flex: none; min-width: 22px; height: 22px; margin: 0 var(--s1); padding: 0 4px; border: 1.5px solid currentColor; border-radius: 6px;
   text-align: center; font-size: 12px; font-weight: 600; line-height: 19px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .browser-bar .icon-btn:disabled { opacity: .3; cursor: default; }
-.browser-tab-row { flex: none; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(80px, 1fr); overflow-x: auto; }
+.browser-tab-row { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(80px, 1fr); overflow-x: auto; }
 .browser-tab-row[hidden] { display: none; }
-.browser-tab-row button { display: flex; flex-direction: column; justify-content: center; min-width: 0; font-size: 13px; }
+.browser-tab-row button { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: var(--ctl); padding: 0 var(--s2); border: 0;
+  background: none; font-size: 13px; color: var(--muted); }
+.browser-tab-row button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
 .browser-tab-row button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-tab-row small { font-size: 11px; font-weight: 400; }
 .browser-watch[hidden], .browser-done[hidden], .browser-bar [hidden], .browser-screen [hidden] { display: none; }
@@ -601,16 +600,22 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 .browser-ask button { min-height: calc(var(--ctl) - 8px); padding: 0 var(--s4); border: 0; border-radius: 22px; background: none; color: var(--muted); }
 .browser-ask button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
-/* ---- Settings, Security, Prompt: a sheet over the page, or a pane at 1,400 px or more (SPEC §7.4.49) */
+/* ---- The panes (Settings, Security, Prompt, Memory, Feedback…): a sheet over the page, or a pane at 1,400 px or more
+   (SPEC §7.4.49). No lines, no boxes: a row is a label and one thing at its right; space sets the groups apart. */
 dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; width: min(560px, 100%); max-height: 88vh; border-radius: 14px 14px 0 0;
   margin: auto auto 0; background: var(--bg); color: var(--ink); overflow-anchor: none; scrollbar-color: var(--line) transparent; }
 @media (min-width: 640px) { dialog.sheet { border-bottom: 1px solid var(--line); border-radius: 14px; margin: auto; } }
 dialog.sheet::backdrop { background: rgba(0,0,0,.3); }
-/* A question or notice (dom.ts ask, tell): over everything, Settings included. */
+/* A question or notice (dom.ts ask, tell): over everything, Settings included. Its answers are words, the one that
+   acts in ink and semibold, in the warning colour when it can't be undone. */
 dialog.ask { border: 1px solid var(--line); border-radius: 14px; padding: var(--s6); width: min(420px, calc(100% - 32px)); background: var(--soft); color: var(--ink); }
 dialog.ask::backdrop { background: rgba(0,0,0,.3); }
 dialog.ask p { margin: 0 0 var(--s4); }
-.ask-actions { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
+.ask-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); margin-inline-end: calc(-1 * var(--s3)); }
+.ask-actions button { min-width: 44px; min-height: var(--ctl); padding: 0 var(--s3); border: 0; background: none; font-size: calc(15px * var(--f)); color: var(--muted); }
+.ask-actions .yes { color: var(--ink); font-weight: 600; }
+.ask-actions .danger { color: var(--warn); }
+@media (hover: hover) { .ask-actions button:not(.yes):hover { color: var(--ink); } }
 @media (min-width: 1400px) {
   body.with-pane { --pane: clamp(420px, 30vw, 520px); }
   body.with-pane #app { margin-right: var(--pane); }
@@ -618,36 +623,65 @@ dialog.ask p { margin: 0 0 var(--s4); }
     height: 100%; border: 0; border-left: 1px solid var(--line); border-radius: 0; overflow-y: auto; z-index: 5; }
   body.with-pane .sheet-in > header { padding-top: calc(var(--s6) + env(safe-area-inset-top)); }
 }
-.sheet-in { padding: 0 var(--gutter) calc(var(--s6) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--s6); }
+.sheet-in { padding: 0 var(--gutter) calc(var(--s6) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--s8); }
 .sheet-in p { margin: 0; }
 .sheet-in header { display: flex; justify-content: space-between; align-items: center; }
 /* The panel's title and its close button stay at the top while it scrolls, so it closes from anywhere. */
 .sheet-in > header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: var(--s3) 0 var(--s1); }
+.sheet-in > header::after { content: ""; position: absolute; inset-inline: 0; top: 100%; height: var(--s3); background: linear-gradient(var(--bg), transparent); pointer-events: none; }
 /* The close button's focus ring stays inside the sheet, however little room the header has above it. */
 .sheet-in > header .icon-btn:focus-visible { outline-offset: min(2px, calc(var(--s3) - 4px)); }
 .sheet-in h2 { margin: 0; font-size: calc(20px * var(--f)); font-weight: 600; }
-.sheet-in section { display: flex; flex-direction: column; gap: var(--s2); }
-.sheet-in h4 { margin: 0; font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); letter-spacing: .02em; }
-/* A section that opens on a tap (Security → Your browser) */
-.sheet-in details.fold[open] { display: flex; flex-direction: column; gap: var(--s2); }
-.sheet-in details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl); }
-.sheet-in details.fold > summary::-webkit-details-marker { display: none; }
-.sheet-in details.fold > summary::after { content: "›"; color: var(--muted); }
-.sheet-in details.fold[open] > summary::after { content: "⌄"; }
-.sheet-in textarea { font: inherit; font-size: calc(15px * var(--f)); border: 1px solid var(--line); padding: var(--s2); background: var(--bg); color: inherit; resize: vertical; }
-.row { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: calc(var(--row) + 8px); padding: var(--s2) 0;
-  border-bottom: 1px solid var(--line); font-size: calc(15px * var(--f)); }
+.sheet-in section { display: flex; flex-direction: column; }
+.sheet-in section[hidden] { display: none; }
+.sheet-in section:has(> textarea) { gap: var(--s2); }
+.sheet-in h4 { margin: 0; padding-bottom: var(--s1); font-size: calc(13px * var(--f)); font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.sheet-in textarea { width: 100%; font: inherit; font-size: calc(15px * var(--f)); line-height: 1.45; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  padding: var(--s2) 0; background: none; color: inherit; resize: vertical; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: var(--row); font-size: calc(15px * var(--f)); }
+.row:has(small:not([hidden])) { padding-block: var(--s2); }
 .row > span:first-child { flex: 1; min-width: 0; }
+.security .row > span:first-child { overflow-wrap: anywhere; }
 .row > :last-child:not(:first-child) { flex: none; }
-.row small { color: var(--muted); display: block; font-size: calc(13px * var(--f)); }
-/* Buttons in a sheet: one size, a tinted pill with a hairline; the primary one filled. In a row, one width, on the
-   right, on one line. */
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--pill); border: 1px solid var(--line);
-  background: var(--soft); border-radius: 18px; padding: 0 var(--s4); font-size: calc(15px * var(--f)); font-weight: 600; line-height: 1.2; color: var(--ink); white-space: nowrap; }
-.btn:hover:not(:disabled) { background: var(--fill); }
-.row > .btn { min-width: 112px; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.danger-fill { background: var(--warn); border-color: var(--warn); color: var(--bg); }
+.row small { display: block; font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--muted); }
+.sheet-in :is(.value, select, code.fp) { color: var(--muted); }
+.sheet-in select { min-width: 44px; text-align: end; }
+.foot { padding-top: var(--s2); }
+.foot code { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+/* The words at the right of a row: an action (.do; .cut removes), a choice of a few (.opts), the chosen one in ink and
+   semibold. Delete topic is a .cut too. */
+.do, .cut, .opts button { flex: none; min-width: 44px; min-height: var(--ctl); border: 0; background: none; font-size: calc(15px * var(--f)); color: var(--muted);
+  cursor: pointer; transition: color var(--m-calm) var(--m-ease); }
+.do, .cut { padding: 0; text-align: end; }
+a.do { display: inline-flex; align-items: center; text-decoration: none; }
+a.do:not([href]) { opacity: .45; cursor: progress; }
+.row > span > .cut:first-child { text-align: start; }
+.do:focus-visible, .do:active, .do.go, .opts button:active, .opts button[aria-checked="true"] { color: var(--ink); }
+.do.go, .opts button[aria-checked="true"] { font-weight: 600; }
+.cut:hover, .cut:focus-visible { color: var(--warn); }
+@media (hover: hover) { .do:hover, .opts button:hover { color: var(--ink); } }
+:is(.do, .cut, .opts button, .sheet-in select):disabled { opacity: .45; cursor: default; }
+.cut[hidden], .do[hidden] { display: none; }
+.opts { flex: none; display: flex; margin-inline-end: calc(-1 * var(--s2)); }
+.opts button { padding: 0 var(--s2); border-radius: 6px; }
+.acts { flex: none; display: flex; align-items: center; gap: var(--s4); }
+section > .acts { justify-content: flex-end; min-height: var(--row); }
+.sheet-in .wait::before, .sheet-in .bad::before, .sheet-in .inuse::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 6px;
+  border-radius: 50%; vertical-align: 1px; background: var(--accent); }
+.sheet-in .bad { color: var(--ink); }
+.sheet-in .bad::before { background: var(--warn); }
+section > small { display: block; font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--muted); }
+/* A group that opens in place; what it holds hangs on a hairline at its left (also a person's links in Security). */
+.sheet-in details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: calc(15px * var(--f)); }
+.sheet-in details.fold > summary::-webkit-details-marker { display: none; }
+.sheet-in details.fold > summary > span:first-child { flex: 1; }
+.sheet-in details.fold > summary::after { content: "›" / ""; color: var(--muted); transition: transform var(--m-calm) var(--m-ease); }
+.sheet-in details.fold[open] > summary::after { transform: rotate(90deg); }
+[dir="rtl"] .sheet-in details.fold > summary::after { transform: scaleX(-1); }
+[dir="rtl"] .sheet-in details.fold[open] > summary::after { transform: scaleX(-1) rotate(90deg); }
+.sheet-in .in { margin-block-end: var(--s2); padding-inline-start: var(--s3); border-inline-start: 1px solid var(--line); }
+.sheet-in details.fold[open] > .in, .sheet-in .in:not([hidden]) { animation: settle var(--m-calm) var(--m-ease); }
+@keyframes settle { from { opacity: 0; transform: translateY(calc(-1 * var(--m-rise))); } }
 /* A choice: its text and a small chevron, no frame. */
 select { appearance: none; -webkit-appearance: none; min-height: var(--ctl); border: 0; border-radius: 0; padding: 0 20px 0 0; font-size: calc(15px * var(--f));
   color: var(--ink); cursor: pointer; background: var(--chev) no-repeat right 0 center / 14px; }
@@ -665,8 +699,11 @@ select option { background: var(--bg); color: var(--ink); }
   select option:disabled { color: var(--faint); cursor: default; }
 }
 .fine { font-size: calc(13px * var(--f)); color: var(--muted); }
-.report-draft { white-space: pre-wrap; word-break: break-word; font: calc(13px * var(--f))/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: var(--soft); border: 0; padding: var(--s3); max-height: 40vh; overflow: auto; margin: 0; }
+/* Text to read, not to edit (the report, what sha sends): monospace, on a hairline at its left, scrolling. */
+.report-draft, .prompt-view { margin: 0; padding: 0 0 0 var(--s3); border-inline-start: 1px solid var(--line); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: calc(12px * var(--f)) / 1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.report-draft { max-height: 40vh; }
+.prompt-view { max-height: 60vh; }
 [hidden] { display: none !important; }
 input.hue { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
 input.hue:focus-visible { outline: none; }
@@ -677,80 +714,72 @@ input.hue::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radiu
 input.hue:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 input.hue:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 input.hue::-moz-range-progress { background: transparent; }
+.row > input.hue { width: 216px; }
 .warn-box { border-top: 1px solid var(--warn); border-bottom: 1px solid var(--warn); padding: var(--s3) 0; display: flex; flex-direction: column; gap: var(--s2); }
 .warn-box p { margin: 0; color: var(--warn); }
 .warn-box input { font: inherit; min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); padding: 0; background: none; color: inherit; }
-code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .5px; white-space: nowrap; }
-.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-bottom: 1px solid var(--line); }
-.segmented button { min-height: var(--ctl); border: 0; border-bottom: 2px solid transparent; padding: 0 var(--s2); background: transparent; font-size: calc(15px * var(--f)); color: var(--muted); }
-.segmented button[aria-checked="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
-.trust { display: flex; align-items: center; gap: 4px; font-size: calc(13px * var(--f)); font-weight: 600; }
-/* Open links: the choice under its label */
-/* Settings → Model: a row per model, its radio, Download, or progress and Cancel on the right */
+code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .5px; white-space: nowrap; }
 .note-box { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--s3) 0; display: flex; flex-direction: column; gap: var(--s2); }
 .note-box p { margin: 0; }
-/* Prompt (prompt.ts, SPEC §7.4): the person's three texts, each a field with its count and Save. */
-.prompt-pane .rules textarea { width: 100%; box-sizing: border-box; min-height: 120px; border-radius: 8px; line-height: 1.45; }
-.prompt-pane .rules-foot { display: flex; align-items: center; gap: var(--s3); }
-.prompt-pane .rules-foot small { font-size: calc(13px * var(--f)); color: var(--muted); }
-.prompt-pane .rules-count { font-variant-numeric: tabular-nums; }
-.prompt-pane .rules-state { flex: 1; min-width: 0; }
-.prompt-pane .rules-foot .btn { flex: none; min-width: 112px; }
-.prompt-pane .segmented { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: var(--s2); }
-.prompt-pane .segmented[hidden] { display: none; }
 
-/* Security (SPEC §5.7): one row per place: who, how often it asked, the trust */
-.security .places { display: flex; flex-direction: column; }
-/* Four fixed columns, so the counts and dropdowns line up: who, asked, trust, ⋯ */
-.security .place { display: grid; grid-template-columns: minmax(0, 1fr) 56px 148px 24px; align-items: center; column-gap: var(--s4); min-height: var(--ctl);
-  font-size: calc(15px * var(--f)); }
-@media (max-width: 640px) { .security .place { grid-template-columns: minmax(0, 1fr) 40px 128px 24px; column-gap: var(--s2); } }
-.security .place .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.security .place .who small { color: var(--muted); margin-left: 8px; font-size: calc(13px * var(--f)); }
-.security .place .asked { color: var(--muted); font-size: calc(13px * var(--f)); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
-.security .place select { width: 100%; min-width: 0; color: var(--muted); }
-.security .place select.on { color: var(--ink); }
-.security .link-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent;
-  color: var(--muted); padding: 0; min-height: var(--pill); cursor: pointer; }
-.security .link-btn svg { width: 16px; height: 16px; }
-.security .link-btn:hover, .security .link-btn[aria-expanded="true"] { color: var(--ink); }
-.security .place-links { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s1) 0 var(--s2) var(--s3); font-size: calc(13px * var(--f)); }
-.security .place-links select { align-self: flex-start; }
-.security .member { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
-.security .member small { color: var(--muted); margin-left: 8px; }
-.security .member .btn { font-size: calc(13px * var(--f)); min-height: calc(var(--pill) - 4px); padding: 0 var(--s3); }
-.security .place.heads { border-bottom: 1px solid var(--line); min-height: var(--pill); }
-.security .place.heads .sort { border: 0; background: transparent; color: var(--muted); font-size: calc(13px * var(--f)); font-weight: 600;
-  padding: 0; cursor: pointer; text-align: left; }
-.security .place.heads .sort:nth-child(2) { text-align: right; }
-.security .place.heads .sort.on { color: var(--ink); }
-/* Security's one switch (SPEC §5.7): the box first, then what it does. */
-.row.switch-row { justify-content: flex-start; align-items: flex-start; gap: var(--s3); padding: var(--s3) 0; border-bottom: 0; cursor: pointer; }
-.row.switch-row input { margin-top: 3px; }
-.row.switch-row > span:last-child { flex: 1 1 0; min-width: 0; }
-/* Security's filter: narrows the rows as the person types. */
-.security .filter { display: block; width: 100%; min-height: var(--ctl); margin: 0; padding: 0;
-  font-size: calc(15px * var(--f)); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; }
-/* Settings → Connections: a row per account, its address cut short so Disconnect stays on screen; then Add */
-.row.account > span:first-child { flex: 1; min-width: 0; }
+/* Settings → Model: a row per model; a download, a line of 2 px under its row. Keys and the context size: a field
+   on a hairline, and Save. */
+.row.model { position: relative; }
+.row .bar { position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--fill); }
+.row .bar i { display: block; height: 100%; background: var(--accent); transition: width var(--m-slow) var(--m-ease); }
+.row.key input { width: 148px; min-width: 0; min-height: var(--ctl); padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font-size: 16px; }
+.row.key input[type="number"] { width: 64px; }
+/* Settings → Accounts: the address cut short so Disconnect stays on screen; a long press shows it all. */
 .row.account .address { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row.account .address.reveal { text-overflow: clip; }
 .row.account .address.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
 @media (prefers-reduced-motion: reduce) { .row.account .address.reveal > span { animation: none; } }
-/* Add Google account (connect.ts): the services, two numbered steps, Cancel and Finish on the right */
-.connect .chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.connect .chips button { min-height: var(--pill); border: 1px solid var(--line); background: var(--bg); color: var(--muted); border-radius: 18px;
-  padding: 0 var(--s4); font-size: calc(15px * var(--f)); }
-.connect .chips button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); font-weight: 600; }
-.connect .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--s4); font-size: var(--base); color: var(--ink); }
-.connect .steps li::marker { font-weight: 600; color: var(--muted); }
+
+/* Prompt (prompt.ts, SPEC §7.4): each text a field with its count and Save. */
+.rules textarea { min-height: 120px; }
+.rules-foot { display: flex; align-items: center; gap: var(--s3); }
+.rules-foot small { font-size: calc(13px * var(--f)); color: var(--muted); }
+.rules-count { font-variant-numeric: tabular-nums; }
+.rules-state { flex: 1; min-width: 0; }
+.sheet-in section > .row + .prompt-view { margin-top: var(--s2); }
+
+/* Security (SPEC §5.7): one row per destination: who, how often it asked, the trust; four fixed columns so the counts
+   and the choices line up. A trust above Always Ask is in ink and semibold. */
+.security .dests { display: flex; flex-direction: column; }
+.security .dest { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; align-items: center; column-gap: var(--s4); min-height: var(--row);
+  font-size: calc(15px * var(--f)); }
+.security .dest:not(.heads) { padding-block: var(--s1); }
+@media (max-width: 640px) { .security .dest { column-gap: var(--s2); } }
+.security .dest .who, .security .dest .who small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.security .dest .who small { display: block; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.security .dest > :nth-child(2) { justify-self: end; }
+.security .dest select.on { color: var(--ink); font-weight: 600; }
+.security .link-btn { justify-self: center; width: 44px; height: var(--ctl); display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; background: none; color: var(--muted); cursor: pointer; }
+.security .link-btn svg { width: 16px; height: 16px; }
+.security .link-btn:hover, .security .link-btn[aria-expanded="true"] { color: var(--ink); }
+.security .dest.heads { min-height: var(--ctl); }
+.security .dest.heads > span:first-child { display: flex; gap: var(--s4); }
+.security .dest.heads .sort { min-width: 44px; min-height: var(--ctl); padding: 0; border: 0; background: none; font-size: calc(13px * var(--f)); color: var(--muted); cursor: pointer; text-align: left; }
+.security .dest.heads .sort.on { color: var(--ink); }
+.security .in { display: flex; flex-direction: column; }
+.security .in select { align-self: flex-start; text-align: start; }
+.security section section { margin-top: var(--s6); }
+.security .filter { display: block; width: 100%; min-height: var(--ctl); margin: 0; padding: 0;
+  font-size: calc(15px * var(--f)); border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; }
+
+/* Memory (memory.ts): an entry a paragraph, its id and tags under it. */
+.memory-entry { padding-block: var(--s2); font-size: calc(15px * var(--f)); }
+.memory-entry small { display: block; font-size: calc(13px * var(--f)); color: var(--muted); }
+
+/* Add Google account (connect.ts): the services, then two numbered steps. */
+.connect .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--s6); font-size: calc(15px * var(--f)); color: var(--ink); }
+.connect .steps li::marker { color: var(--muted); }
 .connect .steps li > * { margin: 0; }
-.connect .steps li > * + * { margin-top: var(--s2); }
-.connect input[type="url"] { width: 100%; min-height: var(--ctl); font-size: 16px; border: 0; border-bottom: 1px solid var(--line);
+.connect .steps li > * + * { margin-top: var(--s1); }
+.connect .steps li > .do { display: flex; }
+.connect input[type="url"] { display: block; width: 100%; min-height: var(--ctl); font-size: 16px; border: 0; border-bottom: 1px solid var(--line);
   padding: 0; background: none; color: inherit; }
-.connect a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--on-accent); }
-.connect a.btn:not([href]) { opacity: .45; cursor: progress; }
-.connect .actions { display: flex; justify-content: flex-end; gap: var(--s2); }
 
 /* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
@@ -759,52 +788,3 @@ code.fp { font: 600 calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, m
   --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
   --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
-/* Memory (memory.ts): one entry a line, its id muted before it. */
-.memory-entry small { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--s2); }
-.memory-entry .memory-tags { margin: 0 0 0 var(--s2); }
-.sheet-in section[hidden] { display: none; }
-/* What sha sends (prompt.ts): the prompt as the model receives it, in a scrolling box of its own. */
-.prompt-view { margin: 0; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: calc(12px * var(--f)) / 1.45 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; padding: var(--s2); }
-.settings { gap: var(--s8); }
-.settings > header::after { content: ""; position: absolute; inset-inline: 0; top: 100%; height: var(--s3); background: linear-gradient(var(--bg), transparent); pointer-events: none; }
-.settings section { gap: 0; }
-.settings h4 { font-weight: 400; letter-spacing: 0; padding-bottom: var(--s1); }
-.settings .row { min-height: var(--row); padding: 0; border: 0; gap: var(--s4); }
-.settings .row:has(small:not([hidden])) { padding-block: var(--s2); }
-.settings .row small { line-height: 1.4; }
-.settings .value, .settings select, .settings code.fp { color: var(--muted); }
-.settings select { min-width: 44px; text-align: end; }
-.settings code.fp { font-weight: 400; }
-.settings .foot { padding-top: var(--s2); }
-.settings .foot code { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
-.settings .do, .settings .cut, .settings .opts button { flex: none; min-width: 44px; min-height: var(--ctl); border: 0; background: none; font-size: calc(15px * var(--f)); color: var(--muted);
-  cursor: pointer; transition: color var(--m-calm) var(--m-ease); }
-.settings .do, .settings .cut { padding: 0; text-align: end; }
-.settings .row > span > .cut:first-child { text-align: start; }
-.settings .do:focus-visible, .settings .do:active, .settings .opts button:active, .settings .opts button[aria-checked="true"] { color: var(--ink); }
-.settings .opts button[aria-checked="true"] { font-weight: 600; }
-@media (hover: hover) { .settings .do:hover, .settings .opts button:hover { color: var(--ink); } }
-.settings :is(.do, .cut, .opts button, select):disabled { opacity: .45; cursor: default; }
-.settings .opts { flex: none; display: flex; margin-inline-end: calc(-1 * var(--s2)); }
-.settings .opts button { padding: 0 var(--s2); border-radius: 6px; }
-.settings .acts { flex: none; display: flex; align-items: center; gap: var(--s4); }
-.settings .row.key input { width: 148px; min-width: 0; min-height: var(--ctl); padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font-size: 16px; }
-.settings .row.key input[type="number"] { width: 64px; }
-.settings .wait::before, .settings .bad::before, .settings .inuse::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 6px;
-  border-radius: 50%; vertical-align: 1px; background: var(--accent); }
-.settings .bad { color: var(--ink); }
-.settings .bad::before { background: var(--warn); }
-.settings .row.model { position: relative; }
-.settings .bar { position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--fill); }
-.settings .bar i { display: block; height: 100%; background: var(--accent); transition: width var(--m-slow) var(--m-ease); }
-.settings .row > input.hue { width: 216px; }
-.settings details.fold[open] { gap: 0; }
-.settings details.fold > summary { min-height: var(--row); font-size: calc(15px * var(--f)); }
-.settings details.fold > summary > span:first-child { flex: 1; }
-.settings details.fold > summary::after, .settings details.fold[open] > summary::after { content: "›" / ""; transition: transform var(--m-calm) var(--m-ease); }
-.settings details.fold[open] > summary::after { transform: rotate(90deg); }
-.settings details.fold > .in { margin-block-end: var(--s2); padding-inline-start: var(--s3); border-inline-start: 1px solid var(--line); }
-.settings details.fold[open] > .in { animation: settle var(--m-calm) var(--m-ease); }
-@keyframes settle { from { opacity: 0; transform: translateY(calc(-1 * var(--m-rise))); } }
-[dir="rtl"] .settings details.fold > summary::after { transform: scaleX(-1); }
-[dir="rtl"] .settings details.fold[open] > summary::after { transform: scaleX(-1) rotate(90deg); }

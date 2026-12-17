@@ -36,7 +36,7 @@ export const OFF_ON: { id: "off" | "on"; name: string }[] = [
 
 export type Words = HTMLElement & { set(id: string): void; enable(on: boolean): void };
 
-export function words<T extends string>(label: string, options: { id: T; name: string }[], current: T, pick: (id: T) => unknown): Words {
+export function words<T extends string>(label: string, options: { id: T; name: string }[], current: T | "", pick: (id: T) => unknown): Words {
   const buttons = options.map((o) => h("button", { type: "button", role: "radio", value: o.id }, o.name));
   const el = h("span", { class: "opts", role: "radiogroup", "aria-label": label }, ...buttons) as Words;
   el.set = (id) => {
@@ -506,8 +506,8 @@ export function infoPopup(content: string | Node, label: string): HTMLButtonElem
  * `danger` when it can't be undone (then Cancel has the focus). Escape, Cancel or a click outside: false. */
 export function ask(text: string, ok: string, danger = true, no = "Cancel"): Promise<boolean> {
   return new Promise((resolve) => {
-    const cancel = h("button", { class: "btn", type: "button" }, no);
-    const yes = h("button", { class: danger ? "btn danger-fill" : "btn primary", type: "button" }, ok);
+    const cancel = h("button", { type: "button" }, no);
+    const yes = h("button", { class: danger ? "yes danger" : "yes", type: "button" }, ok);
     const dialog = h("dialog", { class: "ask", "aria-label": ok }, h("p", {}, text), h("div", { class: "ask-actions" }, cancel, yes)) as HTMLDialogElement;
     const done = (answer: boolean) => {
       closeSoftly(dialog);
@@ -531,7 +531,7 @@ export function ask(text: string, ok: string, danger = true, no = "Cancel"): Pro
 /** A notice in the app's own colours, instead of the browser's alert(). */
 export function tell(text: string): Promise<void> {
   return new Promise((resolve) => {
-    const ok = h("button", { class: "btn primary", type: "button" }, "OK");
+    const ok = h("button", { class: "yes", type: "button" }, "OK");
     const dialog = h("dialog", { class: "ask", role: "alertdialog" }, h("p", {}, text), h("div", { class: "ask-actions" }, ok)) as HTMLDialogElement;
     const done = () => {
       closeSoftly(dialog);

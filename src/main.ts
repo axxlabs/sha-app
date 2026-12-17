@@ -138,11 +138,11 @@ async function pairingScreen(store: Store): Promise<void> {
   // The secret must not stay in the address bar or the history.
   history.replaceState(null, "", location.pathname);
   // On an iPhone, Safari and the Home Screen app keep separate data: a pairing made in Safari isn't in the app.
-  const copy = h("button", { class: "btn", type: "button" }, "Copy pairing link");
+  const copy = h("button", { class: "do", type: "button" }, "Copy pairing link");
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(fullLink);
-      copy.textContent = "Copied: now open sha from your Home Screen and paste it";
+      copy.textContent = "Copied. Open sha from the Home Screen and paste it.";
     } catch {
       copy.textContent = "Couldn't copy";
     }
@@ -742,7 +742,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       // A pop-up, never a chat item (SPEC §7.4): shown once while open, gone for this device when closed.
       if (a.kind !== "device_paired" || alertsOpen.has(a.id)) return;
       alertsOpen.add(a.id);
-      void ask("A new device was paired. Not you? Revoke it in Your devices.", "Your devices", false, "OK").then((go) => {
+      void ask("A new device was paired. Not expected? Remove it in Devices.", "Devices", false, "OK").then((go) => {
         alertsOpen.delete(a.id);
         void client.send({ t: "alert_seen", id: a.id });
         if (go) showDevices();

@@ -14,6 +14,7 @@ const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
 
 const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
+export const OFFLINE_LATER = `${OFFLINE} Try again later.`;
 const IDLE_WAITS = "Changes when sha is idle.";
 const FIT: Record<string, [kind: string, text: string]> = { slow: ["", "May be slow on this computer."], wont_fit: ["bad", "Probably won't fit this computer."] };
 export const MODEL_ERRORS = ["bad_model", "download_busy", "wont_fit", "no_space", "download_failed", "bad_file", "bad_cache", "bad_key", "bad_agent_model", "bad_remote_context", "bad_agent_steps"];

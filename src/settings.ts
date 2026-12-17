@@ -6,7 +6,7 @@ import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, type Sett
 import { BUILD, ICONS, OFF_ON, action, ask, h, icon, line, longPress, openSheet, reveal, row, say, tell, words } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
-import { OFFLINE, modelsView } from "./models";
+import { OFFLINE, OFFLINE_LATER, modelsView } from "./models";
 import { formatDate } from "./markdown";
 import { platform, standalone } from "./links";
 import type { Store } from "./store";
@@ -23,8 +23,6 @@ export interface SettingsUi {
   toDevices(): void;
   close(): void;
 }
-
-const OFFLINE_TRY_LATER = `${OFFLINE} Try again later.`;
 
 const small = (text: string) => h("small", {}, text);
 const section = (title: string, ...children: Node[]) => h("section", {}, h("h4", {}, title), ...children);
@@ -118,7 +116,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
 
   const content = h(
     "div",
-    { class: "sheet-in settings" },
+    { class: "sheet-in" },
     h("header", {}, h("h2", {}, "Settings"), close),
     section("Appearance", row("Theme", theme), row("Text size", sizes), row("Colour", slider), foot("Text size changes the chat only.")),
     section(
@@ -241,7 +239,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
           btn.disabled = true;
           if (!(await client.send({ t: "email_disconnect", email }))) {
             btn.disabled = false;
-            void tell(OFFLINE_TRY_LATER);
+            void tell(OFFLINE_LATER);
           }
         };
         const given = services?.[email];

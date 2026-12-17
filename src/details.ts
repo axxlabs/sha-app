@@ -95,7 +95,7 @@ function resultBlock(e: TraceEvent, fulls: FullResults): HTMLElement | null {
   if (!d || !ref || kept !== undefined) return d;
   const pre = d.querySelector("pre")!;
   const words = `Download content · ${ref.chars.toLocaleString()} characters`;
-  const button = h("button", { class: "btn", type: "button" }, words);
+  const button = h("button", { class: "do", type: "button" }, words);
   const note = h("small", {});
   button.onclick = async () => {
     button.disabled = true;
