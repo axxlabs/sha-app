@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Settings → Connections → Add (SPEC §3.4.42-45): the person connects their own Google account. The
+// Settings → Accounts → Add (SPEC §3.4.42-45): the person connects their own Google account. The
 // computer makes the sign-in link; after Google, the phone lands on a page that doesn't load (127.0.0.1), and its
 // address is pasted back here. The app only ever gets the link and the address, never a token.
 import { ICONS, OFF_ON, action, h, icon, openSheet, row, say, tip, words } from "./dom";
@@ -36,7 +36,7 @@ type Send = (message: object) => Promise<boolean>;
 
 const status = () => h("p", { class: "fine", role: "status", hidden: "" });
 
-/** The last row of Settings → Connections: "Google account" with Add, which opens the sign-in sheet. `name`: the
+/** The last row of Settings → Accounts: "Google account" with Add, which opens the sign-in sheet. `name`: the
  * person, for the computer's command an older sha needs. */
 export function connectView(send: Send, name: string) {
   const add = action("Add");

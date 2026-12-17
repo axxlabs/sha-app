@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// Where a link in sha's replies opens (SPEC §7.4, Settings → This device → Open links). In the installed app a
-// link opens in a browser view over the app (iOS: a Safari sheet; Android: a Chrome tab). "In my browser" hands
+// Where a link in sha's replies opens (SPEC §7.4, Settings → This device → Links). In the installed app a
+// link opens in a browser view over the app (iOS: a Safari sheet; Android: a Chrome tab). "In the browser" hands
 // it to the phone's browser app instead: Safari's own scheme on iOS 17+, an Android intent with no package (the
 // default browser, or the app for that link), falling back to the plain link.
 
