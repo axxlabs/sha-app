@@ -310,7 +310,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     unknown() {
       if (!asked) return false;
       asked = false;
-      if (last) show({ ...last, choices: last.choices.map(({ size: _s, fits: _f, fit: _l, ...c }) => c), download: undefined });
+      if (last) show({ ...last, choices: last.choices.map(({ size: _s, fit: _l, ...c }) => c), download: undefined });
       return true;
     },
   };

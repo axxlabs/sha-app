@@ -472,10 +472,6 @@ export interface SealedPush {
   box: string;
 }
 
-export function pushSeal(pushKey: Uint8Array, payload: object, nonce: Uint8Array = randomBytes(12)): SealedPush {
-  return { v: VERSION, n: b64e(nonce), box: b64e(seal(pushKey, nonce, enc.encode(JSON.stringify(payload)), AD_PUSH)) };
-}
-
 export function pushOpen(pushKey: Uint8Array, sealed: SealedPush): unknown {
   if (sealed.v !== VERSION) throw new CryptoError("bad push version");
   return JSON.parse(dec.decode(unseal(pushKey, b64d(sealed.n, 12), b64d(sealed.box), AD_PUSH)));

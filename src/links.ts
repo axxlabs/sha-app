@@ -6,7 +6,6 @@
 // it to the phone's browser app instead: Safari's own scheme on iOS 17+, an Android intent with no package (the
 // default browser, or the app for that link), falling back to the plain link.
 
-export type LinkMode = "app" | "browser";
 export type Platform = "ios" | "android" | "other";
 
 export function platform(ua: string, touchPoints: number): Platform {

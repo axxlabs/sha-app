@@ -223,16 +223,15 @@ export interface BrowserSite {
   site: string;
 }
 
-/** A model the computer can run (SPEC §3.2, Settings → Model). `size` and `fits` come from a computer that can
- * download models from the app; an older one sends neither. `fit` (how it suits the machine, a label only) from a
- * computer that tries a model before using it. */
+/** A model the computer can run (SPEC §3.2, Settings → Model). `size` comes from a computer that can download
+ * models from the app; an older one doesn't send it. `fit` (how it suits the machine, a label only) from a computer
+ * that tries a model before using it. */
 export interface ModelChoice {
   id: string;
   name: string;
   note: string;
   ready: boolean;
   size?: number;
-  fits?: boolean;
   fit?: ModelFit;
 }
 
@@ -323,10 +322,7 @@ export function modelChoices(raw: unknown): ModelListing {
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
         .map((c) => {
           const out: ModelChoice = { id: c.id, name: c.name, note: typeof c.note === "string" ? c.note : "", ready: c.ready === true };
-          if (bytes(c.size) !== undefined) {
-            out.size = bytes(c.size);
-            out.fits = c.fits !== false;
-          }
+          if (bytes(c.size) !== undefined) out.size = bytes(c.size);
           if (c.fit === "fits" || c.fit === "slow" || c.fit === "wont_fit") out.fit = c.fit;
           return out;
         })

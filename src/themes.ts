@@ -22,7 +22,6 @@ const OLD: Record<string, string> = {
 
 /** The slider's position for the default look: the saffron of the first design. */
 export const DEFAULT_STOP = nearestStop(OLD["saffron-hour"]);
-export const DEFAULT_THEME = String(DEFAULT_STOP);
 
 /** A saved colour as a slider position: a number kept as text, an old named colour, else the default. */
 export function stopFor(theme: string | undefined): number {

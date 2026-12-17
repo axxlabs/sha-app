@@ -80,9 +80,6 @@ export function hueOf(hex: string): number {
   return ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360;
 }
 
-export const INK = { light: "#1D1D1F", dark: "#F5F5F7" };
-export const MUTED = { light: "#6E6E73", dark: "#A1A1A6" };
-
 /** The palette of one position and appearance: the accent and what it's on, and the tinted neutrals (the person's
  * balloon, fills, hairlines, tips and buttons). The page's background stays white or dark grey. */
 export interface Palette {
