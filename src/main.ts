@@ -1211,7 +1211,7 @@ function tabDot(on: boolean): void {
       g.drawImage(img, 0, 0, 64, 64);
       g.beginPath();
       g.arc(48, 16, 14, 0, 2 * Math.PI);
-      g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#E8A33D";
+      g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--unread").trim() || "#E8A33D";
       g.fill();
       g.lineWidth = 4;
       g.strokeStyle = "#fff";

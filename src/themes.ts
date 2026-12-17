@@ -4,7 +4,7 @@
 // The look (SPEC §7.4): one colour from the slider (hue.ts), an appearance and a text size. The colour's palette, for
 // light and for dark, goes on the page as CSS variables (style.css picks the one the appearance shows).
 
-import { STOPS, nearestStop, palette } from "./hue";
+import { STOPS, nearestStop, palette, stopOf } from "./hue";
 import { saveLook } from "./store";
 
 /** The page's background for the browser's bars: one for every colour. */
@@ -67,7 +67,7 @@ function setManifest(): void {
   if (link && href && link.getAttribute("href") !== href) link.setAttribute("href", href);
 }
 
-const VARS = { accent: "accent", onAccent: "on-accent", accentSoft: "accent-soft", soft: "soft", fill: "fill", line: "line" } as const;
+const VARS = { accent: "accent", onAccent: "on-accent", accentSoft: "accent-soft", soft: "soft", float: "float", fill: "fill", line: "line" } as const;
 
 /** Apply a colour, an appearance and a text size: the palette as CSS variables (CSSOM, which the CSP allows), the
  * browser's own bar colour and the manifest. */
@@ -80,6 +80,8 @@ export function applyTheme(theme: string | undefined, mode: Appearance | undefin
     for (const [k, v] of Object.entries(VARS)) vars[`--${m[0]}-${v}`] = p[k as keyof typeof VARS];
   }
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+  const band = stopOf(stop).band;
+  root.dataset.band = band;
   if (mode === "light" || mode === "dark") root.dataset.mode = mode;
   else delete root.dataset.mode;
   if (size === "small" || size === "normal") root.dataset.size = size;
@@ -89,7 +91,7 @@ export function applyTheme(theme: string | undefined, mode: Appearance | undefin
     meta.content = dark ? BACKGROUND.dark : BACKGROUND.light;
   }
   current = mode;
-  saveLook({ theme: String(stop), appearance: mode, size, vars });
+  saveLook({ theme: String(stop), band, appearance: mode, size, vars });
   setManifest();
   if (!watching) {
     watching = true; // on Auto, the manifest follows the system while the app is open

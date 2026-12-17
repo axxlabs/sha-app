@@ -7,6 +7,7 @@
 // transcript.
 
 import { shown } from "./fold";
+import type { Band } from "./hue";
 
 const DB_NAME = "sha";
 const DB_VERSION = 1;
@@ -194,6 +195,7 @@ export class Store {
 const LOOK = "sha-look";
 export interface Look {
   theme?: string;
+  band?: Band;
   appearance?: "auto" | "light" | "dark";
   size?: "small" | "normal" | "large";
   vars?: Record<string, string>;

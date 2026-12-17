@@ -9,7 +9,8 @@
   --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
   /* The colour (themes.ts, from the slider): the accent and the tinted neutrals, light (--l-…) and dark (--d-…). */
   --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
-  --soft: var(--l-soft, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
+  --soft: var(--l-soft, #F5F5F7); --float: var(--l-float, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
+  --unread: var(--accent);
   --col: 600px;
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   /* The width a pane takes from the page: 0 without one. */
@@ -17,12 +18,14 @@
   --m-ease: cubic-bezier(0.33, 1, 0.68, 1); --m-calm: 420ms; --m-slow: 480ms; --m-breath: 4s; --m-rise: 6px;
   color-scheme: light dark;
 }
+:root[data-band="grey"] { --unread: var(--hot); }
+:root[data-band="grey"] .fold .bookmark:not(.unread) { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { :root { --m-calm: 80ms; --m-slow: 80ms; --m-rise: 0px; } }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6;
-    --faint: #7C7C80; --ok: #5FBF6C; --warn: #F79009;
+    --faint: #7C7C80; --ok: #5FBF6C; --warn: #F79009; --hot: #F97066;
     --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
-    --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
+    --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
     --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
 /* Text size (Settings, SPEC §7.4.143-144, 159-163): three steps for the text, two for the spacing. --step: the
@@ -94,6 +97,7 @@ svg { flex: none; }
   animation: breathe var(--m-breath) ease-in-out infinite both; }
 .mark.status .mark-dot i:nth-of-type(2) { animation-delay: .3s; } .mark.status .mark-dot i:nth-of-type(3) { animation-delay: .6s; }
 .mark.status:not([data-state="connecting"], [data-state="unread"]) .mark-dot::before { display: none; }
+.mark.status[data-state="unread"] .mark-dot::before { background: var(--unread); }
 .mark.status[data-state="offline"] .mark-dot svg { display: block; }
 .mark.status[data-state="working"] .mark-dot i { display: block; }
 .mark.status[data-state="connecting"] .mark-dot::before { background: none; border: 2px solid var(--accent); border-top-color: transparent;
@@ -108,7 +112,7 @@ svg { flex: none; }
 /* The menu: the one surface with a frame and a shadow. */
 .menu { position: absolute; z-index: 20; top: calc(100% - 4px); right: var(--s3); width: 184px; display: flex; flex-direction: column;
   max-height: calc(100dvh - var(--row) - env(safe-area-inset-top) - var(--s2)); overflow-y: auto; overscroll-behavior: contain;
-  padding: calc(6px * var(--d)); background: var(--soft); border: 1px solid var(--line); border-radius: 14px;
+  padding: calc(6px * var(--d)); background: var(--float); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); }
 .menu [role="menuitem"] { flex: none; height: calc(var(--ctl) - 4px); padding: 0 calc(10px * var(--d)); border: 0; border-radius: 8px; background: none; text-align: left; font-size: calc(15px * var(--f));
   display: flex; align-items: center; gap: calc(12px * var(--d)); }
@@ -183,7 +187,7 @@ svg { flex: none; }
 .bookmark[data-glyph="clock"], .bookmark[data-glyph="dots"], .bookmark[data-glyph="bars"] { color: var(--muted); }
 .bookmark[data-glyph="failed"] { color: var(--warn); }
 .bookmark.marked { color: var(--ink); }
-.bookmark.unread { color: var(--accent); }
+.bookmark.unread { color: var(--unread); }
 .bookmark.marked .ring, .bookmark.unread .ring { fill-opacity: 1; }
 .fold :where(.bookmark[data-glyph="ring"]:not(.unread)) { opacity: 0; transition: opacity 2.5s ease-out; }
 .fold .bookmark:focus-visible { opacity: 1; transition: none; }
@@ -327,7 +331,7 @@ svg { flex: none; }
 /* The tip (dom.ts tip): one popup for the whole app, under what it's about, or above it (.up); too tall for both sides,
    on the side with more room, scrolled inside. */
 .tip { position: fixed; z-index: 30; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0; overflow-y: auto; overscroll-behavior: contain;
-  font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--ink); background: var(--soft); border: 1px solid var(--line);
+  font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--ink); background: var(--float); border: 1px solid var(--line);
   border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
 .tip[hidden] { display: none; }
 .menu, .tip, dialog, dialog::backdrop { transition: opacity var(--m-calm) var(--m-ease), display var(--m-calm) allow-discrete, overlay var(--m-calm) allow-discrete; }
@@ -358,7 +362,7 @@ svg { flex: none; }
 .tip-meter, .tip-stack { grid-column: 1 / -1; display: flex; height: 6px; margin: 2px 0 4px; border-radius: 3px; background: var(--fill); overflow: hidden; }
 .tip-meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .tip-stack i { display: block; height: 100%; flex: none; }
-.tip-stack i + i { box-shadow: -1px 0 0 var(--soft); }
+.tip-stack i + i { box-shadow: -1px 0 0 var(--float); }
 .tip-verdict { margin-top: 4px; padding: 6px 8px; border-radius: 8px; background: var(--fill); font-size: calc(12px * var(--f)); line-height: 1.35; }
 .tip-verdict.lv-warn, .tip-verdict.lv-hot { color: var(--warn); }
 .step-model { grid-column: 1 / -1; display: grid; gap: 4px; }
@@ -588,7 +592,7 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 /* The page's own dialog, over the page as a phone draws it */
 .browser-screen:has(> .browser-ask:not([hidden]))::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.3); }
 .browser-ask { position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(360px, calc(100% - 2 * var(--s4)));
-  display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); background: var(--float); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.12); font-size: calc(15px * var(--f)); }
 .browser-ask[hidden] { display: none; }
 .browser-ask p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
@@ -605,7 +609,7 @@ dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; widt
 dialog.sheet::backdrop { background: rgba(0,0,0,.3); }
 /* A question or notice (dom.ts ask, tell): over everything, Settings included. Its answers are words, the one that
    acts in ink and semibold, in the warning colour when it can't be undone. */
-dialog.ask { border: 1px solid var(--line); border-radius: 14px; padding: var(--s6); width: min(420px, calc(100% - 32px)); background: var(--soft); color: var(--ink); }
+dialog.ask { border: 1px solid var(--line); border-radius: 14px; padding: var(--s6); width: min(420px, calc(100% - 32px)); background: var(--float); color: var(--ink); }
 dialog.ask::backdrop { background: rgba(0,0,0,.3); }
 dialog.ask p { margin: 0 0 var(--s4); }
 .ask-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); margin-inline-end: calc(-1 * var(--s3)); }
@@ -687,7 +691,7 @@ select option { background: var(--bg); color: var(--ink); }
   select, ::picker(select) { appearance: base-select; }
   select { align-items: center; }
   select::picker-icon { display: none; }
-  ::picker(select) { margin: 4px 0; padding: calc(6px * var(--d)); border: 1px solid var(--line); border-radius: 14px; background: var(--soft); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
+  ::picker(select) { margin: 4px 0; padding: calc(6px * var(--d)); border: 1px solid var(--line); border-radius: 14px; background: var(--float); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
     font-size: calc(15px * var(--f)); max-height: min(60vh, 420px); overflow-y: auto; }
   select option { min-height: calc(var(--ctl) - 4px); padding: 0 calc(10px * var(--d)); border-radius: 8px; background: none; cursor: pointer; }
   select option:hover, select option:focus-visible { background: var(--fill); outline: none; }
@@ -781,7 +785,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 /* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
 :root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --faint: #7C7C80;
-  --ok: #5FBF6C; --warn: #F79009; color-scheme: dark;
+  --ok: #5FBF6C; --warn: #F79009; --hot: #F97066; color-scheme: dark;
   --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
-  --soft: var(--d-soft, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
+  --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
