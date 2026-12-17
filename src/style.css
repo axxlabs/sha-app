@@ -63,7 +63,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 /* One focus ring; outline: none only where another state shows the focus. */
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 a { color: inherit; text-underline-offset: 3px; }
-#app { position: relative; overflow: clip; height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; overflow: clip; height: 100%; display: flex; flex-direction: column; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 svg { flex: none; }
 
 /* ---- Header: the wordmark, its dot the state of the computer, the page's title and the menu (SPEC §7.4.48) */
@@ -108,9 +108,10 @@ svg { flex: none; }
 .menu-btn svg, .icon-btn svg { width: 18px; height: 18px; stroke-width: 1.7; }
 /* The menu: the one surface with a frame and a shadow. */
 .menu { position: absolute; z-index: 20; top: calc(100% - 4px); right: var(--s3); width: 184px; display: flex; flex-direction: column;
+  max-height: calc(100dvh - var(--row) - env(safe-area-inset-top) - var(--s2)); overflow-y: auto; overscroll-behavior: contain;
   padding: calc(6px * var(--d)); background: var(--soft); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); }
-.menu [role="menuitem"] { height: calc(var(--ctl) - 4px); padding: 0 calc(10px * var(--d)); border: 0; border-radius: 8px; background: none; text-align: left; font-size: calc(15px * var(--f));
+.menu [role="menuitem"] { flex: none; height: calc(var(--ctl) - 4px); padding: 0 calc(10px * var(--d)); border: 0; border-radius: 8px; background: none; text-align: left; font-size: calc(15px * var(--f));
   display: flex; align-items: center; gap: calc(12px * var(--d)); }
 .menu [role="menuitem"] svg { width: 18px; height: 18px; flex: none; stroke-width: 1.7; color: var(--muted); }
 .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--fill); outline: none; }
@@ -478,6 +479,11 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
 .prompt-bar .request, .tip-rich .part.request { background: #3FA36B; }
 #app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
 @media (min-width: 641px) { .composer, #app.in-topic .col { padding-bottom: calc(var(--s8) * 1.5 + env(safe-area-inset-bottom)); } }
+@media (min-width: 641px) and (max-height: 500px) and (pointer: coarse) {
+  body { --col: 100vw; }
+  .composer { padding-bottom: calc(var(--s2) + env(safe-area-inset-bottom)); }
+  #app.in-topic .col { padding-bottom: calc(var(--block) + env(safe-area-inset-bottom)); }
+}
 
 /* The keys, in the empty margin of a wide window: muted, never in the way; no room, no hint. */
 /* The keys (keys.ts): a quiet glyph in the margin; over it, or focused, the list in two columns, keys then words.
