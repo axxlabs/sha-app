@@ -31,6 +31,7 @@ import { versionPane } from "./version";
 import { keysHint as keysHintBox } from "./keys";
 import { workingLine } from "./working";
 import { blankSlate } from "./slate";
+import { fullScreenSideways } from "./sideways";
 
 const NEW_TOPIC = "Ask sha something new";
 const NEW_TOPIC_LABEL = "Message to sha: starts a new topic";
@@ -42,6 +43,7 @@ const look = readLook();
 applyTheme(look.theme, look.appearance, look.size);
 // What opens or closes settles in softly (motion.ts).
 watchMotion(document.body);
+fullScreenSideways();
 
 /** An image the chat shows: only these types, as the computer sends them (sha_local/items.py IMAGE_TYPES). */
 const isImage = (img: { mime?: string; b64?: string } | undefined): img is { mime: string; b64: string } =>
