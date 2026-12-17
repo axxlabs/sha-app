@@ -3,7 +3,7 @@
 // Settings → Connections → Add (SPEC §3.4.42-45): the person connects their own Google account. The
 // computer makes the sign-in link; after Google, the phone lands on a page that doesn't load (127.0.0.1), and its
 // address is pasted back here. The app only ever gets the link and the address, never a token.
-import { ICONS, action, h, icon, openSheet, row, say, tip } from "./dom";
+import { ICONS, OFF_ON, action, h, icon, openSheet, row, say, tip, words } from "./dom";
 import { externalUrl, platform, standalone } from "./links";
 
 /** Google's services, as `sha mail connect --services` names them, in its order; all three by default. */
@@ -59,11 +59,21 @@ export function connectView(send: Send, name: string) {
   };
 
   function addSheet() {
-    const chips = SERVICES.map(([id, label]) => h("button", { type: "button", "aria-pressed": "true", value: id }, label));
-    const open = h("a", { class: "btn primary", target: "_blank", rel: "noopener noreferrer" }, "Open Google") as HTMLAnchorElement;
+    const on = new Set(SERVICES.map(([id]) => id));
+    const chips = SERVICES.map(([id, label]) =>
+      row(
+        label,
+        words(label, OFF_ON, "on", (v) => {
+          if (v === "on") on.add(id);
+          else on.delete(id);
+          void start();
+        }),
+      ),
+    );
+    const open = h("a", { class: "do go", target: "_blank", rel: "noopener noreferrer" }, "Open Google") as HTMLAnchorElement;
     const paste = h("input", { type: "url", placeholder: "http://127.0.0.1…", "aria-label": "Address of the page that didn't load", autocomplete: "off" }) as HTMLInputElement;
-    const cancel = h("button", { class: "btn", type: "button" }, "Cancel");
-    const finish = h("button", { class: "btn primary", type: "button" }, "Finish");
+    const finish = action("Finish");
+    finish.classList.add("go");
     const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
     const one = status();
     const two = status();
@@ -71,20 +81,19 @@ export function connectView(send: Send, name: string) {
       "div",
       { class: "sheet-in connect" },
       h("header", {}, h("h2", {}, "Add Google account"), close),
-      h("div", { class: "chips", role: "group", "aria-label": "Services" }, ...chips),
+      h("div", { role: "group", "aria-label": "Services" }, ...chips),
       h(
         "ol",
         { class: "steps" },
         h("li", {}, h("p", {}, "Sign in, tick what sha may use."), open, one),
-        h("li", {}, h("p", {}, "Last page won't load. Paste its address:"), paste, two),
+        h("li", {}, h("p", {}, "Last page won't load. Paste its address:"), paste, finish, two),
       ),
-      h("div", { class: "actions" }, cancel, finish),
     );
 
     // A sign-in for the services that are on; again whenever they change (the computer keeps only the latest).
     const start = async () => {
       open.removeAttribute("href");
-      const services = chips.filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.value);
+      const services = SERVICES.map(([id]) => id).filter((id) => on.has(id));
       if (!services.length) return say(one, ERRORS.bad_services);
       waiting = "start";
       say(one, "Asking the computer…");
@@ -93,11 +102,6 @@ export function connectView(send: Send, name: string) {
         say(one, OFFLINE);
       }
     };
-    for (const c of chips)
-      c.onclick = () => {
-        c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true"));
-        void start();
-      };
     // No link yet (offline, or still asking): a tap asks again. In the installed app, the phone's own browser:
     // its address bar is where the address gets copied (links.ts).
     open.onclick = (e) => {
@@ -124,8 +128,8 @@ export function connectView(send: Send, name: string) {
         say(two, OFFLINE);
       }
     };
-    cancel.onclick = close.onclick = () => end();
-    const { shut } = openSheet("Add Google account", content, () => sheet && end()); // Escape: as Cancel
+    close.onclick = () => end();
+    const { shut } = openSheet("Add Google account", content, () => sheet && end()); // Escape: as Close
     void start();
     return {
       shut,

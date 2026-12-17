@@ -52,8 +52,8 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   keyboard.hidden = !matchMedia("(pointer: coarse)").matches; // a phone's keyboard opens only when asked
   const done = h("button", { class: "browser-done", type: "button", hidden: "" }, "Done");
   const close = button("Close", ICONS.close);
-  const watching = h("p", { class: "browser-watch", hidden: "" }, "sha is working. You can watch.");
-  const img = h("img", { alt: "The page in your browser", hidden: "" }) as HTMLImageElement;
+  const watching = h("p", { class: "browser-watch", hidden: "" }, "sha is working. Watch only.");
+  const img = h("img", { alt: "The page in sha's browser", hidden: "" }) as HTMLImageElement;
   const says = h("p", { class: "browser-says", role: "status" });
   // The page's own alert, confirm or prompt: the stream doesn't show Chromium's dialogs, so it's drawn here.
   const askText = h("p", {});
@@ -67,7 +67,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   sink.value = SENTINEL;
   const screen = h("div", { class: "browser-screen" }, img, says, ask);
   const box = h("div", { class: "browser-view" }, screen, sink);
-  const tabRow = h("div", { class: "segmented browser-tab-row", role: "radiogroup", "aria-label": "Tabs", hidden: "" });
+  const tabRow = h("div", { class: "browser-tab-row", role: "radiogroup", "aria-label": "Tabs", hidden: "" });
   const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, box);
 
   let state: BrowserState | null = null;

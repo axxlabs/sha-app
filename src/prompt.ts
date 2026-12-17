@@ -3,7 +3,8 @@
 // Prompt (SPEC §3.5.19-38, §7.4.152-157): the person's two texts, kept on the computer, in a panel of its own. Your
 // Prompt, at the top of each topic; Wakeups, at the top of each wakeup.
 import type { Client } from "./client";
-import { ICONS, h, icon, openSheet } from "./dom";
+import { ICONS, action, h, icon, openSheet, row } from "./dom";
+import { OFFLINE, OFFLINE_LATER } from "./models";
 
 export interface PromptUi {
   close(): void;
@@ -38,13 +39,15 @@ function textField(client: Client, title: string, key: keyof Texts) {
   const field = h("textarea", { rows: "6", maxlength: String(RULES_CHARS), "aria-label": title, disabled: "" }) as HTMLTextAreaElement;
   const used = h("small", { class: "rules-count" });
   const state = h("small", { class: "rules-state", "aria-live": "polite" });
-  const save = h("button", { class: "btn", type: "button", disabled: "" }, "Save");
+  const save = action("Save");
+  save.disabled = true;
   let kept: string | null = null; // what the computer holds; null until it says
   let saving = false;
   const paint = (said = "") => {
     used.textContent = `${field.value.length.toLocaleString()} / ${RULES_CHARS.toLocaleString()}`;
     save.disabled = kept === null || field.value.trim() === kept;
     state.textContent = said || (kept !== null && field.value.trim() === kept && kept ? "Saved" : "");
+    state.className = `rules-state${said.startsWith(OFFLINE) ? " bad" : ""}`;
   };
   field.oninput = () => paint();
   save.onclick = async () => {
@@ -52,7 +55,7 @@ function textField(client: Client, title: string, key: keyof Texts) {
     saving = true;
     if (!(await client.send({ t: "rules_set", [key]: field.value }))) {
       saving = false;
-      paint("Your computer is offline: try again when it's back.");
+      paint(OFFLINE_LATER);
     }
   };
   const show = (text: string) => {
@@ -63,7 +66,7 @@ function textField(client: Client, title: string, key: keyof Texts) {
     paint(saving ? "Saved" : "");
     saving = false;
   };
-  paint(client.computer ? "" : "Your computer is offline.");
+  paint(client.computer ? "" : OFFLINE);
   const section = h("section", { class: "rules" }, h("h4", {}, title), field, h("div", { class: "rules-foot" }, used, state, save));
   return { section, show };
 }
@@ -72,13 +75,14 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
   // What the model receives: shown once the computer sends it (an older one never does), asked again after each save.
   const view = h("pre", { class: "prompt-view" });
-  const tabs = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Agent" });
-  const sent = h("section", { hidden: "" }, h("h4", {}, "What sha sends"), tabs, view);
+  const tabs = h("select", { "aria-label": "Agent" }) as HTMLSelectElement;
+  const tabsRow = row("Agent", tabs);
+  const sent = h("section", { hidden: "" }, h("h4", {}, "What sha sends"), tabsRow, view);
   let chosen = "";
   const fields = { text: textField(client, "Your Prompt", "text"), wakeups: textField(client, "Wakeups", "wakeups") };
   const content = h(
     "div",
-    { class: "sheet-in prompt-pane" },
+    { class: "sheet-in" },
     h("header", {}, h("h2", {}, "Prompt"), close),
     fields.text.section,
     fields.wakeups.section,
@@ -100,17 +104,16 @@ export function openPrompt(client: Client, onClose: () => void): PromptUi {
     prompt(agents) {
       const show = (agent: Agent) => {
         chosen = agent.id;
-        for (const b of tabs.children) b.setAttribute("aria-checked", String(b.getAttribute("data-id") === chosen));
+        tabs.value = chosen;
         view.replaceChildren(...agent.parts.flatMap((p, i) => [h("b", {}, `${i ? "\n\n" : ""}${p.label}\n`), p.text]));
       };
-      tabs.replaceChildren(
-        ...agents.map((agent) => {
-          const b = h("button", { type: "button", role: "radio", "data-id": agent.id }, agent.name);
-          b.onclick = () => show(agent);
-          return b;
-        }),
-      );
-      tabs.hidden = agents.length < 2;
+      const names = JSON.stringify(agents.map((a) => [a.id, a.name]));
+      if (tabs.dataset.names !== names) {
+        tabs.dataset.names = names;
+        tabs.replaceChildren(...agents.map((agent) => h("option", { value: agent.id }, agent.name)));
+      }
+      tabs.onchange = () => show(agents.find((a) => a.id === tabs.value)!);
+      tabsRow.hidden = agents.length < 2;
       sent.hidden = !agents.length;
       if (agents.length) show(agents.find((a) => a.id === chosen) ?? agents[0]);
     },
