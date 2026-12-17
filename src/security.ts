@@ -6,7 +6,8 @@
 // choice, so no card. A person on two channels (a WhatsApp chat, an address) is linked by the person, "Same person
 // as…", and split again with Unlink.
 import type { BrowserSite, Client } from "./client";
-import { ICONS, arrange, ask, h, icon, openSheet, tell, tip } from "./dom";
+import { ICONS, OFF_ON, type Words, action, arrange, ask, h, icon, line, openSheet, row, say, tell, tip, words } from "./dom";
+import { OFFLINE, OFFLINE_LATER } from "./models";
 
 export interface Place {
   dest: string;
@@ -96,37 +97,38 @@ export const sectionOf = (p: Place): Section => (p.person ? "people" : p.how ? "
 
 export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  const waiting = () => h("p", { class: "fine" }, client.computer ? "Loading…" : "Your computer is offline.");
-  const sections: Record<Section, { title: string; heading: HTMLElement; list: HTMLElement; sort: Sort | null }> = {
-    people: { title: "People", heading: h("h4", {}, "People"), list: h("div", { class: "places" }, waiting()), sort: null },
-    websites: { title: "Websites", heading: h("h4", {}, "Websites"), list: h("div", { class: "places" }, waiting()), sort: null },
-    actions: { title: "Actions", heading: h("h4", {}, "Actions"), list: h("div", { class: "places" }, waiting()), sort: null },
+  const waiting = h("p", { class: "fine" }, client.computer ? "Loading…" : OFFLINE);
+  const heading = (title: string) => h("h4", {}, title, h("span", { class: "n" }));
+  const sections: Record<Section, { heading: HTMLElement; list: HTMLElement; sort: Sort | null }> = {
+    people: { heading: heading("People"), list: h("div", { class: "dests" }), sort: null },
+    websites: { heading: heading("Websites"), list: h("div", { class: "dests" }), sort: null },
+    actions: { heading: heading("Actions"), list: h("div", { class: "dests" }), sort: null },
   };
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter", "aria-label": "Filter Security", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
-  const toggles: Record<string, HTMLInputElement> = {};
+  const toggles: Record<string, Words> = {};
   const switchRow = (name: string, text: string, under: string) => {
-    const box = (toggles[name] = h("input", { type: "checkbox", disabled: "" }) as HTMLInputElement);
-    box.onchange = async () => {
-      const want = box.checked;
-      box.disabled = true;
-      if (!(await client.send({ t: `security_${name}`, on: want }))) {
-        box.checked = !want;
-        box.disabled = false;
+    const toggle = (toggles[name] = words(text, OFF_ON, "", async (id) => {
+      toggle.enable(false);
+      if (!(await client.send({ t: `security_${name}`, on: id === "on" }))) {
+        toggle.set(id === "on" ? "off" : "on");
+        toggle.enable(true);
       }
-    };
-    return h("label", { class: "row switch-row" }, box, h("span", {}, text, h("small", {}, under)));
+    }));
+    toggle.enable(false);
+    return row(text, toggle, h("small", {}, under));
   };
-  const sites = h("div", {}, waiting());
-  const clearBrowser = h("button", { class: "btn", type: "button", disabled: "" }, "Clear");
-  const siteNote = h("p", { class: "fine", hidden: "" });
+  const sites = h("div", {}, h("p", { class: "fine" }, "Loading…"));
+  const clearBrowser = action("Clear browser data…", true);
+  clearBrowser.disabled = true;
+  const siteNote = line("bad");
   const browser = h(
     "section",
     {},
-    h("h4", {}, "Your browser"),
-    h("p", { class: "fine" }, "sha's browser remembers sites like your own browser does, so you stay signed in. Your passwords are never kept."),
+    h("h4", {}, "Browser"),
+    h("p", { class: "fine" }, "Sites stay signed in. Passwords are never kept."),
     sites,
     siteNote,
-    h("div", { class: "row" }, h("span", {}, "Browser data", h("small", {}, "Every site is forgotten, with its sign-in.")), clearBrowser),
+    row(clearBrowser, null, h("small", {}, "Every site is forgotten, with its sign-in.")),
   );
   let remembered: BrowserSite[] = [];
   const drawSites = () => {
@@ -135,41 +137,37 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
     sites.replaceChildren(
       ...(shown.length
         ? shown.map((s) => {
-            const forget = h("button", { class: "btn", type: "button" }, "Forget");
+            const forget = action("Forget", true);
             forget.onclick = async () => {
-              if (!(await ask(`Forget ${s.site}? You'll be signed out there.`, "Forget"))) return;
-              forget.setAttribute("disabled", "");
-              if (!(await client.send({ t: "browser_forget", site: s.site }))) forget.removeAttribute("disabled");
+              if (!(await ask(`Forget ${s.site} and its sign-in?`, "Forget"))) return;
+              forget.disabled = true;
+              if (!(await client.send({ t: "browser_forget", site: s.site }))) forget.disabled = false;
             };
-            return h("div", { class: "row" }, h("span", {}, s.site), forget);
+            return row(s.site, forget);
           })
         : [h("p", { class: "fine" }, remembered.length ? "Nothing matches." : "Nothing yet.")]),
     );
   };
   clearBrowser.onclick = async () => {
-    if (!(await ask("Clear everything sha's browser remembers? Every site is forgotten: you'll be signed out everywhere.", "Clear browser data"))) return;
+    if (!(await ask("Clear everything sha's browser remembers? Every site and its sign-in is forgotten.", "Clear browser data"))) return;
     clearBrowser.disabled = true;
     if (!(await client.send({ t: "browser_clear" }))) {
       clearBrowser.disabled = false;
-      void tell("Your computer is offline: try again when it's back.");
+      void tell(OFFLINE_LATER);
     }
   };
+  const people = h("section", {}, sections.people.heading, switchRow("message_on_approval", "Message people without asking after the first approval", "Approving one message trusts that person."), sections.people.list);
+  const actions = h("section", {}, sections.actions.heading, switchRow("schedule_without_card", "Create schedules without asking", "Their websites still ask when they run."), sections.actions.list);
+  const websites = h("section", {}, sections.websites.heading, switchRow("open_any", "Open websites to read without asking", "Typing, sending and searching still ask."), sections.websites.list, browser);
+  const loaded = [filterBox, people, actions, websites];
+  for (const el of loaded) el.hidden = true;
   const content = h(
     "div",
     { class: "sheet-in security" },
     h("header", {}, h("h2", {}, "Security"), close),
     h("p", { class: "fine" }, "Where sha asked first, and how often. How far it may go there without asking."),
-    filterBox,
-    h("section", {}, sections.people.heading, switchRow("message_on_approval", "Message people without asking after the first approval", "Approving one message trusts that person."), sections.people.list),
-    h("section", {}, sections.actions.heading, switchRow("schedule_without_card", "Create schedules without asking", "Their websites still ask when they run."), sections.actions.list),
-    h(
-      "section",
-      {},
-      sections.websites.heading,
-      switchRow("open_any", "Open websites to read without asking", "Typing, sending and searching still ask."),
-      sections.websites.list,
-      browser,
-    ),
+    waiting,
+    ...loaded,
   );
   const narrow = () => {
     ui.show(last);
@@ -187,6 +185,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
 
   let last: Place[] = [];
   let ui: SecurityUi;
+  const linksOpen = new Set<string>();
   const heads = (section: Section) => {
     const sort = sections[section].sort;
     const head = (key: SortKey, label: string, first: boolean) => {
@@ -198,7 +197,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       };
       return b;
     };
-    return h("div", { class: "place heads" }, head("name", "Name", true), head("count", "Asked", false), head("trust", "Trust", false), h("span"));
+    return h("div", { class: "dest heads" }, h("span", {}, head("name", "Name", true), head("count", "Asked", false)), head("trust", "Trust", false), h("span"));
   };
 
   const placeRow = (p: Place) => {
@@ -213,23 +212,21 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
         pick.disabled = false;
       }
     };
-    const row = h(
+    const dest = h(
       "div",
-      { class: "place" },
-      tip(h("span", { class: "who" }, p.name, p.how && p.how !== "site" ? h("small", {}, p.how) : ""), p.dest),
-      h("small", { class: "asked" }, `${p.count}×`),
+      { class: "dest" },
+      tip(h("span", { class: "who" }, p.name, h("small", {}, [...(p.how && p.how !== "site" ? [p.how] : []), `${p.count}×`].join(" · "))), p.dest),
       pick,
     );
     if (!p.person) {
-      row.append(h("span"));
-      return row;
+      dest.append(h("span"));
+      return dest;
     }
     const more = h("button", { class: "link-btn", type: "button", "aria-label": `Link ${p.name}`, "aria-expanded": "false" }, icon(ICONS.more));
-    row.append(more);
-    const panel = h("div", { class: "place-links", hidden: "" });
-    const send = async (msg: Record<string, unknown>) => {
-      if (!(await client.send(msg))) panel.append(h("p", { class: "fine" }, "Your computer is offline."));
-    };
+    dest.append(more);
+    const note = line("bad");
+    const panel = h("div", { class: "in" });
+    const send = async (msg: Record<string, unknown>) => say(note, (await client.send(msg)) ? "" : OFFLINE);
     const others = last.filter((o) => o.person && o.dest !== p.dest);
     if (others.length) {
       const same = h("select", { "aria-label": `${p.name} is the same person as` }, h("option", { value: "" }, "Same person as…")) as HTMLSelectElement;
@@ -238,15 +235,21 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       panel.append(same);
     }
     for (const m of p.members) {
-      const split = h("button", { class: "btn", type: "button" }, "Unlink");
+      const split = action("Unlink");
+      split.setAttribute("aria-label", `Unlink ${m.name}`);
       split.onclick = () => void send({ t: "security_link", dest: m.dest, to: "" });
-      panel.append(h("div", { class: "member" }, h("span", {}, m.name, m.how ? h("small", {}, m.how) : ""), split));
+      panel.append(row(m.name, split, ...(m.how ? [h("small", {}, m.how)] : [])));
     }
-    more.onclick = () => {
-      panel.hidden = !panel.hidden;
-      more.setAttribute("aria-expanded", String(!panel.hidden));
+    panel.append(note);
+    const show = (open: boolean) => {
+      panel.hidden = !open;
+      more.setAttribute("aria-expanded", String(open));
+      if (open) linksOpen.add(p.dest);
+      else linksOpen.delete(p.dest);
     };
-    return h("div", {}, row, panel);
+    show(linksOpen.has(p.dest));
+    more.onclick = () => show(!linksOpen.has(p.dest));
+    return h("div", {}, dest, panel);
   };
 
   const keptRows = new Map<string, { sig: string; el: HTMLElement }>();
@@ -263,8 +266,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   ui = {
     close: shut,
     browserNote(text) {
-      siteNote.textContent = text;
-      siteNote.hidden = !text;
+      say(siteNote, text);
     },
     showBrowser(list) {
       clearBrowser.disabled = !list.length;
@@ -272,17 +274,19 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       drawSites();
     },
     show(items, switches) {
+      waiting.hidden = true;
+      for (const el of loaded) el.hidden = false;
       for (const [name, on] of Object.entries(switches ?? {})) {
         if (!toggles[name]) continue;
-        toggles[name].checked = on;
-        toggles[name].disabled = false;
+        toggles[name].set(on ? "on" : "off");
+        toggles[name].enable(true);
       }
       last = items;
       const q = filterBox.value.trim();
-      for (const [section, { title, heading, list, sort }] of Object.entries(sections) as [Section, (typeof sections)[Section]][]) {
+      for (const [section, { heading, list, sort }] of Object.entries(sections) as [Section, (typeof sections)[Section]][]) {
         const mine = items.filter((p) => sectionOf(p) === section);
         const rows = sorted(q ? mine.filter((p) => matches(p, q)) : mine, sort);
-        heading.textContent = `${title} · ${mine.length}`;
+        heading.lastChild!.textContent = ` · ${mine.length}`;
         arrange(
           list,
           mine.length ? [heads(section), ...rows.map(keptRow), ...(rows.length ? [] : [h("p", { class: "fine" }, "Nothing matches.")])] : [h("p", { class: "fine" }, "Nothing yet.")],

@@ -16,7 +16,7 @@ export const PLACES: Record<string, string[]> = {
   "prompt/your-prompt": ["prompt", "Your Prompt"],
   security: ["security"],
   "security/actions": ["security", "Actions"],
-  "security/browser": ["security", "Your browser"],
+  "security/browser": ["security", "Browser"],
   "security/people": ["security", "People"],
   "security/websites": ["security", "Websites"],
   settings: ["settings"],

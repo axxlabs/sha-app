@@ -218,7 +218,7 @@ export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<
   });
 }
 
-/** A site the person's browser on the computer remembers (SPEC §3.4, Security → Your browser). */
+/** A site the person's browser on the computer remembers (SPEC §3.4, Security → Browser). */
 export interface BrowserSite {
   site: string;
 }
