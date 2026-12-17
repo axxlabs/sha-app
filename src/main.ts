@@ -25,7 +25,7 @@ import type { Snapshot } from "./fold";
 import { scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { fitTables } from "./tables";
-import { externalUrl, platform, standalone } from "./links";
+import { externalUrl, platform, installedApp } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
 import { versionPane } from "./version";
 import { keysHint as keysHintBox } from "./keys";
@@ -115,7 +115,7 @@ function welcomeScreen(store: Store): void {
     mark(),
     h("h1", {}, "sha, a self-hosted assistant"),
     h("p", {}, "To use sha, pair this device with your own computer: run ", h("code", {}, "sha pair <your name>"), " there and scan the QR code it shows."),
-    standalone() && onIphone()
+    installedApp() && onIphone()
       ? h("p", {}, "In the Home Screen app, paste the link instead: point the Camera at the QR code, touch and hold the link it shows, choose Copy, and paste it here.")
       : h("p", { class: "fine" }, "Or paste the link the QR code holds:"),
     link,
@@ -148,7 +148,7 @@ async function pairingScreen(store: Store): Promise<void> {
     }
   };
   const iphoneBox =
-    onIphone() && !standalone()
+    onIphone() && !installedApp()
       ? h(
           "div",
           { class: "note-box" },
@@ -294,7 +294,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // A link in a reply, in the installed app with "In my browser" chosen: hand it to the phone's browser (links.ts).
   col.addEventListener("click", (e) => {
     const a = (e.target as Element).closest?.(".sha a[href]") as HTMLAnchorElement | null;
-    if (!a || client.settings.links !== "browser" || !standalone()) return;
+    if (!a || client.settings.links !== "browser" || !installedApp()) return;
     const url = externalUrl(a.href, platform(navigator.userAgent, navigator.maxTouchPoints));
     if (url === a.href) return;
     e.preventDefault();
@@ -369,9 +369,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     new ResizeObserver(() => document.documentElement.style.setProperty("--composer-h", `${footer.offsetHeight}px`)).observe(footer);
   // Safari deletes a non-installed site's storage after 7 days without a visit, and the pairing with it (SPEC §9.2).
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  const installed = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   const installHint = h("div", { class: "banner" }, "Safari may delete this pairing after 7 days without a visit. To keep sha on your Home Screen, add it (Share → Add to Home Screen) and pair it again there: it keeps its own data, so this pairing isn't in it.");
-  installHint.hidden = !ios || installed;
+  installHint.hidden = !ios || installedApp();
   // The topic filter (SPEC §7.4.51-53): only the topics whose content matches, each with its count. This device
   // answers at once from what it keeps; the computer then answers from the whole history.
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter topics", "aria-label": "Filter topics", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;

@@ -8,7 +8,7 @@ import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
 import { OFFLINE, OFFLINE_LATER, modelsView } from "./models";
 import { formatDate } from "./markdown";
-import { platform, standalone } from "./links";
+import { platform, installedApp } from "./links";
 import type { Store } from "./store";
 
 export interface SettingsUi {
@@ -70,7 +70,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   });
   const notifyNote = line("bad");
   const enterSends = words("Send with Enter", OFF_ON, onOff(client.settings.enterSends), (id) => save({ enterSends: id === "on" }));
-  const linksApply = standalone() && platform(navigator.userAgent, navigator.maxTouchPoints) !== "other";
+  const linksApply = installedApp() && platform(navigator.userAgent, navigator.maxTouchPoints) !== "other";
   const links = words(
     "Links",
     [

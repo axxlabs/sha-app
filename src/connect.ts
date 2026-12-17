@@ -4,7 +4,7 @@
 // computer makes the sign-in link; after Google, the phone lands on a page that doesn't load (127.0.0.1), and its
 // address is pasted back here. The app only ever gets the link and the address, never a token.
 import { ICONS, OFF_ON, action, h, icon, openSheet, row, say, tip, words } from "./dom";
-import { externalUrl, platform, standalone } from "./links";
+import { externalUrl, platform, installedApp } from "./links";
 
 /** Google's services, as `sha mail connect --services` names them, in its order; all three by default. */
 export const SERVICES: [id: string, name: string][] = [
@@ -109,7 +109,7 @@ export function connectView(send: Send) {
         if (waiting !== "start") void start();
         return;
       }
-      if (!standalone()) return;
+      if (!installedApp()) return;
       const url = externalUrl(open.href, platform(navigator.userAgent, navigator.maxTouchPoints));
       if (url === open.href) return;
       e.preventDefault();

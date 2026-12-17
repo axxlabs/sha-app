@@ -29,6 +29,6 @@ export function externalUrl(url: string, on: Platform): string {
 }
 
 /** Only the installed app has a choice to make: in a browser tab a link already opens in a new tab. */
-export function standalone(): boolean {
-  return matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+export function installedApp(): boolean {
+  return matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 }
