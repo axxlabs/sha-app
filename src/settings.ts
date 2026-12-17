@@ -14,12 +14,10 @@ import type { Store } from "./store";
 export interface SettingsUi {
   showHistory(days: number | null): void;
   showDevices(list: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
-  showConnections(emails: string[], services?: Record<string, string[]>): void;
+  showConnections(accounts: { email: string; services: string[] }[]): void;
   onConnect(r: ConnectReply): void;
-  connectUnknown(): boolean;
   showModel(m: ModelListing): void;
   modelNote(text: string): void;
-  modelUnknown(): boolean;
   toDevices(): void;
   close(): void;
 }
@@ -98,7 +96,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   const clearNote = line("bad");
 
   const connections = h("div", { class: "group" });
-  const connect = connectView((m) => client.send(m), client.identity.name);
+  const connect = connectView((m) => client.send(m));
   const models = modelsView((m) => client.send(m));
   const devices = h("div", { class: "group" });
 
@@ -214,9 +212,6 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     modelNote(text) {
       models.note(text);
     },
-    modelUnknown() {
-      return models.unknown();
-    },
     showHistory(days) {
       arrived(history);
       showKeep(days);
@@ -226,13 +221,10 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     onConnect(r) {
       connect.onReply(r);
     },
-    connectUnknown() {
-      return connect.onUnknown();
-    },
-    showConnections(emails, services) {
+    showConnections(list) {
       arrived(accounts);
       const names = Object.fromEntries(SERVICES);
-      const rows = emails.map((email) => {
+      const rows = list.map(({ email, services }) => {
         const btn = action("Disconnect", true);
         btn.onclick = async () => {
           if (!(await ask(`Disconnect ${email}? sha loses its mail and calendar until it is connected again.`, "Disconnect"))) return;
@@ -242,8 +234,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
             void tell(OFFLINE_LATER);
           }
         };
-        const given = services?.[email];
-        const what = given ? (given.length ? given.map((x) => names[x] ?? x).join(" · ") : "Nothing") : "Gmail · Calendar · Drive";
+        const what = services.length ? services.map((x) => names[x] ?? x).join(" · ") : "Nothing";
         const address = h("span", { class: "address" }, h("span", {}, email));
         longPress(address, () => reveal(address));
         const r = row(address, btn, small(what));
@@ -251,7 +242,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
         return r;
       });
       connections.replaceChildren(...rows);
-      connect.connected(emails.length > 0);
+      connect.connected(list.length > 0);
     },
     showDevices(list) {
       arrived(devicesSection);

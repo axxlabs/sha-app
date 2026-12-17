@@ -282,8 +282,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   pageTitle.onclick = () => view.open(null);
   const pageHead = h("div", { class: "page-head", hidden: "", "data-still": "" }, pageTitle);
   const banner = h("div", { class: "banner", hidden: "" });
-  // The computer's release against the gateway's and this app's (version.ts): a banner, or, in version-mismatch
-  // mode (SPEC §3.9, §7.4), a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
+  // The computer's release against the gateway's and this app's (version.ts): in version-mismatch mode
+  // (SPEC §3.9, §7.4), a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
   // newest build first: the service worker checks for a new sw.js, which takes over at once (sw.ts skipWaiting).
   const versionUi = versionPane(APP_RELEASE, () => {
     const update = "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration().then((r) => r?.update()) : Promise.resolve();
@@ -476,7 +476,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   );
 
   const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (SPEC §6.6: sent again at each sync)
-  let behind = new Map<number, number>(); // topic → the topic its message waits for (SPEC §4.1)
   let historyStart = 1; // the first message the computer still holds (SPEC §3.8.10-15)
   const wholeTopics = new Set<number>();
   const askingTopics = new Set<number>();
@@ -500,8 +499,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     node,
     runRow: (it, group) => (records && typeof it.task === "string" && it.task ? records.row(it.seq, it.task, undefined, group) : null),
     resolve: (_it, st, el) => applyState(el, st),
-    behind: (n) => behind.get(n) ?? 0,
-    strip: (n, sched, running, waiting) => scheduleStrip(client, n, sched, running, waiting),
+    strip: (n, sched, running) => scheduleStrip(client, n, sched, running),
     page(title, elsewhere, mark) {
       // The page's title: the open topic's (SPEC §7.4); none on the list.
       app.classList.toggle("in-topic", title !== null);
@@ -702,18 +700,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // or a second tap on Send never cancels the message just sent (SPEC §7.4).
   const STOP_GRACE = 1500;
   let lastSend = 0;
-  const stopMode = (): "" | "Stop" | "Cancel" => {
+  const stopMode = (): boolean => {
     const n = view.opened();
-    if (n === null || input.value.trim() || photo || Date.now() - lastSend < STOP_GRACE) return "";
-    return view.runOf(n) ? "Stop" : behind.has(n) ? "Cancel" : "";
+    return n !== null && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE && !!view.runOf(n);
   };
 
   /** The send button: Stop or Send (what's typed, the photo, the open topic, the grace after a send). */
   function showStop(): void {
     const stop = stopMode();
-    sendBtn.classList.toggle("stop", !!stop);
-    sendBtn.replaceChildren(icon(stop === "Cancel" ? ICONS.close : stop ? ICONS.stop : ICONS.send));
-    sendBtn.setAttribute("aria-label", stop || "Send");
+    sendBtn.classList.toggle("stop", stop);
+    sendBtn.replaceChildren(icon(stop ? ICONS.stop : ICONS.send));
+    sendBtn.setAttribute("aria-label", stop ? "Stop" : "Send");
     // No send button while the box is empty (2026-12-07, direction F): it shows with text or a photo, or as Stop.
     const has = !!input.value.trim() || !!photo;
     sendBtn.hidden = !stop && !has;
@@ -734,8 +731,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       // never guessed from what arrives (SPEC §3.3).
       view.add([it]);
     },
-    waiting(list, queued) {
-      behind = new Map(list.map((w) => [w.topic, w.behind]));
+    waiting(queued) {
       view.waitingMessages(queued);
     },
     alert(a) {
@@ -824,9 +820,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     devices(list) {
       settingsUi?.showDevices(list);
     },
-    connections(emails, services) {
-      relabel(emails);
-      settingsUi?.showConnections(emails, services);
+    connections(accounts) {
+      relabel(accounts.map((a) => a.email));
+      settingsUi?.showConnections(accounts);
     },
     connect(r) {
       settingsUi?.onConnect(r);
@@ -881,9 +877,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (!on) reportUi?.close();
     },
     error(code) {
-      if (code === "unknown_type" && settingsUi?.connectUnknown()) return; // a computer from before Connect in the app
-      if (code === "unknown_type" && settingsUi?.modelUnknown()) return; // a computer from before downloads in the app
-      if (code === "unknown_type" && memoryUi?.unknown()) return; // a computer from before the knowledge database
       if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(downloadError(code));
       if (code === "bad_site") securityUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));

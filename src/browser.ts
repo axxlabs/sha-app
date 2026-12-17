@@ -318,7 +318,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     watching.hidden = !live() || state?.control !== false;
     const can = control();
     // Not while the person types in it: a state from the stream would take their text
-    if (document.activeElement !== address) address.value = live() ? state?.url || state?.site || "" : "";
+    if (document.activeElement !== address) address.value = live() ? (state?.url ?? "") : "";
     address.classList.toggle("insecure", live() && !!state?.site && !state?.secure);
     address.readOnly = !can;
     const n = state?.tabs;
@@ -373,7 +373,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const ui: BrowserUi = {
     async frame(f) {
       if (!open) return;
-      if (f.tab !== undefined && f.tab !== state?.tab) {
+      if (f.tab !== state?.tab) {
         early = f;
         ack = f.n;
         return soon();
@@ -388,7 +388,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
       if (!open) return;
       ack = f.n; // goes with the next events, or alone
       soon();
-      if (f.tab !== undefined && f.tab !== state?.tab) return;
+      if (f.tab !== state?.tab) return;
       size = { w: f.w, h: f.h };
       shown = true;
       paint();

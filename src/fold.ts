@@ -10,14 +10,14 @@ import type { Item } from "./store";
 export interface TopicMeta {
   topic: number;
   title: string;
-  state: string; // "" | waiting | done | failed; an older computer's "scheduled" is read as "" (scheduledNow says)
+  state: string; // "" | waiting | done | failed
   last?: number;
   question?: string;
   schedule?: Schedule;
   prompt?: PromptMix; // what its latest request held, by part (SPEC §7.4.40-42)
   seen?: number; // the person saw it up to this item, on any of their devices (SPEC §4.1.25-28)
   news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1.25-28)
-  open_card?: string | null; // the card waiting on the person; the key is there only from a computer that owns it (SPEC §6.6)
+  open_card: string | null; // the card waiting on the person (SPEC §6.6)
   run?: RunState; // what runs in it now, as the computer says (SPEC §3.3 "Run state")
   marked?: boolean;
 }
@@ -52,10 +52,6 @@ export interface Snapshot {
   at: number;
   list: TopicMeta[];
 }
-
-/** The computer owns what the screen shows (SPEC §6.6): its topics carry `open_card`. A computer from before
- * doesn't, and the app folds its cache as it did then. */
-export const owned = (m: TopicMeta | undefined): boolean => !!m && "open_card" in m;
 
 /** What a topic's latest request held: each part's tokens, and the model's window (SPEC §7.4.40-42). */
 export interface PromptMix {
@@ -146,13 +142,11 @@ export function promptMix(raw: unknown): PromptMix | undefined {
   return { window: p.window, parts, ...(count(p.cached) && count(p.new) ? { cached: p.cached, new: p.new } : {}), ...(history ? { history } : {}) };
 }
 
-/** The topics, oldest to newest by when anything last happened in them. `resolved`: the approval ids that have a state; `at`: the
- * item the sync's list was made at.
+/** The topics, oldest to newest by when anything last happened in them. `at`: the item the sync's list was made at.
  *
- * From a computer that owns them (SPEC §6.6), whether a topic is there, its card waiting, its title, state, order and
- * news come from its record; the cached items only draw its history, and may have been pruned. From one before, they
- * are folded from the cache as they were then. */
-export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: Set<string>, seen = new Map<number, number>(), at = 0): Topic[] {
+ * The computer owns them (SPEC §6.6): whether a topic is there, its card waiting, its title, state, order and news
+ * come from its record; the cached items only draw its history, and may have been pruned. */
+export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, seen = new Map<number, number>(), at = 0): Topic[] {
   const meta = metaOf(all, synced, at);
   const by = new Map<number, Item[]>();
   // When anything last happened in each topic, from the cache: any item in it (a message, a card or its answer, a
@@ -168,27 +162,22 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
     const n = it.topic;
     by.set(n, [...(by.get(n) ?? []), it]);
   }
-  const listed = [...synced.values()].some(owned);
   // Every topic the computer has, its items cached or not (SPEC §6.6).
-  for (const [n, m] of meta) if (owned(m) && n > 0 && !by.has(n)) by.set(n, []);
+  for (const n of meta.keys()) if (n > 0 && !by.has(n)) by.set(n, []);
   const out: Topic[] = [];
   for (const [n, items] of by) {
     const m = meta.get(n);
     if (m?.state === "deleted") continue; // the person deleted it (its items go too, SPEC §4.1)
     // Not in the computer's list though its items came before the list was made: it's gone there.
-    if (listed && !m && items.every((it) => it.seq <= at)) continue;
-    const own = owned(m);
-    const lastSeen = happened.get(n) ?? 0;
-    const last = own ? Math.max(Number(m?.last ?? 0), lastSeen) : lastSeen;
+    if (!m && items.every((it) => it.seq <= at)) continue;
+    const last = Math.max(Number(m?.last ?? 0), happened.get(n) ?? 0);
     // Only an open card is input needed: a question in an answer is just the answer's end (SPEC §7.4).
-    const open = own
-      ? items.find((it) => it.t === "approval" && !!m?.open_card && String(it.id) === m.open_card)
-      : items.find((it) => it.t === "approval" && !resolved.has(String(it.id)));
+    const open = items.find((it) => it.t === "approval" && !!m?.open_card && String(it.id) === m.open_card);
     // Seen: the furthest mark, from the computer's list, the topic's latest item or this device's own report.
     const upTo = Math.max(m?.seen ?? 0, seen.get(n) ?? 0);
     const unseen = n ? items.filter((it) => isNews(it) && it.seq > upTo).map((it) => it.seq) : [];
     // News the cache no longer holds still counts (its items were pruned).
-    const news = own ? Number(m?.news ?? 0) : 0;
+    const news = Number(m?.news ?? 0);
     if (news > upTo && !unseen.includes(news) && !items.some((it) => it.seq === news)) unseen.push(news);
     out.push({
       n,
@@ -199,7 +188,7 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, resolved: 
       schedule: m?.schedule,
       prompt: promptMix(m?.prompt),
       last,
-      needsInput: own ? !!m?.open_card : !!open,
+      needsInput: !!m?.open_card,
       run: runOf(m?.run),
       unseen,
       marked: m?.marked === true,

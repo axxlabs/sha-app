@@ -12,7 +12,6 @@ export function gb(n: number): string {
 
 const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
 
-const OUTDATED = "Update sha on the computer to download.";
 export const OFFLINE = "Computer offline.";
 export const OFFLINE_LATER = `${OFFLINE} Try again later.`;
 const IDLE_WAITS = "Changes when sha is idle.";
@@ -42,7 +41,6 @@ export interface ModelsView {
   el: HTMLElement;
   show(m: ModelListing): void;
   note(text: string): void;
-  unknown(): boolean;
 }
 
 const small = (text: string, kind = "") => h("small", { class: kind }, text);
@@ -70,7 +68,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const told = new Map<string, string>();
   const lines = new Map<string, HTMLElement>();
   let target = "";
-  let asked = false;
   let last: ModelListing | null = null;
   let drawnRemote = "";
 
@@ -83,7 +80,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const go = async (key: string, m: Record<string, unknown>) => {
     notes.clear();
     target = key;
-    asked = ["model_download", "model_download_cancel", "model_set_cancel"].includes(m.t as string);
     if (!(await send(m))) {
       notes.set(key, OFFLINE);
       if (last) show(last);
@@ -160,7 +156,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     const offered = !c.ready && c.id !== m.current;
     const name = (id?: string) => m.choices.find((x) => x.id === id)?.name ?? id ?? "";
     const under: Node[] = [small(offered && c.size && c.note ? `${c.note.replace(/\.$/, "")}, ${gb(c.size)} of disk.` : c.note)];
-    const fit = c.fit ? FIT[c.fit] : undefined;
+    const fit = FIT[c.fit];
     if (fit) under.push(small(fit[1], fit[0]));
     let control: Node | null = null;
     let bar: Node | null = null;
@@ -185,11 +181,11 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
       const done = h("i", {});
       done.style.width = `${Math.min(100, (100 * d.done) / (d.total || 1))}%`;
       bar = h("span", { class: "bar", role: "progressbar", "aria-label": `${c.name} download`, "aria-valuemin": "0", "aria-valuemax": String(d.total || 1), "aria-valuenow": String(d.done) }, done);
-    } else if (c.size !== undefined) control = labelled(act("Download", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_download", model: c.id }))));
+    } else control = labelled(act("Download", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_download", model: c.id }))));
     const failed = m.load?.state === "failed" && m.load.model === c.id;
     const problem =
       notes.get(c.id) ??
-      (failed ? `Couldn't load on this computer. ${m.load?.back ? `Back on ${name(m.load.back)}.` : "Choose another model."}` : d?.state === "error" ? downloadError(d.code ?? "", d) : offered && c.size === undefined ? OUTDATED : "");
+      (failed ? `Couldn't load on this computer. ${m.load?.back ? `Back on ${name(m.load.back)}.` : "Choose another model."}` : d?.state === "error" ? downloadError(d.code ?? "", d) : "");
     if (problem) under.push(small(problem, "bad"));
     const r = row(c.name, control, ...under);
     r.classList.add("model");
@@ -269,7 +265,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   function show(m: ModelListing) {
     const again = m === last;
     last = m;
-    asked = false;
     const loading = m.load?.state === "loading";
     remote.hidden = !m.remote;
     if (m.remote) showRemote(m.remote, again);
@@ -306,12 +301,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     note(text) {
       notes.set(target || last?.current || "", text);
       if (last) show(last);
-    },
-    unknown() {
-      if (!asked) return false;
-      asked = false;
-      if (last) show({ ...last, choices: last.choices.map(({ size: _s, fit: _l, ...c }) => c), download: undefined });
-      return true;
     },
   };
 }

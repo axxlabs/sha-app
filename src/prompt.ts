@@ -73,7 +73,7 @@ function textField(client: Client, title: string, key: keyof Texts) {
 
 export function openPrompt(client: Client, onClose: () => void): PromptUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-  // What the model receives: shown once the computer sends it (an older one never does), asked again after each save.
+  // What the model receives: shown once the computer sends it, asked again after each save.
   const view = h("pre", { class: "prompt-view" });
   const tabs = h("select", { "aria-label": "Agent" }) as HTMLSelectElement;
   const tabsRow = row("Agent", tabs);

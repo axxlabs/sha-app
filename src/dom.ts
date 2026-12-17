@@ -476,7 +476,7 @@ export function menu(entries: [label: string, iconPath: string][]): { button: HT
 }
 
 /** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
- * says; until one does (or with an older computer or gateway, which never says), it stays off (SPEC §7.7.11). */
+ * says; until one does, it stays off (SPEC §7.7.11). */
 export function topMenu() {
   const m = menu([
     ["Browser", ICONS.globe],

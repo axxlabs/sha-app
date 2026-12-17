@@ -24,8 +24,7 @@ export interface ViewDeps {
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   runRow?(it: Item, group: number): HTMLElement | null;
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
-  behind?(n: number): number; // the topic n's message waits for (0: none), SPEC §3.3.15-20
-  strip?(n: number, s: Schedule, running: boolean, waiting: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
+  strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
   opened?(n: number | null): void; // the open topic changed (the composer's placeholder)
@@ -337,38 +336,11 @@ export function chatView(d: ViewDeps) {
   let listed: Topic[] = []; // the topics as last drawn
   let order: number[] = []; // their numbers in the order on screen (Needs input last)
 
-  /** Why topic t's message hasn't been answered yet: another topic's run comes first. "" when it hasn't one. */
-  function behindWords(t: Topic): { icon: string; line: string } | null {
-    const a = d.behind?.(t.n) ?? 0;
-    if (!a) return null;
-    // By its title: the list shows no numbers (SPEC §7.4.12).
-    const other = listed.find((x) => x.n === a);
-    const name = other?.title ? `“${other.title}”` : "another topic";
-    return other?.needsInput
-      ? { icon: `Waiting for an answer in ${name}`, line: `sha answers after a reply in ${name}.` }
-      : { icon: `Waiting for ${name} to finish`, line: `sha answers after ${name} is done.` };
-  }
-
-  const behindLines = new Map<number, HTMLElement>();
-  function behindLine(n: number, text: string): HTMLElement {
-    let el = behindLines.get(n);
-    if (!el) {
-      el = document.createElement("div");
-      el.className = "working behind";
-      el.setAttribute("role", "status");
-      behindLines.set(n, el);
-    }
-    if (el.textContent !== text) el.textContent = text;
-    return el;
-  }
-
   /** sha works in topic t: it has a run that doesn't wait for the person (SPEC §3.3: the computer says so). */
   const works = (t: Topic) => !!t.run && t.run.waits !== "card";
 
   function glyphOf(t: Topic): { kind: string; words: string } {
     if (works(t)) return { kind: "dots", words: "sha is working on it" };
-    const behind = behindWords(t);
-    if (behind) return { kind: "bars", words: behind.icon };
     if (scheduledNow(t) && t.schedule) return { kind: "clock", words: `Checks on its own · next ${nextTime(t.schedule.next)}` };
     if (t.state === "failed") return { kind: "failed", words: "Couldn't be done" };
     return { kind: "ring", words: "" };
@@ -378,7 +350,6 @@ export function chatView(d: ViewDeps) {
     if (kind === "ring") return [Object.assign(icon(ICONS.dot), { classList: "ring" })];
     if (kind === "clock") return [Object.assign(icon('<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'), { classList: "clock" })];
     if (kind === "failed") return [document.createTextNode("!")];
-    if (kind === "bars") return [document.createElement("i"), document.createElement("i")];
     const at = Date.now() % 4000;
     return [0, 1, 2].map((i) => Object.assign(document.createElement("i"), { style: `animation-delay: ${i * 300 - at}ms` }));
   }
@@ -493,11 +464,10 @@ export function chatView(d: ViewDeps) {
   function stripFor(t: Topic): HTMLElement | null {
     if (!t.schedule || !d.strip) return null;
     const running = !!t.run; // its Stop works only then
-    const waiting = !!d.behind?.(t.n);
-    const key = JSON.stringify(t.schedule) + running + waiting;
+    const key = JSON.stringify(t.schedule) + running;
     let s = strips.get(t.n);
     if (!s || s.key !== key) {
-      s = { key, el: d.strip(t.n, t.schedule, running, waiting) };
+      s = { key, el: d.strip(t.n, t.schedule, running) };
       strips.set(t.n, s);
     }
     return s.el;
@@ -585,8 +555,6 @@ export function chatView(d: ViewDeps) {
     liven(sent.length || working || t.needsInput || latest?.t !== "msg" || latest.role !== "sha" ? undefined : els.get(latest.seq), t.n);
     want.push(...sent.map((p) => p.el));
     if (working) want.push(d.working);
-    const behind = working ? null : behindWords(t);
-    if (behind) want.push(behindLine(t.n, behind.line));
     if (strip) want.push(strip);
     want.push(d.composer);
     const bar = promptBar(t);
@@ -759,7 +727,7 @@ export function chatView(d: ViewDeps) {
     const states = new Map(all.filter((it) => it.t === "approval_state").map((it) => [String(it.id), String(it.state)]));
     const acts = actTexts(all);
     const notSent = new Set(all.filter((it) => it.t === "msg_state" && it.state === "not_sent" && typeof it.msg === "number").map((it) => it.msg as number));
-    const every = topicsOf(all, synced, new Set(states.keys()), seenHere, syncedAt);
+    const every = topicsOf(all, synced, seenHere, syncedAt);
     listed = every;
     const unmarked = every.filter((t) => !t.marked);
     const newest = new Set(unmarked.slice(-MAX_LISTED));
@@ -789,7 +757,7 @@ export function chatView(d: ViewDeps) {
             hidden = 0;
           }
           const fade = topic.marked ? 0 : Math.min(4, Math.max(0, Math.floor(--fromEnd / 5) - 1));
-          if (fade && !(topic.needsInput || works(topic) || topic.unseen.length || d.behind?.(topic.n))) el.dataset.fade = String(fade);
+          if (fade && !(topic.needsInput || works(topic) || topic.unseen.length)) el.dataset.fade = String(fade);
           else delete el.dataset.fade;
           // A message sent in it and not delivered yet stays in sight under its line.
           want.push(el, ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
@@ -911,7 +879,7 @@ export function chatView(d: ViewDeps) {
             els.delete(seq);
             answered.delete(seq);
           }
-          for (const m of [lines, boxes, strips, removers, behindLines, markers]) m.delete(it.topic);
+          for (const m of [lines, boxes, strips, removers, markers]) m.delete(it.topic);
           if (open === it.topic) {
             open = null;
             d.opened?.(null);

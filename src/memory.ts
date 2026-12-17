@@ -9,20 +9,18 @@ import { OFFLINE } from "./models";
 export interface Entry {
   id: number;
   value: string;
-  tags?: string[]; // its search tags; none from an older computer
+  tags: string[];
 }
 
 export interface MemoryUi {
   close(): void;
   show(entries: Entry[]): void;
-  /** A computer from before the knowledge database answered `unknown_type`: nothing to show. */
-  unknown(): boolean;
 }
 
 export function openMemory(client: Client, onClose: () => void): MemoryUi {
   const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
   const list = h("section", { class: "memory-list" }, h("p", { class: "fine" }, client.computer ? "Loading…" : OFFLINE));
-  // Clear: every entry, after one question; off until the computer sends entries (an older one never does).
+  // Clear: every entry, after one question; off until the computer sends entries.
   const clear = action("Clear memory…", true);
   clear.disabled = true;
   clear.onclick = async () => {
@@ -37,7 +35,7 @@ export function openMemory(client: Client, onClose: () => void): MemoryUi {
     clear.disabled = !entries.length;
     list.replaceChildren(
       ...(entries.length
-        ? [...entries].sort((a, b) => b.id - a.id).map((e) => h("p", { class: "memory-entry" }, e.value, h("small", {}, [String(e.id), ...(e.tags ?? [])].join(" · "))))
+        ? [...entries].sort((a, b) => b.id - a.id).map((e) => h("p", { class: "memory-entry" }, e.value, h("small", {}, [String(e.id), ...e.tags].join(" · "))))
         : [h("p", { class: "fine" }, "Nothing yet.")]),
     );
   };
@@ -45,9 +43,5 @@ export function openMemory(client: Client, onClose: () => void): MemoryUi {
   return {
     close: shut,
     show,
-    unknown() {
-      show([]);
-      return true;
-    },
   };
 }

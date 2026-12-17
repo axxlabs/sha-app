@@ -36,9 +36,8 @@ type Send = (message: object) => Promise<boolean>;
 
 const status = () => h("p", { class: "fine", role: "status", hidden: "" });
 
-/** The last row of Settings → Accounts: "Google account" with Add, which opens the sign-in sheet. `name`: the
- * person, for the computer's command an older sha needs. */
-export function connectView(send: Send, name: string) {
+/** The last row of Settings → Accounts: "Google account" with Add, which opens the sign-in sheet. */
+export function connectView(send: Send) {
   const add = action("Add");
   tip(add, "Sign in with Google. Mail stays between Google and the computer.", { press: true });
   const note = h("small", {}, "Gmail · Calendar · Drive");
@@ -164,12 +163,6 @@ export function connectView(send: Send, name: string) {
       else if (r.email) end();
       else if (r.error === "state") sheet.wrong(ERRORS.state);
       else end(ERRORS[r.error ?? ""] ?? FAILED);
-    },
-    /** The computer didn't know the message: a sha from before Connect in the app. True if it was ours. */
-    onUnknown(): boolean {
-      if (!waiting) return false;
-      end(`sha on the computer can't connect from here yet: update it, or run \`sha mail connect ${name}\` there.`);
-      return true;
     },
     /** Settings closed: the sheet goes too. */
     close() {

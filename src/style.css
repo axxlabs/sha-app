@@ -181,10 +181,9 @@ svg { flex: none; }
 .bookmark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bookmark .ring { fill: currentColor; fill-opacity: 0; }
 .bookmark[data-glyph="dots"] i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: breathe var(--m-breath) ease-in-out infinite both; }
-.bookmark[data-glyph="bars"] i { width: 3px; height: 10px; background: currentColor; }
 .bookmark:focus-visible { color: var(--muted); }
 @media (hover: hover) { .bookmark:hover { color: var(--muted); } }
-.bookmark[data-glyph="clock"], .bookmark[data-glyph="dots"], .bookmark[data-glyph="bars"] { color: var(--muted); }
+.bookmark[data-glyph="clock"], .bookmark[data-glyph="dots"] { color: var(--muted); }
 .bookmark[data-glyph="failed"] { color: var(--warn); }
 .bookmark.marked { color: var(--ink); }
 .bookmark.unread { color: var(--unread); }

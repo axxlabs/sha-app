@@ -5,7 +5,7 @@
 // the end-to-end ratchet with the computer, the outbox and sync. The gateway only ever sees ciphertext.
 
 import * as c from "./crypto";
-import { owned, type Snapshot, type StepPoint, stepHistory, type TopicMeta } from "./fold";
+import { type Snapshot, type StepPoint, stepHistory, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
 import { type Place, type Switches, places } from "./security";
 import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersion } from "./version";
@@ -16,10 +16,8 @@ import type { Entry } from "./memory";
 declare const __RELEASE__: string;
 export const APP_RELEASE: number | null = typeof __RELEASE__ === "string" && /^\d+$/.test(__RELEASE__) ? Number(__RELEASE__) : null;
 export const APP_VERSION = APP_RELEASE === null ? "hot-staging" : `release ${APP_RELEASE}`;
-const LEGACY_ITEMS = new Set(["msg", "approval", "approval_state"]);
 /** A chat item (kept, synced, drawn), not a control frame: the computer marks them (SPEC §6.5). */
-export const isItem = (msg: { t?: unknown; item?: unknown; seq?: unknown; [k: string]: unknown }): boolean =>
-  typeof msg.seq === "number" && (msg.item === true || LEGACY_ITEMS.has(String(msg.t)));
+export const isItem = (msg: { item?: unknown; seq?: unknown; [k: string]: unknown }): boolean => typeof msg.seq === "number" && msg.item === true;
 declare const __BUILD__: string;
 const APP_BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
 const enc = new TextEncoder();
@@ -76,14 +74,12 @@ export function cacheDays(settings: Settings): number {
 }
 
 /** Drop cached items older than the device keeps (SPEC §7.5), all alike: the computer's list of topics says what
- * they are now (SPEC §6.6). Only a card still open stays, to be answered. From a computer before that list, cards and
- * `topic` items are kept, since the topics are folded from them. */
+ * they are now (SPEC §6.6). Only a card still open stays, to be answered. */
 export async function pruneCache(store: Store, settings: Settings): Promise<void> {
   const snap = await store.get<Snapshot>("topics");
   const list = Array.isArray(snap?.list) ? snap.list : [];
   const open = new Set(list.map((m) => m.open_card).filter((id): id is string => typeof id === "string" && !!id));
-  const keep = list.some(owned) ? (it: Item) => it.t === "approval" && open.has(String(it.id)) : (it: Item) => it.t === "approval" || it.t === "topic";
-  await store.prune(Math.floor(Date.now() / 1000) - cacheDays(settings) * 86400, keep);
+  await store.prune(Math.floor(Date.now() / 1000) - cacheDays(settings) * 86400, (it: Item) => it.t === "approval" && open.has(String(it.id)));
 }
 
 export const HISTORY_CHOICES: [number | null, string][] = [
@@ -223,16 +219,15 @@ export interface BrowserSite {
   site: string;
 }
 
-/** A model the computer can run (SPEC §3.2, Settings → Model). `size` comes from a computer that can download
- * models from the app; an older one doesn't send it. `fit` (how it suits the machine, a label only) from a computer
- * that tries a model before using it. */
+/** A model the computer can run (SPEC §3.2, Settings → Model): `size` of its files (0: the model server's own),
+ * `fit` how it suits the machine, a label only. */
 export interface ModelChoice {
   id: string;
   name: string;
   note: string;
   ready: boolean;
-  size?: number;
-  fit?: ModelFit;
+  size: number;
+  fit: ModelFit;
 }
 
 export type ModelFit = "fits" | "slow" | "wont_fit";
@@ -320,12 +315,7 @@ export function modelChoices(raw: unknown): ModelListing {
   const choices = Array.isArray(m.choices)
     ? m.choices
         .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
-        .map((c) => {
-          const out: ModelChoice = { id: c.id, name: c.name, note: typeof c.note === "string" ? c.note : "", ready: c.ready === true };
-          if (bytes(c.size) !== undefined) out.size = bytes(c.size);
-          if (c.fit === "fits" || c.fit === "slow" || c.fit === "wont_fit") out.fit = c.fit;
-          return out;
-        })
+        .map((c): ModelChoice => ({ id: c.id, name: c.name, note: typeof c.note === "string" ? c.note : "", ready: c.ready === true, size: bytes(c.size) ?? 0, fit: c.fit === "slow" || c.fit === "wont_fit" ? c.fit : "fits" }))
     : [];
   const out: ModelListing = { current: typeof m.current === "string" ? m.current : "", choices };
   const l = (m.load ?? null) as Record<string, unknown> | null;
@@ -559,7 +549,7 @@ function tokenRows(raw: unknown): TokenRow[] | undefined {
     });
 }
 
-/** The computer's `context`, keeping only well-formed fields (an unknown one is dropped, a newer computer's). */
+/** The computer's `context`, keeping only well-formed fields. */
 export function liveContext(raw: unknown): LiveContext | null {
   const m = (raw ?? {}) as Record<string, unknown>;
   if (!count(m.topic) || !m.topic || !count(m.tokens) || !count(m.window) || !m.window) return null;
@@ -593,13 +583,13 @@ export function browserSites(raw: unknown): BrowserSite[] {
 export interface BrowserState {
   status: "starting" | "live" | "off" | "blocked";
   site: string; // the page's host, read by the computer's fixed code; "" with no page
-  url: string; // the page's full address; "" with no page, or from a computer that doesn't send it
+  url: string; // the page's full address; "" with no page
   secure: boolean;
   back: boolean;
   forward: boolean;
   control: boolean; // the person's input goes to the page
   handover: string; // the open hand-over card's id, or ""
-  tabs?: number; // the browser's open pages; absent from a computer that doesn't count them
+  tabs: number; // the browser's open pages
   list?: BrowserTab[];
   tab?: number;
   dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
@@ -617,7 +607,7 @@ export interface BrowserFrame {
   w: number; // the page's size in CSS px
   h: number;
   jpeg: string; // base64
-  tab?: number;
+  tab: number;
 }
 
 const STATUSES: readonly string[] = ["starting", "live", "off", "blocked"];
@@ -628,7 +618,6 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   const site = typeof msg.site === "string" ? msg.site.slice(0, 255) : "";
   const handover = typeof msg.handover === "string" ? msg.handover.slice(0, 64) : "";
   const url = typeof msg.url === "string" ? msg.url.slice(0, 4096) : "";
-  const tabs = typeof msg.tabs === "number" && Number.isInteger(msg.tabs) && msg.tabs >= 0 ? { tabs: msg.tabs } : {};
   const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
   const list = Array.isArray(msg.list)
     ? msg.list
@@ -638,20 +627,14 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
   const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
   const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
-  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, ...tabs, ...inView, ...(dialog ? { dialog } : {}) };
+  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, ...inView, ...(dialog ? { dialog } : {}) };
 }
 
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
-  const { n, w, h, jpeg } = msg;
+  const { n, w, h, jpeg, tab } = msg;
   const sized = [n, w, h].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0);
-  const tab = typeof msg.tab === "number" && Number.isInteger(msg.tab) && msg.tab >= 0 ? { tab: msg.tab } : {};
-  return sized && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, ...tab } : null;
-}
-
-/** A topic whose message waits until the run in `behind` ends (SPEC §3.3.15-20). */
-export interface Behind {
-  topic: number;
-  behind: number;
+  const whole = typeof tab === "number" && Number.isInteger(tab) && tab >= 0;
+  return sized && whole && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, tab } : null;
 }
 
 /** The person's texts from a `rules` frame, each only when it's text. */
@@ -659,9 +642,6 @@ const texts = (msg: Record<string, unknown>): Texts => ({
   ...(typeof msg.text === "string" ? { text: msg.text } : {}),
   ...(typeof msg.wakeups === "string" ? { wakeups: msg.wakeups } : {}),
 });
-
-const behinds = (list: unknown): Behind[] =>
-  Array.isArray(list) ? list.filter((w): w is Behind => typeof w?.topic === "number" && typeof w?.behind === "number") : [];
 
 const seqList = (list: unknown): number[] => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : []);
 
@@ -679,10 +659,10 @@ export interface Events {
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
   version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not (SPEC §3.9, §7.4, §10.2)
-  waiting?(list: Behind[], queued: number[]): void; // the topics whose message waits for another topic's run (SPEC §4.1)
+  waiting?(queued: number[]): void; // the user messages that wait for their topic's run (SPEC §6.5)
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   browser(sites: BrowserSite[]): void;
-  connections(emails: string[], services?: Record<string, string[]>): void; // every connected account, what each was given (SPEC §3.4)
+  connections(accounts: { email: string; services: string[] }[]): void; // every connected account, what each was given (SPEC §3.4)
   connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not (SPEC §3.4)
   model(m: ModelListing): void;
   trace(seq: number, events: TraceEvent[]): void;
@@ -858,8 +838,7 @@ export class Client {
     // This app behind the computer: nothing from it counts but the handshake's sync, and errors (SPEC §7.4).
     if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live
-    // as from a sync, so a new kind of item can't be dropped on one path only (seen: titles, before). The list is
-    // for a computer from before the `item` mark.
+    // as from a sync, so a new kind of item can't be dropped on one path only (seen: titles, before).
     if (isItem(msg)) {
       const { item: _, ...it } = msg;
       await this.accept([it as unknown as Item], true);
@@ -880,7 +859,7 @@ export class Client {
           await this.store.put("topics", snap);
           this.on.topics(snap.list, snap.at);
         }
-        if (Array.isArray(msg.waiting)) this.on.waiting?.(behinds(msg.waiting), seqList(msg.queued));
+        this.on.waiting?.(seqList(msg.queued));
         // Each topic's latest model call: the context bar of a task that runs now (SPEC §7.4)
         for (const v of Array.isArray(msg.context) ? msg.context : []) {
           const ctx = liveContext(v);
@@ -899,7 +878,7 @@ export class Client {
         break;
       }
       case "waiting":
-        this.on.waiting?.(behinds(msg.topics), seqList(msg.queued));
+        this.on.waiting?.(seqList(msg.queued));
         break;
       case "history_start":
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
@@ -946,14 +925,11 @@ export class Client {
         this.on.browser(browserSites(msg.sites));
         break;
       case "connections":
-        {
-          const list = Array.isArray(msg.emails) ? msg.emails.filter((e): e is string => typeof e === "string") : [];
-          const given: Record<string, string[]> = {};
-          for (const a of Array.isArray(msg.accounts) ? msg.accounts : []) {
-            if (a && typeof a.email === "string" && Array.isArray(a.services)) given[a.email] = a.services.filter((x: unknown) => typeof x === "string");
-          }
-          this.on.connections(list.length ? list : typeof msg.email === "string" && msg.email ? [msg.email] : [], given);
-        }
+        this.on.connections(
+          list(msg.accounts)
+            .filter((a) => typeof a.email === "string" && Array.isArray(a.services))
+            .map((a) => ({ email: a.email as string, services: (a.services as unknown[]).filter((x): x is string => typeof x === "string") })),
+        );
         break;
       case "connect": {
         const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
