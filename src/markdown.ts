@@ -5,6 +5,7 @@
 // the message), links only http(s) and mailto, opened without a referrer.
 
 import MarkdownIt from "markdown-it";
+import { PLACES, PLACE_PREFIX } from "./places";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false });
 md.disable(["image", "lheading"]);
@@ -34,16 +35,21 @@ md.core.ruler.push("reply_links", (state) => {
         out.push(kids[i]);
         continue;
       }
+      const href = String(kids[i].attrGet("href"));
       let label = "";
       while (++i < kids.length && kids[i].type !== "link_close") label += kids[i].type.endsWith("break") ? " " : kids[i].content;
-      const reply = new state.Token("reply_link", "", 0);
-      reply.content = label.replace(/\s+/g, " ").trim();
-      out.push(reply);
+      const place = href.startsWith(PLACE_PREFIX) ? href.slice(PLACE_PREFIX.length) : null;
+      const link = new state.Token(place === null ? "reply_link" : Object.hasOwn(PLACES, place) ? "place_link" : "text", "", 0);
+      link.content = label.replace(/\s+/g, " ").trim();
+      link.meta = { place };
+      out.push(link);
     }
     block.children = out;
   }
 });
 md.renderer.rules.reply_link = (tokens, idx) => (tokens[idx].content ? `<span class="reply-link">${escape(tokens[idx].content)}</span>` : "");
+md.renderer.rules.place_link = (tokens, idx) =>
+  tokens[idx].content ? `<span class="place" role="link" tabindex="0" aria-label="${escape(tokens[idx].content)}" data-place="${escape(String(tokens[idx].meta?.place))}">${escape(tokens[idx].content)}</span>` : "";
 md.core.ruler.push("table_align", (state) => {
   for (const token of state.tokens) {
     const align = String(token.attrGet("style") ?? "").replace("text-align:", "");

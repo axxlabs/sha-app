@@ -409,6 +409,11 @@ svg { flex: none; }
 .reply-link[role="button"] { border-color: var(--line); background: var(--soft); cursor: pointer; }
 .reply-link[role="button"]:focus-visible { outline-offset: 0; }
 @media (hover: hover) { .reply-link[role="button"]:hover { background: var(--fill); } }
+.place { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; cursor: pointer; }
+.place::after { content: "\202F\203A"; color: var(--accent); font-weight: 600; }
+.pointed { animation: pointed 1.6s ease-in both; border-radius: 8px; }
+@keyframes pointed { 0%, 55% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .pointed { animation-timing-function: steps(1, end); } }
 
 /* Delete topic, and the small text buttons like it */
 .cut { min-height: var(--ctl); background: none; border: 0; padding: 0; font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }

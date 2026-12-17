@@ -9,7 +9,8 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
-import { BUILD, type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, tell, tip, tipCloser, topMenu as makeTopMenu } from "./dom";
+import { BUILD, type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
+import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
@@ -1081,44 +1082,67 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     securityUi?.close();
     reportUi?.close();
   };
-  settingsBtn.onclick = () => {
-    if (settingsUi) return settingsUi.close();
+  const showSettings = () => {
+    if (settingsUi) return settingsUi;
     closePanes();
-    settingsUi = openSettings(store, client, () => (settingsUi = null));
+    return (settingsUi = openSettings(store, client, () => (settingsUi = null)));
   };
+  settingsBtn.onclick = () => (settingsUi ? settingsUi.close() : showSettings());
   function showDevices(): void {
-    if (!settingsUi) {
-      closePanes();
-      settingsUi = openSettings(store, client, () => (settingsUi = null));
-    }
-    settingsUi.toDevices();
+    showSettings().toDevices();
   }
-  promptBtn.onclick = () => {
-    if (promptUi) return promptUi.close();
+  const showPrompt = () => {
+    if (promptUi) return;
     closePanes();
     promptUi = openPrompt(client, () => (promptUi = null));
   };
-  memoryBtn.onclick = () => {
-    if (memoryUi) return memoryUi.close();
+  promptBtn.onclick = () => (promptUi ? promptUi.close() : showPrompt());
+  const showMemory = () => {
+    if (memoryUi) return;
     closePanes();
     memoryUi = openMemory(client, () => (memoryUi = null));
   };
-  feedbackBtn.onclick = () => {
-    if (reportUi) return reportUi.close();
+  memoryBtn.onclick = () => (memoryUi ? memoryUi.close() : showMemory());
+  const showReport = () => {
+    if (reportUi) return;
     closePanes();
     reportUi = openReport(client, () => (reportUi = null));
   };
+  feedbackBtn.onclick = () => (reportUi ? reportUi.close() : showReport());
   browserBtn.onclick = () => (browserUi ? browserUi.shut() : showBrowser());
   function showBrowser(): void {
     if (browserUi) return;
     closePanes();
     browserUi = openBrowser(client, () => (browserUi = null), view.titleOf);
   }
-  securityBtn.onclick = () => {
-    if (securityUi) return securityUi.close();
+  const showSecurity = () => {
+    if (securityUi) return;
     closePanes();
     securityUi = openSecurity(client, () => (securityUi = null));
   };
+  securityBtn.onclick = () => (securityUi ? securityUi.close() : showSecurity());
+
+  const panes: Record<string, () => Element | null | undefined> = {
+    browser: () => (showBrowser(), topSheet()),
+    computer: () => pinTip(statusBox),
+    feedback: () => (feedbackBtn.hidden ? topMenu.show(true, false) : showReport(), null),
+    memory: () => (showMemory(), topSheet()),
+    prompt: () => (showPrompt(), topSheet()),
+    security: () => (showSecurity(), topSheet()),
+    settings: () => (showSettings(), topSheet()),
+  };
+  const visit = (e: Event) => {
+    const link = (e.target as Element).closest?.<HTMLElement>(".place[data-place]");
+    const [pane, ...labels] = PLACES[link?.dataset.place ?? ""] ?? [];
+    if (!pane) return;
+    e.preventDefault();
+    const scope = panes[pane]();
+    if (scope && labels.length) pointAt(scope, labels);
+  };
+  col.addEventListener("click", visit);
+  col.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") visit(e);
+  });
 
   const closers: Closer[] = [
     [topMenu.isOpen, () => topMenu.show(false)],

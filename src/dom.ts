@@ -342,6 +342,11 @@ export type Closer = [isOpen: () => boolean, close: () => void];
 
 export const tipCloser: Closer = [() => !!anchor, () => hide()];
 
+export function pinTip(el: HTMLElement): HTMLElement | null {
+  show(el, true);
+  return popup;
+}
+
 /** Back (Android's edge swipe, the browser's button) closes what Escape closes, one thing at a time, and with all
  * closed leaves the app, as Back does anywhere. One history entry of ours stands for each thing open, its depth in
  * its state; entries are added only just after a tap or key, since Chrome's Back skips the entry a page adds others
@@ -597,6 +602,8 @@ function closeStep(dialog: HTMLDialogElement): void {
 }
 
 const topModal = () => [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].filter((d) => d.matches(":modal")).pop();
+
+export const topSheet = (): HTMLDialogElement | undefined => sheets[sheets.length - 1]?.dialog;
 
 export const modalCloser: Closer = [() => !!topModal(), () => closeStep(topModal()!)];
 
