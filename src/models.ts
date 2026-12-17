@@ -101,8 +101,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const counts = h("select", { "aria-label": "Requests at once" }) as HTMLSelectElement;
   const slotsWaits = small(IDLE_WAITS, "wait");
   const slots = row("Requests at once", counts, small("Each takes VRAM for its own context."), slotsWaits, noteLine("slots"));
-  const stepPick = h("select", { "aria-label": "Agent step limit" }) as HTMLSelectElement;
-  const steps = row("Agent step limit", stepPick, small("More: longer tasks, longer waits."), noteLine("steps"));
+  const stepPick = h("select", { "aria-label": "Subagents step limit" }) as HTMLSelectElement;
+  const steps = row("Subagents step limit", stepPick, small("More: longer tasks, longer waits."), noteLine("steps"));
   for (const [pick, key, frame] of [
     [cachePick, "cache", () => ({ t: "model_cache", cache: Number(cachePick.value) })],
     [counts, "slots", () => ({ t: "model_slots", slots: counts.value })],
@@ -122,9 +122,9 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const remoteState = h("span", { class: "value" });
   const remoteRows = h("div", {});
   const contextRows = h("div", {});
-  const remote = fold("Remote models", remoteState, remoteRows, steps, contextRows, h("p", { class: "fine foot" }, "An agent on a remote model sends everything it reads to the provider."));
+  const remote = fold("Remote models", remoteState, remoteRows, contextRows, h("p", { class: "fine foot" }, "An agent on a remote model sends everything it reads to the provider."));
   const modelState = h("span", { class: "value", "aria-live": "polite" });
-  const el = fold("Model", modelState, rows, vision, cache, slots, remote, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower."));
+  const el = fold("Model", modelState, rows, vision, cache, slots, steps, remote, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower."));
   let problemShown = "";
 
   function summarize(m: ModelListing) {
