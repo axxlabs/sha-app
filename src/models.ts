@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 import type { ModelChoice, ModelDownload, ModelListing, RemoteListing } from "./client";
-import { OFF_ON, action, h, line, row, say, words } from "./dom";
+import { OFF_ON, action, arrange, h, line, row, say, words } from "./dom";
 
 const GB = 1e9;
 
@@ -150,47 +150,69 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     problemShown = problem;
   }
 
+  type ModelRow = { el: HTMLElement; name: HTMLElement; lines: Record<"note" | "fit" | "wait" | "size" | "problem", HTMLElement>; kind: string; control: HTMLElement | null; bar: HTMLElement; done: HTMLElement };
+  const modelRows = new Map<string, ModelRow>();
+
+  function controlOf(kind: string, c: ModelChoice): HTMLElement | null {
+    const labelled = (b: HTMLButtonElement) => (b.setAttribute("aria-label", `${b.textContent} ${c.name}`), b);
+    const asks = (text: string, frame: Record<string, unknown>) => labelled(act(text, false, (b) => ((b.disabled = true), void go(c.id, frame))));
+    if (kind === "cancel-load") return asks("Cancel", { t: "model_set_cancel" });
+    if (kind === "in-use") return h("span", { class: "value inuse" }, "In use");
+    if (kind === "cancel-download") return asks("Cancel", { t: "model_download_cancel" });
+    if (kind === "download") return asks("Download", { t: "model_download", model: c.id });
+    if (kind !== "use") return null;
+    return labelled(
+      act("Use", false, () => {
+        for (const b of rows.querySelectorAll("button")) b.disabled = true;
+        void go(c.id, { t: "model_set", model: c.id });
+      }),
+    );
+  }
+
   function modelRow(c: ModelChoice, m: ModelListing): HTMLElement {
+    let r = modelRows.get(c.id);
+    if (!r) {
+      const name = h("span", {});
+      const lines = { note: line(), fit: line(), wait: line("wait"), size: line(), problem: line("bad") };
+      const done = h("i", {});
+      const bar = h("span", { class: "bar", role: "progressbar", "aria-valuemin": "0" }, done);
+      const el = row(name, null, ...Object.values(lines));
+      el.classList.add("model");
+      modelRows.set(c.id, (r = { el, name, lines, kind: "", control: null, bar, done }));
+    }
     const d = m.download?.model === c.id ? m.download : undefined;
     const trying = m.load?.state === "loading" ? m.load.model : undefined;
     const offered = !c.ready && c.id !== m.current;
-    const name = (id?: string) => m.choices.find((x) => x.id === id)?.name ?? id ?? "";
-    const under: Node[] = [small(offered && c.size && c.note ? `${c.note.replace(/\.$/, "")}, ${gb(c.size)} of disk.` : c.note)];
-    const fit = FIT[c.fit];
-    if (fit) under.push(small(fit[1], fit[0]));
-    let control: Node | null = null;
-    let bar: Node | null = null;
-    const labelled = (b: HTMLButtonElement) => (b.setAttribute("aria-label", `${b.textContent} ${c.name}`), b);
-    if (trying === c.id) {
-      under.push(small("Trying…", "wait"));
-      control = labelled(act("Cancel", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_set_cancel" }))));
-    } else if (c.id === m.current) control = h("span", { class: "value inuse" }, "In use");
-    else if (c.ready) {
-      const use = labelled(
-        act("Use", false, () => {
-          for (const b of rows.querySelectorAll("button")) b.disabled = true;
-          void go(c.id, { t: "model_set", model: c.id });
-        }),
-      );
-      use.disabled = trying !== undefined;
-      control = use;
-    } else if (d && d.state === "checking") under.push(small("Checking…", "wait"));
-    else if (d && d.state !== "error") {
-      under.push(small(`${(d.done / GB).toFixed(1)} of ${gb(d.total)}`));
-      control = labelled(act("Cancel", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_download_cancel" }))));
-      const done = h("i", {});
-      done.style.width = `${Math.min(100, (100 * d.done) / (d.total || 1))}%`;
-      bar = h("span", { class: "bar", role: "progressbar", "aria-label": `${c.name} download`, "aria-valuemin": "0", "aria-valuemax": String(d.total || 1), "aria-valuenow": String(d.done) }, done);
-    } else control = labelled(act("Download", false, (b) => ((b.disabled = true), void go(c.id, { t: "model_download", model: c.id }))));
+    const nameOf = (id?: string) => m.choices.find((x) => x.id === id)?.name ?? id ?? "";
+    const downloading = !!d && d.state !== "checking" && d.state !== "error";
+    const kind = trying === c.id ? "cancel-load" : c.id === m.current ? "in-use" : c.ready ? "use" : d?.state === "checking" ? "" : downloading ? "cancel-download" : "download";
+    if (kind !== r.kind) {
+      r.control?.remove();
+      r.control = controlOf(kind, c);
+      if (r.control) r.el.firstElementChild!.after(r.control);
+      r.kind = kind;
+    }
+    if (r.control instanceof HTMLButtonElement) r.control.disabled = kind === "use" && trying !== undefined;
+    if (r.name.textContent !== c.name) r.name.textContent = c.name;
     const failed = m.load?.state === "failed" && m.load.model === c.id;
-    const problem =
-      notes.get(c.id) ??
-      (failed ? `Couldn't load on this computer. ${m.load?.back ? `Back on ${name(m.load.back)}.` : "Choose another model."}` : d?.state === "error" ? downloadError(d.code ?? "", d) : "");
-    if (problem) under.push(small(problem, "bad"));
-    const r = row(c.name, control, ...under);
-    r.classList.add("model");
-    if (bar) r.append(bar);
-    return r;
+    const fit = FIT[c.fit];
+    const said = {
+      note: offered && c.size && c.note ? `${c.note.replace(/\.$/, "")}, ${gb(c.size)} of disk.` : c.note,
+      fit: fit?.[1] ?? "",
+      wait: trying === c.id ? "Trying…" : d?.state === "checking" ? "Checking…" : "",
+      size: d && downloading ? `${(d.done / GB).toFixed(1)} of ${gb(d.total)}` : "",
+      problem: notes.get(c.id) ?? (failed ? `Couldn't load on this computer. ${m.load?.back ? `Back on ${nameOf(m.load.back)}.` : "Choose another model."}` : d?.state === "error" ? downloadError(d.code ?? "", d) : ""),
+    };
+    r.lines.fit.className = fit?.[0] ?? "";
+    for (const [key, text] of Object.entries(said) as [keyof typeof said, string][]) if (r.lines[key].textContent !== text || r.lines[key].hidden === !!text) say(r.lines[key], text);
+    if (d && downloading) {
+      r.done.style.width = `${Math.min(100, (100 * d.done) / (d.total || 1))}%`;
+      r.bar.setAttribute("aria-label", `${c.name} download`);
+      r.bar.setAttribute("aria-valuemax", String(d.total || 1));
+      r.bar.setAttribute("aria-valuenow", String(d.done));
+      if (!r.bar.isConnected) r.el.append(r.bar);
+    } else r.bar.remove();
+    return r.el;
   }
 
   function keyRow(id: string, name: string, set: boolean): HTMLElement {
@@ -292,7 +314,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     for (const [key, line] of lines) say(line, notes.get(key) ?? "");
     summarize(m);
 
-    rows.replaceChildren(...m.choices.map((c) => modelRow(c, m)));
+    for (const id of modelRows.keys()) if (!m.choices.some((c) => c.id === id)) modelRows.delete(id);
+    arrange(rows, m.choices.map((c) => modelRow(c, m)));
   }
 
   return {
