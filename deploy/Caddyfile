@@ -1,6 +1,6 @@
 # The sha app's own origins (SPEC §7.4, §10.2): static files only, with real security headers. No access log.
-# SHA_SITES serves the release channel (/srv), SHA_STAGING_SITES the staging one (/srv-staging); each is its own
-# origin, so their service workers and storage never mix.
+# SHA_SITES serves the release channel (/srv), SHA_STAGING_SITES the staging one (/srv-staging), SHA_STABLE_SITES
+# the stable one (/srv-stable); each is its own origin, so their service workers and storage never mix.
 (app) {
 	encode zstd gzip
 	header {
@@ -27,5 +27,10 @@
 # Without a staging name, a placeholder no one can reach from outside (no certificate is requested for it).
 {$SHA_STAGING_SITES:http://staging.localhost} {
 	root * /srv-staging/current
+	import app
+}
+
+{$SHA_STABLE_SITES:http://stable.localhost} {
+	root * /srv-stable/current
 	import app
 }

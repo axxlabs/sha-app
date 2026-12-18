@@ -4,12 +4,15 @@
 # Build and publish the app for one channel (SPEC §7.4, §10.2), from the public repo:
 #   sha-app-update release                   the newest signed release-N tag above the published one → /srv/sha-app,
 #                                            once the gateway (SHA_GATEWAY) runs it; no signed tag, nothing built
+#   sha-app-update stable                    the newest signed stable-N tag above the published one (release N,
+#                                            promoted by the maintainer) → /srv/sha-app-stable
+#                                            (stable.app.sha.axxlabs.ai), once the stable gateway runs it
 #   sha-app-update main <commit> [--force]   that commit of main → /srv/sha-app-staging (staging.app.sha.axxlabs.ai)
-# release runs from sha-app-update@release.timer every 30 seconds and does nothing when its tag hasn't moved;
-# main runs only when the developer asks (scripts/staging.sh in sha-root), never on a timer. `--force` rebuilds.
+# release and stable run from sha-app-update@<channel>.timer every 30 seconds and do nothing when their tag hasn't
+# moved; main runs only when the developer asks, never on a timer. `--force` rebuilds.
 # The build runs in a throwaway container as this user; it only goes live if it builds.
 set -euo pipefail
-channel="${1:?usage: sha-app-update release [--force] | sha-app-update main <commit> [--force]}"
+channel="${1:?usage: sha-app-update release|stable [--force] | sha-app-update main <commit> [--force]}"
 shift
 commit_arg=""
 force=""
@@ -23,13 +26,14 @@ SRC="${SHA_APP_SRC:-/opt/sha-app/src}"
 # One run at a time on this server, whichever channel: two at once recreate the same containers (seen 2026-12-01:
 # a run by hand during the timer's failed with a name conflict). A run that finds the lock taken leaves it.
 exec 9>"/tmp/sha-app-update.lock"
-# The timer's runs (release) leave a busy lock; one asked for by hand (main, scripts/staging.sh) waits its turn
+# The timer's runs (release, stable) leave a busy lock; one asked for by hand (main, scripts/staging.sh) waits its turn
 # (seen 2026-12-03: a staging deploy during a timer run did nothing and said nothing).
 if [[ $channel == main ]]; then flock 9; else flock -n 9 || exit 0; fi
 case "$channel" in
   main) SITE="${SHA_APP_SITE:-/srv/sha-app-staging}" ;;
-  release) SITE="${SHA_APP_SITE:-/srv/sha-app}" ;;
-  *) echo "update.sh: the channel is main or release" >&2; exit 2 ;;
+  release) SITE="${SHA_APP_SITE:-/srv/sha-app}" GATEWAY="${SHA_GATEWAY:-https://gateway.sha.axxlabs.ai}" ;;
+  stable) SITE="${SHA_APP_SITE:-/srv/sha-app-stable}" GATEWAY="${SHA_GATEWAY:-https://stable.gateway.sha.axxlabs.ai}" ;;
+  *) echo "update.sh: the channel is main, release or stable" >&2; exit 2 ;;
 esac
 NODE_IMAGE="docker.io/library/node@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee"  # node:22-slim, pinned
 
@@ -44,8 +48,8 @@ if [[ $channel == main ]]; then
   git merge-base --is-ancestor "$commit_arg" origin/main || { echo "update.sh: $commit_arg isn't on main" >&2; exit 1; }
   ref="$commit_arg"
 fi
-if [[ $channel == release ]]; then
-  # The newest release-N tag above the published release, signed by a release key as this repo's release N
+if [[ $channel != main ]]; then
+  # The newest release-N (stable: stable-N) tag above the published release, signed by a release key as this repo's release N
   # (SPEC §10.2), checked against the keys this server was given, never against anything from the repo, by the
   # operator's copy of deploy/pick-release.sh. Nothing newer verifies: nothing built, never main. The published
   # release's number is the -rN at the end of the name `current` points at.
@@ -54,13 +58,13 @@ if [[ $channel == release ]]; then
   [[ -s $SIGNERS ]] || { echo "update.sh: no release keys at $SIGNERS; nothing built" >&2; exit 1; }
   [[ -x $PICK ]] || { echo "update.sh: no $PICK; nothing built" >&2; exit 1; }
   published="$(readlink "$SITE/current" 2>/dev/null | sed -n 's/.*-r\([0-9]\{1,9\}\)$/\1/p' || true)"
-  read -r number commit_picked < <("$PICK" "$SIGNERS" sha-app "${published:-0}" || true) || true
+  read -r number commit_picked < <("$PICK" "$SIGNERS" sha-app "${published:-0}" "$channel" || true) || true
   [[ -n ${number:-} ]] || exit 0
   ref="$commit_picked"
 fi
-# Deploy order (§10.2): a release's app goes live only once the gateway runs that release or a newer one.
+# Deploy order (§10.2): a release's app goes live only once its channel's gateway runs that release or a newer one.
 if [[ -n $number ]]; then
-  gateway="$(curl -fsS --max-time 10 "${SHA_GATEWAY:-https://gateway.sha.axxlabs.ai}/.well-known/sha-gateway.json" || true)"
+  gateway="$(curl -fsS --max-time 10 "$GATEWAY/.well-known/sha-gateway.json" || true)"
   running="$(sed -n 's/.*"version": *"release \([0-9]*\).*/\1/p' <<< "$gateway")"
   if [[ -z $running || $running -lt $number ]]; then exit 0; fi  # not yet: the timer tries again
 fi

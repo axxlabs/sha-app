@@ -12,7 +12,7 @@ screen); store versions come later.
 
 **Live at <https://app.sha.axxlabs.ai>**, on a server of its own (separate from the gateway's) that builds
 this repo itself: `deploy/update.sh release` follows the newest `release-N` tag signed by a release key (none: nothing built), `deploy/update.sh main <commit>` builds one commit of `main` for <https://staging.app.sha.axxlabs.ai> when
-the developer asks. Each builds in a throwaway container and switches atomically. The commit and the SHA-256 of every file served
+the developer asks. `deploy/update.sh stable` follows the newest signed `stable-N` tag (release N, promoted about once a week) for <https://stable.app.sha.axxlabs.ai>. Each builds in a throwaway container and switches atomically. The commit and the SHA-256 of every file served
 are at <https://app.sha.axxlabs.ai/release.txt>, so you can check the live app against a build of this source.
 `deploy/hetzner/create.sh` sets the server up.
 
