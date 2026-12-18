@@ -4,6 +4,12 @@ The **sha** app: one private conversation with **sha, a self-hosted assistant**,
 ([sha-local-llm](https://github.com/axxlabs/sha-local-llm)). It's an installable web app (add it to your home
 screen); store versions come later.
 
+<p>
+<img src="docs/welcome.png" alt="The app, empty: sha says hello" width="240">
+<img src="docs/topics.png" alt="Topics, one of them on a schedule" width="240">
+<img src="docs/answer.png" alt="An answer, with the steps sha took" width="240">
+</p>
+
 **Live at <https://app.sha.axxlabs.ai>**, on a server of its own (separate from the gateway's) that builds
 this repo itself: `deploy/update.sh release` follows the newest `release-N` tag signed by a release key (none: nothing built), `deploy/update.sh main <commit>` builds one commit of `main` for <https://staging.app.sha.axxlabs.ai> when
 the developer asks. Each builds in a throwaway container and switches atomically. The commit and the SHA-256 of every file served
