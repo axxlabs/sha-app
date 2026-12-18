@@ -4,7 +4,7 @@
 // The sha app (SPEC §7.4): your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
@@ -648,13 +648,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (why) head.append(infoPopup(why, "Why sha asks"));
     card.append(actions, stateEl);
     const decline = h("button", { type: "button" }, buttons[buttons.length - 1] ?? "Decline");
-    const disable = (text: string) => {
-      for (const b of actions.querySelectorAll("button")) b.setAttribute("disabled", "");
+    const waits = (on: boolean, text: string) => {
+      for (const b of actions.querySelectorAll("button")) b.disabled = on;
       stateEl.textContent = text;
     };
-    decline.onclick = async () => {
-      if (await client.send({ t: "approval_reply", id, decision: "decline" })) disable("Sending…");
+    const reply = async (answer: object) => {
+      waits(true, "Sending…");
+      const why = await client.request({ t: "approval_reply", id, ...answer });
+      const answered = [...view.items.values()].some((x) => x.t === "approval_state" && String(x.id) === id);
+      if (!answered) waits(false, why || REFUSED);
     };
+    decline.onclick = () => void reply({ decision: "decline" });
     // A hand-over (SPEC §5.8): one item; the page is in the Browser panel. Its first button opens the panel and
     // sends nothing, Done there approves it, its last declines.
     if (it.kind === "handover") {
@@ -673,9 +677,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
     actions.append(approve, decline, ...(it.kind === "browser" ? [browserLink("Open browser")] : []), ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
-    approve.onclick = async () => {
-      if (await client.send({ t: "approval_reply", id, decision: "approve", ...(always?.checked ? { always: true } : {}) })) disable("Sending…");
-    };
+    approve.onclick = () => void reply({ decision: "approve", ...(always?.checked ? { always: true } : {}) });
     return card;
   }
 
