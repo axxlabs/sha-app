@@ -50,7 +50,11 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
+const briefOf = (it: Item): Item => ({ seq: it.seq, ts: it.ts, t: it.t, topic: it.topic, id: it.id });
+
 export class Store {
+  private briefs: Map<number, Item> | null = null;
+
   private constructor(
     private db: IDBDatabase,
     private key: CryptoKey,
@@ -111,46 +115,48 @@ export class Store {
     const tx = this.db.transaction("items", "readwrite");
     items.forEach((it, i) => tx.objectStore("items").put(sealed[i], it.seq));
     await done(tx);
+    for (const it of items) this.briefs?.set(it.seq, briefOf(it));
   }
 
   async items(): Promise<Item[]> {
     const all = (await request(this.db.transaction("items").objectStore("items").getAll())) as ArrayBuffer[];
-    const out = await Promise.all(all.map((d) => this.open<Item>(d)));
-    return (out.filter(Boolean) as Item[]).sort((a, b) => a.seq - b.seq);
+    const out = ((await Promise.all(all.map((d) => this.open<Item>(d)))).filter(Boolean) as Item[]).sort((a, b) => a.seq - b.seq);
+    this.briefs = new Map(out.map((it) => [it.seq, briefOf(it)]));
+    return out;
   }
 
-  /** Delete cached items older than `cutoff` (unix seconds); keep pending approvals whatever their age. */
-  async prune(cutoff: number, keep: (it: Item) => boolean = () => false): Promise<void> {
-    const items = await this.items();
+  holds(seq: number): boolean {
+    return !!this.briefs?.has(seq);
+  }
+
+  private async drop(which: (it: Item) => boolean): Promise<void> {
+    if (!this.briefs) await this.items();
+    const gone = [...this.briefs!.values()].filter(which);
     const tx = this.db.transaction("items", "readwrite");
-    for (const it of items) if (it.ts < cutoff && !keep(it)) tx.objectStore("items").delete(it.seq);
+    for (const it of gone) tx.objectStore("items").delete(it.seq);
     await done(tx);
+    for (const it of gone) this.briefs?.delete(it.seq);
   }
 
-  /** Delete the cached items of a topic the person deleted (SPEC §4.1). */
-  async dropTopic(topic: number): Promise<void> {
-    const items = await this.items();
-    const tx = this.db.transaction("items", "readwrite");
-    for (const it of items) if (it.topic === topic && it.t !== "topic") tx.objectStore("items").delete(it.seq);
-    await done(tx);
+  prune(cutoff: number, keep: (it: Item) => boolean = () => false): Promise<void> {
+    return this.drop((it) => it.ts < cutoff && !keep(it));
   }
 
-  /** Delete cached chat items without a topic number, once (SPEC §7.4: not drawn; an old "new device" note was
-   * one, kept as an "Untitled" topic). dropTopic(0) can't: their topic is missing, not 0. */
+  dropTopic(topic: number): Promise<void> {
+    return this.drop((it) => it.topic === topic && it.t !== "topic");
+  }
+
   async dropTopicless(): Promise<void> {
     if (await this.get<boolean>("topicless_dropped")) return;
-    const items = await this.items();
-    const tx = this.db.transaction("items", "readwrite");
-    for (const it of items) if (shown(it) && !(typeof it.topic === "number" && it.topic > 0)) tx.objectStore("items").delete(it.seq);
-    await done(tx);
+    await this.drop((it) => shown(it) && !(typeof it.topic === "number" && it.topic > 0));
     await this.put("topicless_dropped", true);
   }
 
-  /** Delete cached items numbered before `start`, whatever they are (SPEC §3.8.10-15). */
   async dropBefore(start: number): Promise<void> {
     const tx = this.db.transaction("items", "readwrite");
     tx.objectStore("items").delete(IDBKeyRange.upperBound(start, true));
     await done(tx);
+    for (const seq of [...(this.briefs?.keys() ?? [])]) if (seq < start) this.briefs?.delete(seq);
   }
 
   async outbox(): Promise<Queued[]> {
@@ -176,6 +182,7 @@ export class Store {
     const tx = this.db.transaction("items", "readwrite");
     tx.objectStore("items").clear();
     await done(tx);
+    this.briefs?.clear();
   }
 
   /** Unpair: delete everything, including the storage key. */

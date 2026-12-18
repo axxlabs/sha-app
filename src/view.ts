@@ -909,11 +909,7 @@ export function chatView(d: ViewDeps) {
       invalidate();
     },
     pendingEntries: () => [...pending.entries()].map(([cid, p]) => [cid, p.el] as [string, HTMLElement]),
-    /** Make these items' elements again on the next draw (e.g. the accounts shown as labels changed). */
-    remake(which: (it: Item) => boolean): void {
-      for (const [seq, it] of items) if (which(it)) els.delete(seq);
-      invalidate();
-    },
+    elements: () => els.values(),
     oldest: (n?: number) => Math.min(...[...items.values()].filter((it) => n === undefined || it.topic === n).map((it) => it.seq)),
     /** Topic n was seen up to seq, on another device or as the computer keeps it. */
     seen(n: number, seq: number): void {

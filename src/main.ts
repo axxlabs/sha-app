@@ -23,7 +23,7 @@ import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
 import type { Snapshot } from "./fold";
 import { type ScheduleStrip, scheduleStrip, setIdleAfter } from "./topics";
-import { formatDate, render } from "./markdown";
+import { formatDate, render, tagAccounts } from "./markdown";
 import { fitTables } from "./tables";
 import { externalUrl, platform, installedApp } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
@@ -576,7 +576,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   function relabel(list: string[]): void {
     if (list.join() === accounts.join()) return;
     accounts = list;
-    view.remake((it) => it.t === "msg" && it.role === "sha"); // drawn again with the labels
+    for (const el of view.elements()) tagAccounts(el, accounts);
   }
 
   function node(it: Item): HTMLElement | null {
@@ -589,7 +589,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     if (it.t === "msg") {
       const text = String(it.text ?? "");
       const el = h("div", { class: "sha" });
-      el.innerHTML = render(text, accounts); // html disabled; labels
+      el.innerHTML = render(text);
+      tagAccounts(el, accounts);
       fitTables(el);
       const img = it.image as { mime?: string; b64?: string } | undefined;
       if (isImage(img)) el.append(picture(img, "Image"));
@@ -894,13 +895,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
 
   // cached messages first
   // The device keeps the last 5 days (SPEC §7.5); older messages come from the computer on scroll.
+  const cached = await store.items();
   await pruneCache(store, settings);
   await store.dropTopicless();
   // The computer's list of topics as the last sync had it: what shows until the next one (SPEC §6.6).
   const snap = await store.get<Snapshot>("topics");
   if (snap && Array.isArray(snap.list)) view.topics(snap.list, typeof snap.at === "number" ? snap.at : 0);
-  const cached = await store.items();
-  view.add(cached);
+  view.add(cached.filter((it) => store.holds(it.seq)));
   // a pending approval's card stays usable only if no state was recorded for it
   for (const m of await store.outbox()) showPending(m.cid, m.text, false, m.image, m.topic ?? 0);
   view.draw();

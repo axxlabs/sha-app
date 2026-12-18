@@ -61,17 +61,11 @@ md.core.ruler.push("table_align", (state) => {
 // the person's own connected accounts in another colour, so "in fe@work.com" stands out from someone else's
 // address. Decided here, from the addresses the computer sent; the model only writes the address.
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
-md.renderer.rules.email_label = (tokens, idx) => {
-  const mine = tokens[idx].meta?.mine === true;
-  return `<span class="label${mine ? " mine" : ""}" data-tip="${mine ? "Your account" : "Email address"}" tabindex="0">${escape(tokens[idx].content)}</span>`;
-};
+md.renderer.rules.email_label = (tokens, idx) => `<span class="label" data-tip="Email address" tabindex="0">${escape(tokens[idx].content)}</span>`;
 md.core.ruler.push("email_labels", (state) => {
-  const accounts: string[] = (state.env as { accounts?: string[] })?.accounts ?? [];
-  const mine = new Set(accounts.map((a) => a.toLowerCase()));
   const label = (address: string) => {
     const tok = new state.Token("email_label", "", 0);
     tok.content = address;
-    tok.meta = { mine: mine.has(address.toLowerCase()) };
     return tok;
   };
   const text = (content: string) => {
@@ -120,9 +114,17 @@ export function formatDate(d: Date, now = new Date()): string {
   return `${WD[d.getDay()]}, ${d.getDate()} of ${MON[d.getMonth()]}${other}`;
 }
 
-/** A reply as safe HTML; `accounts`: the person's connected addresses, tagged in their own colour. */
-export function render(text: string, accounts: string[] = []): string {
-  return md.render(text, { accounts });
+export function render(text: string): string {
+  return md.render(text);
+}
+
+export function tagAccounts(el: HTMLElement, accounts: string[]): void {
+  const mine = new Set(accounts.map((a) => a.toLowerCase()));
+  for (const label of el.querySelectorAll<HTMLElement>(".label")) {
+    const own = mine.has((label.textContent ?? "").toLowerCase());
+    label.classList.toggle("mine", own);
+    label.dataset.tip = own ? "Your account" : "Email address";
+  }
 }
 
 /** decodeURIComponent, or the text as it is when it isn't valid percent-encoding: a reply must always draw. */
