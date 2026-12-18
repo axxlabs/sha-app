@@ -6,7 +6,7 @@
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
-import { mark, markOnce, phraseOf, phraseRe, unmark } from "./find";
+import { markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { everyWords, nextWords } from "./topics";
 import { SLOW_MS, glide, settle } from "./motion";
@@ -167,7 +167,10 @@ export function chatView(d: ViewDeps) {
   const items = new Map<number, Item>();
   const els = new Map<number, HTMLElement>();
   const pending = new Map<string, { el: HTMLElement; topic: number }>(); // sent from here, not echoed back yet
-  const lines = new Map<number, HTMLElement>(); // each topic's line
+  const lines = new Map<number, { el: HTMLElement; title: HTMLElement; words: HTMLElement; count: HTMLElement; time: HTMLElement }>();
+  const put = (el: HTMLElement, text: string) => {
+    if (el.textContent !== text) el.textContent = text;
+  };
   const boxes = new Map<number, HTMLElement>(); // the open topic's box
   const heads = new Map<string, HTMLElement>();
   const removers = new Map<number, HTMLElement>(); // each open topic's Delete topic button
@@ -367,52 +370,43 @@ export function chatView(d: ViewDeps) {
   let query = ""; // its phrase, marked in the titles and the open topic's messages (find.ts)
 
   function line(t: Topic): HTMLElement {
-    let el = lines.get(t.n);
-    if (!el) {
-      el = document.createElement("div");
+    let l = lines.get(t.n);
+    if (!l) {
+      const el = document.createElement("div");
       el.className = "fold";
-      el.dataset.topic = String(t.n); // find.ts: a title's marks, found again when drawn anew
+      el.dataset.topic = String(t.n);
       el.setAttribute("role", "button");
       el.tabIndex = 0;
+      const title = document.createElement("span");
+      title.className = "title";
+      const words = title.appendChild(document.createElement("span"));
+      const count = Object.assign(document.createElement("span"), { className: "match-count" });
+      const time = document.createElement("time");
       const n = t.n;
-      const toggle = () => {
-        setOpen(n);
-      };
-      // A long press shows the whole title, scrolling it along (2026-12-01): the line stays one line, cut short.
-      const line = el;
-      longPress(line, () => {
-        const title = line.querySelector<HTMLElement>(".title");
-        return !!title && reveal(title); // it all shows already: a click opens
-      });
+      longPress(el, () => reveal(title));
       el.onclick = (e) => {
         if ((e as PointerEvent).pointerType === "touch" && (e.target as Element).closest("time")) return;
-        toggle();
+        setOpen(n);
       };
       el.onkeydown = (e) => {
         if (e.target === el && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
-          toggle();
+          setOpen(n);
         }
       };
-      lines.set(t.n, el);
+      lines.set(t.n, (l = { el, title, words, count, time }));
     }
     const glyph = glyphOf(t);
-    const title = document.createElement("span");
-    title.className = "title";
-    const titleText = document.createElement("span"); // what scrolls on a long press
-    titleText.textContent = t.title;
-    title.append(titleText);
-    const time = document.createElement("time");
-    time.textContent = lastTime(t.last, Date.now() / 1000);
+    put(l.words, t.title);
+    put(l.time, lastTime(t.last, Date.now() / 1000));
     const hits = matches?.get(t.n) ?? 0;
-    const count = hits ? [tip(Object.assign(document.createElement("span"), { className: "match-count", textContent: String(hits) }), `${hits} ${hits === 1 ? "match" : "matches"}`)] : [];
+    if (hits && l.count.textContent !== String(hits)) tip(l.count, `${hits} ${hits === 1 ? "match" : "matches"}`).textContent = String(hits);
     const mark = marker(t, glyph);
-    place(el, [...(mark ? [mark] : []), title, ...count, time]);
-    el.classList.toggle("waiting", t.needsInput);
-    // The card's question is in the row's name; the row itself stays one line (2026-12-07).
+    place(l.el, [...(mark ? [mark] : []), l.title, ...(hits ? [l.count] : []), l.time]);
+    l.el.classList.toggle("waiting", t.needsInput);
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
-    el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${time.textContent}${t.marked ? " · Marked" : ""}${glyph.words ? ` · ${glyph.words}` : ""}${t.unseen.length ? " · New" : ""}${question}`);
-    return el;
+    l.el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${l.time.textContent}${t.marked ? " · Marked" : ""}${glyph.words ? ` · ${glyph.words}` : ""}${t.unseen.length ? " · New" : ""}${question}`);
+    return l.el;
   }
 
   function markButton(): HTMLButtonElement {
@@ -572,8 +566,46 @@ export function chatView(d: ViewDeps) {
   }
 
   const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .task-edit .quiet") ?? [])];
-  const unfolded = new WeakSet<HTMLElement>();
-  const folders = new WeakMap<HTMLElement, { button: HTMLButtonElement; words: HTMLElement; texts: string[] }>();
+  type Folder = { button: HTMLButtonElement; texts: string[]; unfolded: boolean };
+  const folders = new WeakMap<HTMLElement, Folder>();
+  function folder(): Folder {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "act-more";
+    const chev = document.createElement("span");
+    chev.className = "chev";
+    chev.setAttribute("aria-hidden", "true");
+    chev.textContent = "\u203a";
+    const words = document.createElement("span");
+    words.className = "words";
+    words.textContent = "details";
+    button.append(chev, words);
+    const f: Folder = { button, texts: [], unfolded: false };
+    let ticker = 0;
+    const stop = () => {
+      window.clearInterval(ticker);
+      ticker = 0;
+      words.textContent = "details";
+    };
+    button.onclick = () => {
+      stop();
+      f.unfolded = !f.unfolded;
+      invalidate();
+    };
+    button.onpointerenter = (e) => {
+      if (e.pointerType !== "mouse" || ticker || f.unfolded) return;
+      let at = 0;
+      const show = () => {
+        if (!button.matches(":hover")) return stop();
+        words.textContent = f.texts[at++ % f.texts.length] ?? "details";
+        words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
+      };
+      show();
+      ticker = window.setInterval(show, TICK_MS);
+    };
+    button.onpointerleave = stop;
+    return f;
+  }
   function foldActs(want: Node[]): Node[] {
     const isAct = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("act");
     const isRow = (n: Node | undefined): n is HTMLElement => n instanceof HTMLElement && n.classList.contains("run-row");
@@ -590,52 +622,12 @@ export function chatView(d: ViewDeps) {
       const tail = isRow(want[j]) ? [want[j] as HTMLElement] : [];
       i = j + tail.length;
       const lines = group.flatMap((g) => [g, ...g.querySelectorAll<HTMLElement>(".act")]);
-      const first = group[0];
-      const folded = !unfolded.has(first);
-      for (const g of group) g.hidden = folded;
-      for (const r of tail) r.hidden = folded;
-      let f = folders.get(first);
-      if (!f) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "act-more";
-        const chev = document.createElement("span");
-        chev.className = "chev";
-        chev.setAttribute("aria-hidden", "true");
-        chev.textContent = "\u203a";
-        const words = document.createElement("span");
-        words.className = "words";
-        words.textContent = "details";
-        button.append(chev, words);
-        let ticker = 0;
-        const stop = () => {
-          window.clearInterval(ticker);
-          ticker = 0;
-          words.textContent = "details";
-        };
-        button.onclick = () => {
-          stop();
-          if (unfolded.has(first)) unfolded.delete(first);
-          else unfolded.add(first);
-          invalidate();
-        };
-        const shown = { button, words, texts: [] as string[] };
-        button.onpointerenter = (e) => {
-          if (e.pointerType !== "mouse" || ticker || button.getAttribute("aria-expanded") === "true") return;
-          let at = 0;
-          const show = () => {
-            words.textContent = shown.texts[at++ % shown.texts.length] ?? "details";
-            words.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
-          };
-          show();
-          ticker = window.setInterval(show, TICK_MS);
-        };
-        button.onpointerleave = stop;
-        folders.set(first, (f = shown));
-      }
+      const f = group.map((g) => folders.get(g)).find(Boolean) ?? folder();
+      for (const g of group) folders.set(g, f);
+      for (const g of [...group, ...tail]) g.hidden = !f.unfolded;
       const order = (l: HTMLElement) => Number(l.dataset.seq) + (l.classList.contains("running") ? 1e15 : 0);
       f.texts = [...lines].sort((x, y) => order(y) - order(x)).map((l) => l.querySelector(":scope > .act-text")?.textContent ?? "");
-      f.button.setAttribute("aria-expanded", String(!folded));
+      f.button.setAttribute("aria-expanded", String(f.unfolded));
       f.button.setAttribute("aria-label", `Details, ${lines.length} ${lines.length === 1 ? "action" : "actions"}`);
       out.push(f.button, ...group, ...tail);
     }
@@ -770,8 +762,7 @@ export function chatView(d: ViewDeps) {
     place(d.col, want);
     d.page?.(page ? page.title : null, every.some((x) => x.n !== open && (x.needsInput || x.unseen.length > 0)) && !!page, page ? headMarker(page) : null);
     if (query) {
-      const phrase = phraseOf(query);
-      for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) mark(title, phrase); // made anew each draw
+      for (const title of d.col.querySelectorAll<HTMLElement>(".fold .title")) markOnce(title, query);
       const box = open === null ? undefined : boxes.get(open);
       if (box?.isConnected) for (const el of box.querySelectorAll<HTMLElement>("[data-seq]")) markOnce(el, query);
     }
@@ -935,7 +926,7 @@ export function chatView(d: ViewDeps) {
       matches = m;
       const was = query;
       query = m ? q.trim() : "";
-      if (was && !query) for (const el of els.values()) unmark(el);
+      if (was && !query) for (const el of [...els.values(), ...[...lines.values()].map((l) => l.title)]) unmark(el);
       invalidate();
     },
     /** The filter over what this device keeps, while the computer searches everything: topic → matching items. */
