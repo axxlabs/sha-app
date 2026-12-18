@@ -76,10 +76,11 @@ export function scheduleStrip(client: Client, n: number, redraw: () => void): Sc
   tip(del, "It won't check on its own any more", { press: true });
   const waitingFor = h("summary", {});
   const how = h("p", {});
+  const idle = h("p", { class: "fine idle-line" });
   const said = h("p", { class: "fine error", hidden: "" });
   const parts = [
     h("p", { class: "strip-line" }, next, every),
-    h("details", {}, waitingFor, how, h("p", { class: "fine idle-line" }, idleLine())),
+    h("details", {}, waitingFor, how, idle),
     h("div", { class: "strip-actions" }, run, edit, stop, del),
     said,
   ];
@@ -105,6 +106,7 @@ export function scheduleStrip(client: Client, n: number, redraw: () => void): Sc
     if (stop.dataset.tip !== stopTip) tip(stop, stopTip, { press: true });
     put(waitingFor, `Waiting for: ${s.waiting_for}`);
     put(how, s.prompt);
+    put(idle, idleLine());
   };
   const request = async (button: HTMLButtonElement, message: object) => {
     asked = button;
