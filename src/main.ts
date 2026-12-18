@@ -229,15 +229,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const settings: Settings = { ...DEFAULT_SETTINGS, ...((await store.get<Settings>("settings")) ?? {}) };
   // What's typed and not sent, per topic (0: a new topic), kept on this device, encrypted like the rest (2026-11-29).
   const drafts: Record<string, string> = (await store.get<Record<string, string>>("drafts")) ?? {};
-  let draftTopic = 0;
-  /** Another topic opened: what was typed stays with the one left, and the one opened gets its own back. */
-  function switchDraft(n: number): void {
-    if (n === draftTopic) return;
-    if (input.value) drafts[draftTopic] = input.value;
-    else delete drafts[draftTopic];
-    draftTopic = n;
-    input.value = drafts[n] ?? "";
-    input.dispatchEvent(new Event("input")); // grows the box and keeps the draft
+  let draftTimer: ReturnType<typeof setTimeout> | null = null;
+  function keepDraft(n: number, text: string): void {
+    if (text) drafts[n] = text;
+    else delete drafts[n];
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => void store.put("drafts", drafts), 400);
   }
 
   // One tab at a time uses the ratchet (SPEC §6.3).
@@ -305,29 +302,27 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const scroller = h("main", { class: "chat" }, col);
   const workingBox = workingLine(); // what the run does now (working.ts)
   const working = workingBox.el;
-  const input = h("textarea", { rows: "1", placeholder: NEW_TOPIC, "aria-label": NEW_TOPIC_LABEL, enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
   const desktop = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const messageBoxes = new Map<number, MessageBox>();
+  function messageBoxOf(n: number): MessageBox {
+    let box = messageBoxes.get(n);
+    if (!box) messageBoxes.set(n, (box = messageBox(n)));
+    return box;
+  }
+  const shownMessageBox = () => messageBoxOf(view.opened() ?? 0);
+  const newTopicBox = messageBoxOf(0);
+  let focusOnDraw: HTMLTextAreaElement | null = null;
   let openedSlate = false;
-  const slate = blankSlate(input, () => view.opened() === null);
+  const slate = blankSlate(newTopicBox.input, () => view.opened() === null);
   const leaveSlate = () => {
     slate.off();
-    input.blur();
+    newTopicBox.input.blur();
   };
   const slateCancel = h("button", { class: "slate-cancel", type: "button" }, desktop ? "Esc cancels" : "Cancel");
   slateCancel.onpointerdown = (e) => e.preventDefault();
   slateCancel.onclick = leaveSlate;
-  const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
-  const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
-  const fileInput = h("input", { type: "file", accept: "image/*", hidden: "" }) as HTMLInputElement;
-  const attachment = h("div", { class: "attachment", hidden: "" });
-  let photo: Photo | null = null;
-  // Which key sends, in the free space of the box (a desktop only, style.css).
-  const sendHint = h("span", { class: "send-hint", "aria-hidden": "true" });
-  const inputMeasure = h("textarea", { class: "measure", rows: "1", tabindex: "-1", "aria-hidden": "true" }) as HTMLTextAreaElement;
-  const form = h("form", {}, input, inputMeasure, sendHint, fileInput, photoBtn, sendBtn);
-  // The message box: inside the open topic, or at the bottom for a new topic (SPEC §4.1.23-24).
-  const composer = h("div", { class: "composer-in" }, slateCancel, attachment, form);
-  const footer = h("footer", { class: "composer" }, composer);
+  newTopicBox.el.prepend(slateCancel);
+  const footer = h("footer", { class: "composer" }, newTopicBox.el);
   if (desktop) {
     // Moving around by keyboard (2026-11-29), each said in the margin (keysHint).
     document.addEventListener("keydown", (e) => {
@@ -344,14 +339,15 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       }
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyN") {
         e.preventDefault();
+        if (view.opened() === null) newTopicBox.input.focus();
+        else focusOnDraw = newTopicBox.input;
         view.open(null);
-        input.focus();
         return;
       }
       // Every shortcut is Alt or Ctrl with a key (2026-12-06): no bare key does anything of its own.
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyM") {
         e.preventDefault();
-        input.focus();
+        shownMessageBox().input.focus();
       }
     });
   }
@@ -494,7 +490,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     working,
     // A run that waits for a slot of the model or for the browser says so (SPEC §3.3).
     workingWords: (waits, doing) => workingBox.words(waits, doing),
-    composer,
+    messageBox: (n) => messageBoxOf(n).el,
     footer,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
     node,
@@ -522,11 +518,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
         if (yes) void client.send({ t: "topic_delete", topic: n });
       });
     },
-    opened(n) {
+    opened(n, started) {
       if (n) openedSlate = true;
-      input.placeholder = n ? "Reply" : NEW_TOPIC;
-      input.setAttribute("aria-label", n ? "Reply" : NEW_TOPIC_LABEL);
-      switchDraft(n ?? 0);
+      if (n && started) {
+        const to = messageBoxOf(n);
+        if (document.activeElement === newTopicBox.input) focusOnDraw = to.input;
+        to.set(newTopicBox.input.value, newTopicBox.photo());
+        newTopicBox.set("", null);
+      }
       queueMicrotask(showStop); // Stop shows only in the topic sha works in
       askTopic(n);
     },
@@ -548,6 +547,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       openedSlate = false;
       find.refresh();
       showStop();
+      focusOnDraw?.focus();
+      focusOnDraw = null;
     },
   });
 
@@ -701,23 +702,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // or a second tap on Send never cancels the message just sent (SPEC §7.4).
   const STOP_GRACE = 1500;
   let lastSend = 0;
-  const stopMode = (): boolean => {
-    const n = view.opened();
-    return n !== null && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE && !!view.runOf(n);
-  };
-
-  /** The send button: Stop or Send (what's typed, the photo, the open topic, the grace after a send). */
-  function showStop(): void {
-    const stop = stopMode();
-    sendBtn.classList.toggle("stop", stop);
-    sendBtn.replaceChildren(icon(stop ? ICONS.stop : ICONS.send));
-    sendBtn.setAttribute("aria-label", stop ? "Stop" : "Send");
-    // No send button while the box is empty (2026-12-07, direction F): it shows with text or a photo, or as Stop.
-    const has = !!input.value.trim() || !!photo;
-    sendBtn.hidden = !stop && !has;
-    sendHint.textContent = client.settings.enterSends ? "Enter sends" : `${/Mac/.test(navigator.userAgent) ? "Cmd" : "Ctrl"}+Enter sends`;
-    sendHint.hidden = !desktop || has;
-  }
+  const showStop = () => shownMessageBox().showStop();
 
   function showPending(cid: string, text: string, sent: boolean, image?: Photo, topic = 0): void {
     const el = h("div", { class: "me pending" }, text, h("span", { class: "note" }, sent ? "Sending…" : "Waiting for your computer"));
@@ -935,41 +920,94 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     }
   });
 
-  // composer
-  const grow = () => {
-    // scrollHeight leaves out the border, so the box was 2px short and always scrollable: count it in, and only
-    // let the box scroll once it's at its tallest.
-    inputMeasure.style.width = `${input.offsetWidth}px`;
-    inputMeasure.value = input.value;
-    const full = inputMeasure.scrollHeight + input.offsetHeight - input.clientHeight;
-    const max = window.innerHeight * 0.4;
-    input.style.height = `${Math.min(full, max)}px`;
-    input.style.overflowY = full > max ? "auto" : "hidden";
-    showStop();
-  };
-  input.addEventListener("input", grow);
-  new ResizeObserver(() => requestAnimationFrame(grow)).observe(input);
-  function setPhoto(p: Photo | null): void {
-    photo = p;
-    attachment.replaceChildren();
-    attachment.hidden = !p;
-    if (p) {
-      const remove = h("button", { type: "button", "aria-label": "Remove the photo" }, icon(ICONS.close));
-      remove.onclick = () => setPhoto(null);
-      attachment.append(h("img", { alt: "Photo to send", src: `data:${p.mime};base64,${p.b64}` }), remove);
+  type MessageBox = ReturnType<typeof messageBox>;
+  function messageBox(n: number) {
+    const input = h("textarea", { rows: "1", placeholder: n ? "Reply" : NEW_TOPIC, "aria-label": n ? "Reply" : NEW_TOPIC_LABEL, enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
+    input.value = drafts[n] ?? "";
+    const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
+    const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
+    const fileInput = h("input", { type: "file", accept: "image/*", hidden: "" }) as HTMLInputElement;
+    const attachment = h("div", { class: "attachment", hidden: "" });
+    const sendHint = h("span", { class: "send-hint", "aria-hidden": "true" });
+    const inputMeasure = h("textarea", { class: "measure", rows: "1", tabindex: "-1", "aria-hidden": "true" }) as HTMLTextAreaElement;
+    const form = h("form", {}, input, inputMeasure, sendHint, fileInput, photoBtn, sendBtn);
+    let photo: Photo | null = null;
+    const stopMode = (): boolean => !!n && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE && !!view.runOf(n);
+    function showStop(): void {
+      const stop = stopMode();
+      sendBtn.classList.toggle("stop", stop);
+      sendBtn.replaceChildren(icon(stop ? ICONS.stop : ICONS.send));
+      sendBtn.setAttribute("aria-label", stop ? "Stop" : "Send");
+      const has = !!input.value.trim() || !!photo;
+      sendBtn.hidden = !stop && !has;
+      sendHint.textContent = client.settings.enterSends ? "Enter sends" : `${/Mac/.test(navigator.userAgent) ? "Cmd" : "Ctrl"}+Enter sends`;
+      sendHint.hidden = !desktop || has;
     }
-    showStop();
+    const grow = () => {
+      inputMeasure.style.width = `${input.offsetWidth}px`;
+      inputMeasure.value = input.value;
+      const full = inputMeasure.scrollHeight + input.offsetHeight - input.clientHeight;
+      const max = window.innerHeight * 0.4;
+      input.style.height = `${Math.min(full, max)}px`;
+      input.style.overflowY = full > max ? "auto" : "hidden";
+      showStop();
+    };
+    input.addEventListener("input", () => {
+      grow();
+      keepDraft(n, input.value);
+    });
+    new ResizeObserver(() => requestAnimationFrame(grow)).observe(input);
+    function setPhoto(p: Photo | null): void {
+      photo = p;
+      attachment.replaceChildren();
+      attachment.hidden = !p;
+      if (p) {
+        const remove = h("button", { type: "button", "aria-label": "Remove the photo" }, icon(ICONS.close));
+        remove.onclick = () => setPhoto(null);
+        attachment.append(h("img", { alt: "Photo to send", src: `data:${p.mime};base64,${p.b64}` }), remove);
+      }
+      showStop();
+    }
+    function set(text: string, p: Photo | null): void {
+      input.value = text;
+      setPhoto(p);
+      input.dispatchEvent(new Event("input"));
+    }
+    function attach(file: File): void {
+      input.focus();
+      void shrinkPhoto(file).then(setPhoto, () => void tell("That photo couldn't be used. Try another one, or a screenshot of it."));
+    }
+    photoBtn.onclick = () => fileInput.click();
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = "";
+      if (file) attach(file);
+    });
+    input.addEventListener("keydown", (e) => {
+      const sends = e.ctrlKey || e.metaKey || (client.settings.enterSends && !e.shiftKey);
+      if (e.key === "Enter" && sends && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text && !photo) {
+        if (stopMode()) await client.send({ t: "stop", topic: n });
+        return;
+      }
+      const image = photo ?? undefined;
+      if (slate.isOn() && !n && client.computer) slate.sent();
+      else slate.off();
+      lastSend = Date.now();
+      setTimeout(showStop, STOP_GRACE + 50);
+      set("", null);
+      const cid = await client.say(text, image, n);
+      showPending(cid, text, client.computer, image, n);
+    });
+    return { el: h("div", { class: "composer-in" }, attachment, form), input, photo: () => photo, set, attach, showStop };
   }
-  /** What's typed, kept for its topic (drafts above). */
-  let draftTimer: ReturnType<typeof setTimeout> | null = null;
-  function keepDraft(): void {
-    if (input.value) drafts[draftTopic] = input.value;
-    else delete drafts[draftTopic];
-    if (draftTimer) clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => void store.put("drafts", drafts), 400);
-  }
-  input.addEventListener("input", keepDraft);
-  // An image dropped on the app attaches as the photo, as a pasted one does (2026-11-29).
   document.addEventListener("dragover", (e) => {
     if (e.dataTransfer?.types.includes("Files") && !document.querySelector("dialog[open]")) e.preventDefault();
   });
@@ -977,43 +1015,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const file = [...(e.dataTransfer?.files ?? [])].find((f) => f.type.startsWith("image/"));
     if (!file || document.querySelector("dialog[open]")) return;
     e.preventDefault();
-    input.focus();
-    void shrinkPhoto(file).then(setPhoto, () => void tell("That photo couldn't be used. Try another one, or a screenshot of it."));
+    shownMessageBox().attach(file);
   });
-  photoBtn.onclick = () => fileInput.click();
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files?.[0];
-    fileInput.value = "";
-    if (!file) return;
-    try {
-      setPhoto(await shrinkPhoto(file));
-      input.focus();
-    } catch {
-      setPhoto(null);
-      void tell("That photo couldn't be used. Try another one, or a screenshot of it.");
-    }
-  });
-  input.addEventListener("keydown", (e) => {
-    // Enter is a new line (SPEC §7.4); the send button or Ctrl/Cmd+Enter sends. With "Enter sends" on, Enter sends
-    // and Shift+Enter is the new line.
-    const sends = e.ctrlKey || e.metaKey || (client.settings.enterSends && !e.shiftKey);
-    if (e.key === "Enter" && sends && !e.isComposing) {
-      e.preventDefault();
-      form.requestSubmit();
-    }
-  });
-  // Typing or pasting anywhere goes to the message box (SPEC §7.4), unless something else that takes text has the
-  // focus (a card's fields, Settings, a dialog).
   const takesText = (el: Element | null) =>
     !!el && (el.matches("input, textarea, select, [contenteditable=''], [contenteditable='true']") || !!el.closest("dialog[open]"));
   document.addEventListener("keydown", (e) => {
     if (wrongVersion || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length !== 1 || takesText(document.activeElement) || document.querySelector("dialog[open]")) return;
-    input.focus(); // the key lands in the box: focus moves before the browser inserts it
+    shownMessageBox().input.focus();
   });
-  // An image pasted attaches as the photo, the message box focused or not (2026-11-29: pasting one into the box
-  // did nothing: it takes text, so this stood back, and a text box drops an image).
   document.addEventListener("paste", (e) => {
+    const { input, attach } = shownMessageBox();
     const inBox = document.activeElement === input;
     if (wrongVersion || (!inBox && takesText(document.activeElement)) || document.querySelector("dialog[open]")) return;
     const data = e.clipboardData;
@@ -1024,39 +1036,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       undefined;
     if (file) {
       e.preventDefault();
-      input.focus();
-      void shrinkPhoto(file).then(setPhoto, () => void tell("That photo couldn't be used. Try another one, or a screenshot of it."));
+      attach(file);
       return;
     }
-    if (inBox) return; // text into the box itself: the browser pastes it
+    if (inBox) return;
     e.preventDefault();
     input.focus();
     const text = data.getData("text/plain");
     if (!text) return;
     const at = input.selectionStart ?? input.value.length;
     input.setRangeText(text, at, input.selectionEnd ?? at, "end");
-    input.dispatchEvent(new Event("input")); // grows the box, and turns Stop back into Send
-  });
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text && !photo) {
-      if (stopMode()) await client.send({ t: "stop", topic: view.opened() ?? 0 });
-      return;
-    }
-    const image = photo ?? undefined;
-    if (slate.isOn() && view.opened() === null && client.computer) slate.sent();
-    else slate.off();
-    input.value = "";
-    keepDraft();
-    setPhoto(null);
-    lastSend = Date.now();
-    setTimeout(showStop, STOP_GRACE + 50);
-    grow();
-    const topic = view.opened() ?? 0; // the open topic, or a new one (SPEC §4.1.23-24)
-    const cid = await client.say(text, image, topic);
-    showPending(cid, text, client.computer, image, topic);
+    input.dispatchEvent(new Event("input"));
   });
 
   // Settings, Prompt, Security and Feedback share the side pane: each button toggles its own, and opening one closes the

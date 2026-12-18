@@ -19,7 +19,7 @@ export interface ViewDeps {
   scroller: HTMLElement; // what scrolls
   working: HTMLElement; // the working line ("Thinking…", working.ts), in the topic that has a run working (SPEC §3.3)
   workingWords?(waits: string, doing: string): void; // its words: working, what the run waits for, or its running line
-  composer: HTMLElement; // the message box: inside the open topic, or in `footer` for a new topic
+  messageBox(n: number): HTMLElement;
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   runRow?(it: Item, group: number): HTMLElement | null;
@@ -27,7 +27,7 @@ export interface ViewDeps {
   strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
-  opened?(n: number | null): void; // the open topic changed (the composer's placeholder)
+  opened?(n: number | null, started?: boolean): void;
   /** Drawn: the open topic's title, the page's title (null: the list shows), and whether a different topic needs
    * input or has something new, which the list would show but doesn't while a topic is open. */
   page?(title: string | null, elsewhere: boolean, mark: HTMLElement | null): void;
@@ -556,7 +556,7 @@ export function chatView(d: ViewDeps) {
     want.push(...sent.map((p) => p.el));
     if (working) want.push(d.working);
     if (strip) want.push(strip);
-    want.push(d.composer);
+    want.push(d.messageBox(t.n));
     const bar = promptBar(t);
     if (bar) want.push(bar);
     place(el, foldActs(want));
@@ -775,9 +775,8 @@ export function chatView(d: ViewDeps) {
       const box = open === null ? undefined : boxes.get(open);
       if (box?.isConnected) for (const el of box.querySelectorAll<HTMLElement>("[data-seq]")) markOnce(el, query);
     }
-    d.drawn?.();
-    if (open === null && d.composer.parentElement !== d.footer) d.footer.append(d.composer);
     d.footer.hidden = open !== null;
+    d.drawn?.();
     // Bottom first (2026-11-30: "let's be bottom centric"): an opened topic shows its end, where its latest
     // message and the message box are.
     const opened = scrollTo === null ? undefined : boxes.get(scrollTo);
@@ -823,7 +822,7 @@ export function chatView(d: ViewDeps) {
 
   function arrive(t: Topic, el: HTMLElement, had: Set<Element>): void {
     const isOld = (x: Element) => x instanceof HTMLElement && x.dataset.seq !== undefined && (Number(x.dataset.seq) <= shownTop || echoed.has(Number(x.dataset.seq)));
-    const fresh = new Set([...el.children].filter((x) => !had.has(x) && x !== d.composer && !isOld(x)));
+    const fresh = new Set([...el.children].filter((x) => !had.has(x) && x !== d.messageBox(t.n) && !isOld(x)));
     for (const it of t.items) {
       const node = it.seq > shownTop && !echoed.has(it.seq) ? els.get(it.seq) : undefined;
       if (node?.isConnected && !node.hidden) fresh.add(node);
@@ -892,7 +891,7 @@ export function chatView(d: ViewDeps) {
           // A message sent with every topic collapsed started a topic: it's the open one now.
           if (p && !p.topic && typeof it.topic === "number") {
             open = it.topic;
-            d.opened?.(open);
+            d.opened?.(open, true);
           }
         }
       }
