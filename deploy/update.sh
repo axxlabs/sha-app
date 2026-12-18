@@ -5,7 +5,7 @@
 #   sha-app-update release                   the newest signed release-N tag above the published one → /srv/sha-app,
 #                                            once the gateway (SHA_GATEWAY) runs it; no signed tag, nothing built
 #   sha-app-update stable                    the newest signed stable-N tag above the published one (release N,
-#                                            promoted by the maintainer) → /srv/sha-app-stable
+#                                            promoted each week) → /srv/sha-app-stable
 #                                            (stable.app.sha.axxlabs.ai), once the stable gateway runs it
 #   sha-app-update main <commit> [--force]   that commit of main → /srv/sha-app-staging (staging.app.sha.axxlabs.ai)
 # release and stable run from sha-app-update@<channel>.timer every 30 seconds and do nothing when their tag hasn't
@@ -52,13 +52,15 @@ if [[ $channel != main ]]; then
   # The newest release-N (stable: stable-N) tag above the published release, signed by a release key as this repo's release N
   # (SPEC §10.2), checked against the keys this server was given, never against anything from the repo, by the
   # operator's copy of deploy/pick-release.sh. Nothing newer verifies: nothing built, never main. The published
-  # release's number is the -rN at the end of the name `current` points at.
+  # release's number is the -rN at the end of the name `current` points at. A stable-N tag may be signed by the
+  # promotion key instead; its release-N is still checked against the release keys alone.
   SIGNERS="${SHA_RELEASE_SIGNERS:-/etc/sha/release-signers}"
+  PROMOTION_SIGNERS="${SHA_PROMOTION_SIGNERS:-/etc/sha/promotion-signers}"
   PICK="${SHA_PICK_RELEASE:-/usr/local/bin/sha-pick-release}"
   [[ -s $SIGNERS ]] || { echo "update.sh: no release keys at $SIGNERS; nothing built" >&2; exit 1; }
   [[ -x $PICK ]] || { echo "update.sh: no $PICK; nothing built" >&2; exit 1; }
   published="$(readlink "$SITE/current" 2>/dev/null | sed -n 's/.*-r\([0-9]\{1,9\}\)$/\1/p' || true)"
-  read -r number commit_picked < <("$PICK" "$SIGNERS" sha-app "${published:-0}" "$channel" || true) || true
+  read -r number commit_picked < <("$PICK" "$SIGNERS" sha-app "${published:-0}" "$channel" "$PROMOTION_SIGNERS" || true) || true
   [[ -n ${number:-} ]] || exit 0
   ref="$commit_picked"
 fi

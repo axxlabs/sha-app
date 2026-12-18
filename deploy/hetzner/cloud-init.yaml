@@ -15,12 +15,6 @@ package_update: true
 package_upgrade: true
 packages: [docker.io, docker-compose-v2, git, unattended-upgrades, fail2ban]
 write_files:
-  - path: /etc/sha/release-signers
-    # The release keys, for checking release-N tags (SPEC §10.2): the operator's copy, never read from the repo.
-    permissions: "0644"
-    content: |
-      release@axxlabs.ai namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBo/vBKnhOvC/AjvjysHBYaMvyl/Zitkfdg6PLRWqoNh release@axxlabs.ai
-      release@axxlabs.ai namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILpjOnUQBBiTFiMKrDR1hVwpmDTUJBRwwtYFqQjBt7YO release@axxlabs.ai
   - path: /etc/ssh/sshd_config.d/10-sha.conf
     content: |
       PermitRootLogin no
@@ -69,6 +63,9 @@ runcmd:
   # A copy of the script runs, not the checkout it updates (SPEC 7.4). Reinstall it by hand when it changes.
   - install -m 0755 /opt/sha-app/src/deploy/update.sh /usr/local/bin/sha-app-update
   - install -m 0755 /opt/sha-app/src/deploy/pick-release.sh /usr/local/bin/sha-pick-release
+  # The keys tags are checked against, the operator's copies too: the release keys, and the promotion key, which
+  # the update script accepts on stable-N tags only.
+  - install -D -m 0644 -t /etc/sha /opt/sha-app/src/deploy/release-signers /opt/sha-app/src/deploy/promotion-signers
   - sudo -u sha /usr/local/bin/sha-app-update release --force
   - printf 'SHA_SITES=@SITES@\nSHA_STAGING_SITES=@STAGING_SITES@\nSHA_STABLE_SITES=@STABLE_SITES@\n' > /opt/sha-app/src/deploy/.env
   - cd /opt/sha-app/src/deploy && docker compose up -d
