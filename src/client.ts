@@ -700,6 +700,8 @@ export class Client {
   private received: Promise<void> = Promise.resolve();
   private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on (SPEC §7.4)
   private asked: ((why: string) => void)[] = [];
+  private outboxSent: Set<string> | null = null;
+  private outboxSending: Promise<void> = Promise.resolve();
 
   constructor(
     private store: Store,
@@ -795,25 +797,27 @@ export class Client {
     this.computer = online;
     this.on.status({ connected: this.connected, computer: online });
     if (!online) return this.answer(LOST);
+    this.outboxSent = null;
     if (!this.helloSent) {
       this.helloSent = true;
       await this.send({ t: "hello", name: this.identity.deviceName, version: `${APP_VERSION} (${APP_BUILD})`, ...(await this.pushField()) });
     }
     await this.send({ t: "sync_request", after: this.last, ...(this.last === 0 ? { days: cacheDays(this.settings) } : {}) });
-    await this.flush();
   }
 
-  /** The messages typed while the computer couldn't take them. */
-  private async flush(): Promise<void> {
-    for (const { ts: _ts, ...m } of await this.store.outbox()) await this.send({ t: "say", ...m });
+  private sendOutbox(): Promise<void> {
+    const sendUnsent = async () => {
+      for (const { ts: _ts, ...m } of this.outboxSent ? await this.store.outbox() : []) {
+        if (!this.outboxSent?.has(m.cid) && (await this.send({ t: "say", ...m }))) this.outboxSent?.add(m.cid);
+      }
+    };
+    return (this.outboxSending = this.outboxSending.then(sendUnsent, sendUnsent));
   }
 
-  /** Enter or leave version-mismatch mode; leaving it sends what waits in the outbox. */
-  private async setMode(state: VersionState): Promise<void> {
-    const was = this.mismatch;
+  private setMode(state: VersionState): void {
     this.mismatch = state.kind === "wrong" ? state : null;
+    if (this.mismatch) this.outboxSent = null;
     this.on.version?.(state);
-    if (was && !this.mismatch) await this.flush();
   }
 
   private async pushField(): Promise<{ push?: unknown }> {
@@ -866,7 +870,7 @@ export class Client {
         // The computer's release first: this app behind it takes nothing from the sync (SPEC §7.4).
         const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
         const state = servingState(this.release, computer);
-        await this.setMode(state);
+        this.setMode(state);
         if (state.kind === "wrong") {
           this.answer(REFUSED);
           break;
@@ -895,6 +899,8 @@ export class Client {
           const seqs = ((msg.items ?? []) as Item[]).map((it) => it.seq).filter((s) => typeof s === "number");
           if (seqs.length) await this.send({ t: "sync_request", after: 0, days: cacheDays(this.settings), before: Math.min(...seqs) });
         }
+        this.outboxSent ??= new Set();
+        await this.sendOutbox();
         this.answer("");
         break;
       }
@@ -1018,7 +1024,7 @@ export class Client {
       case "error": {
         // Wrong-version mode (SPEC §3.9): the computer serves nothing and says both releases with every answer.
         const wrong = msg.code === "wrong_version" ? wrongVersion(msg) : null;
-        if (wrong) await this.setMode({ kind: "wrong", ...wrong });
+        if (wrong) this.setMode({ kind: "wrong", ...wrong });
         else this.on.error(String(msg.code));
         this.answer(REFUSED);
         break;
@@ -1049,7 +1055,7 @@ export class Client {
     const cid = c.b64e(c.randomBytes(9)).replace(/[+/=]/g, "x");
     const said = { cid, text, ...(image ? { image } : {}), ...(topic ? { topic } : {}), ...(reply ? { reply: true as const } : {}) };
     await this.store.queue({ ...said, ts: Math.floor(Date.now() / 1000) });
-    if (this.computer) await this.send({ t: "say", ...said });
+    await this.sendOutbox();
     return cid;
   }
 }
