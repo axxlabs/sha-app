@@ -353,7 +353,7 @@ export function pinTip(el: HTMLElement): HTMLElement | null {
  * closed leaves the app, as Back does anywhere. One history entry of ours stands for each thing open, its depth in
  * its state; entries are added only just after a tap or key, since Chrome's Back skips the entry a page adds others
  * from without one, and taken off as things close. */
-export function holdHistory(closers: Closer[]): void {
+export function holdHistory(closers: Closer[]): () => void {
   const openCount = () => closers.filter(([isOpen]) => isOpen()).length;
   const depth = () => Number((history.state as { sha?: number } | null)?.sha) || 0;
   let held = depth();
@@ -382,6 +382,7 @@ export function holdHistory(closers: Closer[]): void {
     closers.find(([isOpen]) => isOpen())?.[1]();
     unhold();
   });
+  return hold;
 }
 
 /** A small (i) button with its tip (SPEC §7.4): a card's "why". */

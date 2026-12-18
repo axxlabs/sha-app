@@ -289,7 +289,7 @@ export function chatView(d: ViewDeps) {
     return el;
   }
 
-  function setOpen(n: number | null): void {
+  function setOpen(n: number | null, started = false): void {
     if (n === open) return;
     // Back to the list: it is where it was when the topic opened (2026-11-29: closing a topic jumped the chat to
     // its end). The list's place is kept when a topic opens from it.
@@ -297,7 +297,7 @@ export function chatView(d: ViewDeps) {
     if (n === null && open !== null) collapsed = listAt ?? { top: 0, pinned: true };
     open = n;
     if (n !== null) scrollTo = n;
-    d.opened?.(n);
+    d.opened?.(n, started);
     invalidate();
   }
 
@@ -879,11 +879,7 @@ export function chatView(d: ViewDeps) {
           const p = pending.get(it.cid);
           if (p?.el.isConnected) echoed.add(it.seq);
           pending.delete(it.cid); // echoed back
-          // A message sent with every topic collapsed started a topic: it's the open one now.
-          if (p && !p.topic && typeof it.topic === "number") {
-            open = it.topic;
-            d.opened?.(open, true);
-          }
+          if (p && !p.topic && typeof it.topic === "number" && open === null) setOpen(it.topic, true);
         }
       }
       invalidate();

@@ -312,6 +312,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   const shownMessageBox = () => messageBoxOf(view.opened() ?? 0);
   const newTopicBox = messageBoxOf(0);
   let focusOnDraw: HTMLTextAreaElement | null = null;
+  let holdOpened = () => {};
+  let startedTopic = false;
   let openedSlate = false;
   const slate = blankSlate(newTopicBox.input, () => view.opened() === null);
   const leaveSlate = () => {
@@ -527,6 +529,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     opened(n, started) {
       if (n) openedSlate = true;
       if (n && started) {
+        startedTopic = true;
         const to = messageBoxOf(n);
         if (document.activeElement === newTopicBox.input) focusOnDraw = to.input;
         to.set(newTopicBox.input.value, newTopicBox.photo());
@@ -551,6 +554,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     drawn: () => {
       if (openedSlate) slate.off();
       openedSlate = false;
+      if (startedTopic) holdOpened();
+      startedTopic = false;
       find.refresh();
       showStop();
       focusOnDraw?.focus();
@@ -1156,7 +1161,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     closer[1]();
   });
 
-  holdHistory(closers);
+  holdOpened = holdHistory(closers);
   // Looked at again: drawn again (a day may have turned, so "Today" and "Yesterday" move); where it was scrolled
   // stays (2026-11-29: switching desktops and back to the browser jumped the chat to its end).
   document.addEventListener("visibilitychange", () => {
