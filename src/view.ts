@@ -35,6 +35,7 @@ export interface ViewDeps {
   frame?: (fn: () => void) => void; // requestAnimationFrame (tests: run now)
   see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
+  handled?(): Promise<void>;
   looking?(): boolean; // the person is looking at the app (tests: always)
   reply?(topic: number, text: string): void; // a reply link tapped: sent as the person's message (SPEC §7.4.30-33)
   drawn?(): void; // drawn again: the filter's ▲ ▼ count again (find.ts)
@@ -330,6 +331,14 @@ export function chatView(d: ViewDeps) {
     hiddenButton.setAttribute("aria-expanded", String(showAll));
     hiddenButton.setAttribute("aria-label", `${showAll ? "Hide" : "Show"} ${n} older ${topics}`);
     return hiddenLine;
+  }
+
+  let folded: Topic[] | null = null;
+  const topicsNow = () => (folded ??= topicsOf([...items.values()], synced, seenHere, syncedAt));
+  let newsQueued = false;
+  function tellNews(): void {
+    newsQueued = false;
+    d.news?.(topicsNow().some((t) => t.unseen.length > 0));
   }
 
   let listed: Topic[] = []; // the topics as last drawn
@@ -718,7 +727,7 @@ export function chatView(d: ViewDeps) {
     const states = new Map(all.filter((it) => it.t === "approval_state").map((it) => [String(it.id), String(it.state)]));
     const acts = actTexts(all);
     const notSent = new Set(all.filter((it) => it.t === "msg_state" && it.state === "not_sent" && typeof it.msg === "number").map((it) => it.msg as number));
-    const every = topicsOf(all, synced, seenHere, syncedAt);
+    const every = topicsNow();
     listed = every;
     const unmarked = every.filter((t) => !t.marked);
     const newest = new Set(unmarked.slice(-MAX_LISTED));
@@ -792,7 +801,6 @@ export function chatView(d: ViewDeps) {
     shownPage = !!page;
     shownTopic = page?.n ?? null;
     shownTop = page ? page.items.reduce((top, it) => Math.max(top, it.seq), 0) : 0;
-    d.news?.(list.some((x) => x.unseen.length > 0 && x.n !== open) || unseenEls().length > 0);
     seeSoon();
   }
 
@@ -824,6 +832,11 @@ export function chatView(d: ViewDeps) {
   /** Draw on the next frame; `bottom`: then scroll to the end (a message sent from here). */
   function invalidate(bottom = false): void {
     wantBottom ||= bottom;
+    folded = null;
+    if (!newsQueued) {
+      newsQueued = true;
+      void (d.handled?.() ?? Promise.resolve()).then(tellNews);
+    }
     if (queued) return;
     queued = true;
     frame(draw);

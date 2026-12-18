@@ -547,9 +547,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       const cid = await client.say(text, undefined, n, true);
       showPending(cid, text, client.computer, undefined, n);
     },
-    news(any) {
-      tabDot(any);
-    },
+    news: tabDot,
+    handled: () => client.handled(),
     // Each topic's run, as the computer says it (SPEC §3.3): Stop follows it.
     drawn: () => {
       if (openedSlate) slate.off();
