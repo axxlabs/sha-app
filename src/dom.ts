@@ -71,15 +71,17 @@ export function action(text: string, removes = false): HTMLButtonElement {
 }
 
 export function arrange(parent: HTMLElement, want: Node[]): void {
+  const wanted = new Set(want);
+  for (const child of [...parent.childNodes]) if (!wanted.has(child)) child.remove();
   let cur = parent.firstChild;
   for (const n of want) {
+    const holdsFocus = n.parentNode === parent && n.contains(document.activeElement);
+    for (let next: ChildNode | null; holdsFocus && cur && cur !== n; cur = next) {
+      next = cur.nextSibling;
+      parent.append(cur);
+    }
     if (n === cur) cur = cur.nextSibling;
     else parent.insertBefore(n, cur);
-  }
-  while (cur) {
-    const next = cur.nextSibling;
-    cur.remove();
-    cur = next;
   }
 }
 
