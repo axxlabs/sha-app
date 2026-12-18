@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Each run's full record (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
 import { type Client, type FullResultPart, type TraceEvent, traceTime } from "./client";
-import { ICONS, h, icon, openSheet } from "./dom";
+import { ICONS, arrange, h, icon, openSheet } from "./dom";
 
 // The computer's checks on a draft answer (sha_local/checks.py CLAIM_CHECKS, and a check's report in agent.py).
 const CHECKS: Record<string, string> = {
@@ -207,32 +207,51 @@ const SUB_TITLES: Record<string, string> = {
   wakeup: "Wakeup",
 };
 
-/** The collapsed group of one sub-task in `where`: one of the groups at its end if it's the same (items that run at
- * the same time), else a new one. */
-function groupIn(where: HTMLElement, item: Sub): HTMLDetailsElement & { events?: TraceEvent[] } {
-  const key = `${item.name}:${item.n}`;
-  for (let el = where.lastElementChild as HTMLElement | null; el?.classList.contains("trace-item"); el = el.previousElementSibling as HTMLElement | null) {
-    if (el.dataset.item === key) return el as HTMLDetailsElement;
-  }
-  const group = h("details", { class: "trace-item", "data-item": key }, h("summary", {})) as HTMLDetailsElement;
-  where.append(group);
-  return group;
-}
-
-/** Add a record to an open record. A sub-task's records go under it, one collapsed group each (an item of a
- * `for_each`, a web agent, a wakeup), where the call is: its steps nested, not mixed with the request's own; a
- * sub-task's own sub-tasks in groups inside its group, at any depth. */
-export function addRow(body: HTMLElement, e: TraceEvent, fulls: FullResults): void {
-  let where = body;
-  for (let item = itemOf(e); item; item = subOf(item.sub)) {
-    const group = groupIn(where, item);
-    const list = (group.events ??= []); // its own records: a nested sub-task counts in its own group
-    if (!subOf(item.sub)) list.push(e);
-    const title = SUB_TITLES[item.name] ?? `${item.word} ${item.n}${item.of ? ` of ${item.of}` : ""}`;
-    group.querySelector("summary")!.textContent = [title, item.item, counts(list)].filter(Boolean).join(" · ");
-    where = group;
-  }
-  where.append(traceRow(e, fulls));
+export function recordBody(fulls: FullResults): { el: HTMLElement; show(events: TraceEvent[], loading?: boolean): void } {
+  const el = h("div", { class: "trace" });
+  const rows = new Map<string, HTMLElement>();
+  const groups = new Map<string, HTMLElement>();
+  const empty = h("p", { class: "fine" });
+  const made = <T>(kept: Map<string, T>, counted: Map<string, number>, key: string, make: (id: string) => T): T => {
+    const nth = counted.get(key) ?? 0;
+    counted.set(key, nth + 1);
+    const id = `${key}#${nth}`;
+    let it = kept.get(id);
+    if (!it) kept.set(id, (it = make(id)));
+    return it;
+  };
+  return {
+    el,
+    show(events, loading = false) {
+      const children = new Map<HTMLElement, HTMLElement[]>([[el, []]]);
+      const own = new Map<HTMLElement, TraceEvent[]>();
+      const counted = new Map<string, number>();
+      for (const e of events) {
+        let where: HTMLElement = el;
+        for (let item = itemOf(e); item; item = subOf(item.sub)) {
+          const list = children.get(where)!;
+          const key = `${item.name}:${item.n}`;
+          let group: HTMLElement | undefined;
+          for (let i = list.length - 1; !group && list[i]?.classList.contains("trace-item"); i--) if (list[i].dataset.item === key) group = list[i];
+          if (!group) {
+            group = made(groups, counted, `${where.dataset.path ?? ""}/${key}`, (id) => h("details", { class: "trace-item", "data-item": key, "data-path": id }, h("summary", {})));
+            list.push(group);
+            children.set(group, []);
+            own.set(group, []);
+          }
+          const records = own.get(group)!;
+          if (!subOf(item.sub)) records.push(e);
+          const title = [SUB_TITLES[item.name] ?? `${item.word} ${item.n}${item.of ? ` of ${item.of}` : ""}`, item.item, counts(records)].filter(Boolean).join(" · ");
+          const summary = group.firstElementChild!;
+          if (summary.textContent !== title) summary.textContent = title;
+          where = group;
+        }
+        children.get(where)!.push(made(rows, counted, JSON.stringify([e.ts, e.kind, e.name, e.text]), () => traceRow(e, fulls)));
+      }
+      empty.textContent = loading ? "Loading…" : "Nothing kept for this run.";
+      for (const [parent, list] of children) arrange(parent, parent === el ? (list.length ? list : [empty]) : [parent.firstElementChild!, ...list]);
+    },
+  };
 }
 
 /** Steps and calls (SPEC §1.1.14, §7.4.37): a step is one model call of the run, as the context bar counts it; the
@@ -266,7 +285,7 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
   type Run = { seq: number; events: TraceEvent[]; sent: Counts; rows: HTMLElement[] };
   const runs = new Map<string, Run>(); // by task
   const asked = new Map<number, (events: TraceEvent[]) => void>(); // trace requests, by the row's seq
-  let sheet: { task: string; body: HTMLElement; shut: () => void } | null = null;
+  let sheet: { task: string; show(events: TraceEvent[], loading?: boolean): void; shut: () => void } | null = null;
   const fullTexts = new Map<string, string>();
   const downloads = new Map<string, Promise<Download>>();
   const partTakers = new Map<string, (part: FullResultPart) => void>();
@@ -327,36 +346,30 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
       row.setAttribute("aria-label", words);
     }
   };
-  const shown = (body: HTMLElement, list: TraceEvent[]) => {
-    body.replaceChildren(...(list.length ? [] : [h("p", { class: "fine" }, "Nothing kept for this run.")]));
-    for (const e of list) addRow(body, e, fulls);
-  };
-
   function open(task: string): void {
     const r = runs.get(task);
     if (!r) return;
     sheet?.shut();
     beforeOpen();
     const close = h("button", { class: "icon-btn", type: "button", "aria-label": "Close" }, icon(ICONS.close));
-    const body = h("div", { class: "trace" });
-    const content = h("div", { class: "sheet-in record" }, h("header", {}, h("h2", {}, "Full record"), close), body);
+    const body = recordBody(fulls);
+    const content = h("div", { class: "sheet-in record" }, h("header", {}, h("h2", {}, "Full record"), close), body.el);
     const mine = {
       task,
-      body,
+      show: body.show,
       shut: openSheet("Full record", content, () => {
         if (sheet === mine) sheet = null;
       }).shut,
     };
     sheet = mine;
     close.onclick = mine.shut;
-    shown(body, r.events);
+    body.show(r.events, client.computer);
     if (!client.computer) return;
     asked.set(r.seq, (whole) => {
-      // The computer's record so far, then what came live since that it didn't have yet.
       const later = r.events.filter((e) => !whole.some((w) => same(w, e)));
       r.events = [...whole, ...later];
       draw(r);
-      if (sheet === mine) shown(body, r.events);
+      if (sheet === mine) body.show(r.events);
     });
     void client.send({ t: "trace_request", seq: r.seq });
   }
@@ -371,7 +384,7 @@ export function runRecords(client: Client, beforeOpen: () => void = () => {}) {
       const r = runOf(task);
       if (!r.events.some((x) => same(x, e))) r.events.push(e);
       draw(r);
-      if (sheet?.task === task) addRow(sheet.body, e, fulls);
+      if (sheet?.task === task) sheet.show(r.events);
     },
     fullResult(part: FullResultPart): void {
       partTakers.get(fullKey(part.topic, part.id))?.(part);
