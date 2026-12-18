@@ -11,28 +11,78 @@ import { b64d, pushOpen, type SealedPush } from "./crypto";
 import { Store } from "./store";
 
 declare const self: ServiceWorkerGlobalScope;
-const CACHE = "sha-shell-v1";
+const CACHE = "sha-shell-v2";
 const FIXED = "New message from sha";
+const SLOW_NETWORK_MS = 3000;
+const HASHED = "/assets/";
+const keptPages = new Set<string>();
 
-self.addEventListener("install", () => void self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("install", (e) => {
+  void self.skipWaiting();
+  e.waitUntil(
+    fetch("/")
+      .then((res) => keepPage("/", res))
+      .catch(() => undefined),
+  );
+});
+self.addEventListener("activate", (e) => e.waitUntil(Promise.all([self.clients.claim(), dropOlderCaches()])));
 
-// Same-origin GETs: network first, the cached copy when offline.
+async function dropOlderCaches(): Promise<void> {
+  for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+}
+
+async function keepPage(request: RequestInfo, res: Response): Promise<void> {
+  if (!res.ok) return;
+  const cache = await caches.open(CACHE);
+  const named = new Set((await res.clone().text()).match(/\/assets\/[\w.-]+/g) ?? []);
+  const missing: string[] = [];
+  for (const path of named) if (!(await cache.match(path))) missing.push(path);
+  await cache.addAll(missing);
+  await cache.put(request, res);
+  if (!missing.length) return;
+  for (const key of await cache.keys()) {
+    const path = new URL(key.url).pathname;
+    if (path.startsWith(HASHED) && !named.has(path)) await cache.delete(key);
+  }
+}
+
+async function hashedFile(request: Request): Promise<Response> {
+  const cache = await caches.open(CACHE);
+  const kept = await cache.match(request);
+  if (kept) return kept;
+  const res = await fetch(request);
+  if (res.ok) await cache.put(request, res.clone());
+  return res;
+}
+
+async function freshFile(e: FetchEvent): Promise<Response> {
+  const page = e.request.mode === "navigate";
+  const cache = await caches.open(CACHE);
+  const kept = (await cache.match(e.request)) ?? (page ? await cache.match("/") : undefined);
+  const network = fetch(e.request).then((res) => {
+    const keeping = page ? keepPage(e.request, res.clone()) : res.ok ? cache.put(e.request, res.clone()) : undefined;
+    e.waitUntil(Promise.resolve(keeping).catch(() => undefined));
+    return res;
+  });
+  e.waitUntil(network.catch(() => undefined));
+  if (!kept) return network;
+  if (keptPages.has(e.clientId)) return kept;
+  const answer = network.catch(() => kept);
+  if (e.request.cache !== "default") return answer;
+  const slow = new Promise<Response>((resolve) => {
+    const timer = setTimeout(() => {
+      if (page) keptPages.add(e.resultingClientId);
+      resolve(kept);
+    }, SLOW_NETWORK_MS);
+    void answer.then(() => clearTimeout(timer));
+  });
+  return Promise.race([answer, slow]);
+}
+
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  e.respondWith(
-    (async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const res = await fetch(e.request);
-        if (res.ok) await cache.put(e.request, res.clone());
-        return res;
-      } catch {
-        return (await cache.match(e.request)) ?? (await cache.match("/")) ?? Response.error();
-      }
-    })(),
-  );
+  e.respondWith(url.pathname.startsWith(HASHED) ? hashedFile(e.request) : freshFile(e));
 });
 
 async function previewFrom(data: unknown): Promise<string | null> {
