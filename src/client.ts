@@ -705,6 +705,7 @@ export class Client {
   private received: Promise<void> = Promise.resolve();
   private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on (SPEC §7.4)
   private asked: ((why: string) => void)[] = [];
+  private ratchetSaved: Promise<void> = Promise.resolve();
   private outboxSent: Set<string> | null = null;
   private outboxSending: Promise<void> = Promise.resolve();
 
@@ -877,9 +878,15 @@ export class Client {
     if (!ws || ws.readyState !== WebSocket.OPEN || !this.connected) return false;
     if (this.mismatch && !sendsInMode(this.mismatch, String((message as { t?: unknown }).t))) return false;
     const box = c.encryptJson(this.ratchet, message);
-    await this.store.put("ratchet", this.ratchet.toJSON());
+    await this.saveRatchet();
     ws.send(JSON.stringify({ t: "e2e", box }));
     return true;
+  }
+
+  private saveRatchet(): Promise<void> {
+    const state = this.ratchet.toJSON();
+    const write = () => this.store.put("ratchet", state);
+    return (this.ratchetSaved = this.ratchetSaved.then(write, write));
   }
 
   async request(message: object): Promise<string> {
@@ -900,7 +907,7 @@ export class Client {
     } catch {
       return; // not from our computer, or tampered: drop it
     }
-    await this.store.put("ratchet", this.ratchet.toJSON());
+    await this.saveRatchet();
     // This app behind the computer: nothing from it counts but the handshake's sync, and errors (SPEC §7.4).
     if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live
