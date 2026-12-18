@@ -783,7 +783,7 @@ export class Client {
   }
 
   private ping(): void {
-    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    if (!this.connected || this.ws?.readyState !== WebSocket.OPEN) return;
     this.ws.send(JSON.stringify({ t: "ping" }));
     this.expectFrame(PONG_WAIT_MS);
   }
