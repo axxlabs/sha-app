@@ -517,7 +517,7 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
 .strip .task-edit-row { display: flex; gap: var(--s3); flex-wrap: wrap; }
 .strip .task-edit input { font-size: calc(15px * var(--f)); min-height: var(--ctl); border: 0; border-bottom: 1px solid var(--line); padding: 0; background: none; color: inherit; min-width: 0; }
 .strip .task-edit textarea { font-size: calc(15px * var(--f)); border: 1px solid var(--line); padding: var(--s2); background: none; color: inherit; resize: vertical; }
-.strip .task-edit .error { color: var(--warn); margin: 0; }
+.strip .error { color: var(--warn); margin: 0; }
 .strip .task-edit-actions { display: flex; justify-content: flex-end; gap: var(--s4); }
 
 /* ---- The topic filter (SPEC §7.4.51-53): a field under the header, from the menu */

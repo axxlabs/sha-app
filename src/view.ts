@@ -24,7 +24,7 @@ export interface ViewDeps {
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   runRow?(it: Item, group: number): HTMLElement | null;
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
-  strip?(n: number, s: Schedule, running: boolean): HTMLElement; // a scheduled topic's strip (SPEC §4.1); `running`: it has a run: its Stop works
+  strip?(n: number, s: Schedule, running: boolean): HTMLElement;
   remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
   welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
   opened?(n: number | null, started?: boolean): void;
@@ -168,7 +168,6 @@ export function chatView(d: ViewDeps) {
   const pending = new Map<string, { el: HTMLElement; topic: number }>(); // sent from here, not echoed back yet
   const lines = new Map<number, HTMLElement>(); // each topic's line
   const boxes = new Map<number, HTMLElement>(); // the open topic's box
-  const strips = new Map<number, { key: string; el: HTMLElement }>();
   const heads = new Map<string, HTMLElement>();
   const removers = new Map<number, HTMLElement>(); // each open topic's Delete topic button
   const markers = new Map<number, HTMLButtonElement>();
@@ -462,15 +461,7 @@ export function chatView(d: ViewDeps) {
   }
 
   function stripFor(t: Topic): HTMLElement | null {
-    if (!t.schedule || !d.strip) return null;
-    const running = !!t.run; // its Stop works only then
-    const key = JSON.stringify(t.schedule) + running;
-    let s = strips.get(t.n);
-    if (!s || s.key !== key) {
-      s = { key, el: d.strip(t.n, t.schedule, running) };
-      strips.set(t.n, s);
-    }
-    return s.el;
+    return t.schedule && d.strip ? d.strip(t.n, t.schedule, !!t.run) : null;
   }
 
   /** An item's line under its `for_each` line (SPEC §7.4.34-36), in order. */
@@ -878,7 +869,7 @@ export function chatView(d: ViewDeps) {
             els.delete(seq);
             answered.delete(seq);
           }
-          for (const m of [lines, boxes, strips, removers, markers]) m.delete(it.topic);
+          for (const m of [lines, boxes, removers, markers]) m.delete(it.topic);
           if (open === it.topic) {
             open = null;
             d.opened?.(null);

@@ -22,7 +22,7 @@ import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
 import type { Snapshot } from "./fold";
-import { scheduleStrip, setIdleAfter } from "./topics";
+import { type ScheduleStrip, scheduleStrip, setIdleAfter } from "./topics";
 import { formatDate, render } from "./markdown";
 import { fitTables } from "./tables";
 import { externalUrl, platform, installedApp } from "./links";
@@ -474,6 +474,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
 
   const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (SPEC §6.6: sent again at each sync)
   let historyStart = 1; // the first message the computer still holds (SPEC §3.8.10-15)
+  const strips = new Map<number, ScheduleStrip>();
   const wholeTopics = new Set<number>();
   const askingTopics = new Set<number>();
   function askTopic(n: number | null): void {
@@ -496,7 +497,12 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     node,
     runRow: (it, group) => (records && typeof it.task === "string" && it.task ? records.row(it.seq, it.task, undefined, group) : null),
     resolve: (_it, st, el) => applyState(el, st),
-    strip: (n, sched, running) => scheduleStrip(client, n, sched, running),
+    strip(n, schedule, running) {
+      let strip = strips.get(n);
+      if (!strip) strips.set(n, (strip = scheduleStrip(client, n, () => view.invalidate())));
+      strip.show(schedule, running);
+      return strip.el;
+    },
     page(title, elsewhere, mark) {
       // The page's title: the open topic's (SPEC §7.4); none on the list.
       app.classList.toggle("in-topic", title !== null);

@@ -682,6 +682,10 @@ export interface Events {
   report(msg: { t: "report_draft" | "report_sent"; id: string; text?: string; ok?: boolean; code?: string }): void;
 }
 
+export const NOT_SENT = "Your computer is offline.";
+export const REFUSED = "Your computer didn't accept that.";
+export const LOST = "The connection dropped. Try again.";
+
 /** The authenticated connection and the end-to-end session with the computer. */
 export class Client {
   ws: WebSocket | null = null;
@@ -695,6 +699,7 @@ export class Client {
   private nonce = "";
   private received: Promise<void> = Promise.resolve();
   private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on (SPEC §7.4)
+  private asked: ((why: string) => void)[] = [];
 
   constructor(
     private store: Store,
@@ -734,6 +739,7 @@ export class Client {
     ws.onclose = (ev) => {
       this.connected = this.computer = false;
       this.helloSent = false;
+      this.answer(LOST);
       this.on.status({ connected: false, computer: false });
       if (ev.code === 4403) return this.on.revoked();
       if (ev.code === 4409) return this.on.error("other_tab");
@@ -788,7 +794,7 @@ export class Client {
   private async setComputer(online: boolean): Promise<void> {
     this.computer = online;
     this.on.status({ connected: this.connected, computer: online });
-    if (!online) return;
+    if (!online) return this.answer(LOST);
     if (!this.helloSent) {
       this.helloSent = true;
       await this.send({ t: "hello", name: this.identity.deviceName, version: `${APP_VERSION} (${APP_BUILD})`, ...(await this.pushField()) });
@@ -827,6 +833,17 @@ export class Client {
     return true;
   }
 
+  async request(message: object): Promise<string> {
+    if (!(await this.send(message))) return NOT_SENT;
+    const answer = new Promise<string>((resolve) => this.asked.push(resolve));
+    if (!(await this.send({ t: "sync_request", after: this.last }))) this.answer(LOST);
+    return answer;
+  }
+
+  private answer(why: string): void {
+    for (const resolve of this.asked.splice(0)) resolve(why);
+  }
+
   private async receive(box: string): Promise<void> {
     let msg: { t: string; [k: string]: any };
     try {
@@ -850,7 +867,10 @@ export class Client {
         const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
         const state = servingState(this.release, computer);
         await this.setMode(state);
-        if (state.kind === "wrong") break;
+        if (state.kind === "wrong") {
+          this.answer(REFUSED);
+          break;
+        }
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
         await this.accept((msg.items ?? []) as Item[], false);
         if (Array.isArray(msg.topics)) {
@@ -875,6 +895,7 @@ export class Client {
           const seqs = ((msg.items ?? []) as Item[]).map((it) => it.seq).filter((s) => typeof s === "number");
           if (seqs.length) await this.send({ t: "sync_request", after: 0, days: cacheDays(this.settings), before: Math.min(...seqs) });
         }
+        this.answer("");
         break;
       }
       case "waiting":
@@ -999,6 +1020,7 @@ export class Client {
         const wrong = msg.code === "wrong_version" ? wrongVersion(msg) : null;
         if (wrong) await this.setMode({ kind: "wrong", ...wrong });
         else this.on.error(String(msg.code));
+        this.answer(REFUSED);
         break;
       }
     }
