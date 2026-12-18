@@ -36,6 +36,7 @@ export interface ViewDeps {
   see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
   handled?(): Promise<void>;
+  gone?(topic: number): void;
   looking?(): boolean; // the person is looking at the app (tests: always)
   reply?(topic: number, text: string): void; // a reply link tapped: sent as the person's message (SPEC §7.4.30-33)
   drawn?(): void; // drawn again: the filter's ▲ ▼ count again (find.ts)
@@ -337,7 +338,19 @@ export function chatView(d: ViewDeps) {
   }
 
   let folded: Topic[] | null = null;
-  const topicsNow = () => (folded ??= topicsOf([...items.values()], synced, seenHere, syncedAt));
+  let known = new Set<number>();
+  function topicsNow(): Topic[] {
+    if (folded) return folded;
+    folded = topicsOf([...items.values()], synced, seenHere, syncedAt);
+    const now = new Set(folded.map((t) => t.n));
+    for (const n of known) {
+      if (now.has(n)) continue;
+      for (const kept of [lines, boxes, removers, markers, bars, lives, usages, seenHere]) kept.delete(n);
+      d.gone?.(n);
+    }
+    known = now;
+    return folded;
+  }
   let newsQueued = false;
   function tellNews(): void {
     newsQueued = false;
@@ -873,7 +886,6 @@ export function chatView(d: ViewDeps) {
             els.delete(seq);
             answered.delete(seq);
           }
-          for (const m of [lines, boxes, removers, markers]) m.delete(it.topic);
           if (open === it.topic) {
             open = null;
             d.opened?.(null);
