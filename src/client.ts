@@ -682,6 +682,9 @@ export interface Events {
   report(msg: { t: "report_draft" | "report_sent"; id: string; text?: string; ok?: boolean; code?: string }): void;
 }
 
+const PING_EVERY_MS = 25_000;
+const PONG_WAIT_MS = 5_000;
+const CONNECT_WAIT_MS = 15_000;
 export const NOT_SENT = "Your computer is offline.";
 export const REFUSED = "Your computer didn't accept that.";
 export const LOST = "The connection dropped. Try again.";
@@ -694,6 +697,8 @@ export class Client {
   vapid = "";
   last = 0;
   private retry = 1000;
+  private retryTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  private silenceTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private stopped = false;
   private helloSent = false;
   private nonce = "";
@@ -726,10 +731,15 @@ export class Client {
   async start(): Promise<void> {
     this.last = (await this.store.get<number>("last")) ?? 0;
     this.connect();
+    addEventListener("online", () => this.wake());
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && this.wake());
+    setInterval(() => this.ping(), PING_EVERY_MS);
   }
 
   stop(): void {
     this.stopped = true;
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.silenceTimer);
     this.ws?.close();
   }
 
@@ -737,18 +747,52 @@ export class Client {
     if (this.stopped) return;
     const ws = new WebSocket(this.identity.gw);
     this.ws = ws;
+    this.expectFrame(CONNECT_WAIT_MS);
     ws.onopen = () => (this.retry = 1000);
-    ws.onclose = (ev) => {
-      this.connected = this.computer = false;
-      this.helloSent = false;
-      this.answer(LOST);
-      this.on.status({ connected: false, computer: false });
-      if (ev.code === 4403) return this.on.revoked();
-      if (ev.code === 4409) return this.on.error("other_tab");
-      if (!this.stopped) setTimeout(() => this.connect(), this.retry * (0.8 + Math.random() * 0.4));
-      this.retry = Math.min(this.retry * 2, 60_000);
+    ws.onclose = (ev) => this.closed(ws, ev.code);
+    ws.onmessage = (ev) => {
+      if (ws !== this.ws) return;
+      clearTimeout(this.silenceTimer);
+      this.silenceTimer = 0;
+      void this.frame(ev.data as string);
     };
-    ws.onmessage = (ev) => void this.frame(ev.data as string);
+  }
+
+  private closed(ws: WebSocket, code: number): void {
+    if (ws !== this.ws) return;
+    this.ws = null;
+    clearTimeout(this.silenceTimer);
+    this.silenceTimer = 0;
+    this.connected = this.computer = false;
+    this.helloSent = false;
+    this.answer(LOST);
+    this.on.status({ connected: false, computer: false });
+    if (code === 4403) return this.on.revoked();
+    if (code === 4409) return this.on.error("other_tab");
+    if (!this.stopped) this.retryTimer = setTimeout(() => this.connect(), this.retry * (0.8 + Math.random() * 0.4));
+    this.retry = Math.min(this.retry * 2, 60_000);
+  }
+
+  private expectFrame(ms: number): void {
+    const ws = this.ws;
+    this.silenceTimer ||= setTimeout(() => {
+      ws?.close();
+      if (ws) this.closed(ws, 1006);
+    }, ms);
+  }
+
+  private ping(): void {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    this.ws.send(JSON.stringify({ t: "ping" }));
+    this.expectFrame(PONG_WAIT_MS);
+  }
+
+  private wake(): void {
+    if (this.stopped) return;
+    if (this.ws) return this.ping();
+    clearTimeout(this.retryTimer);
+    this.retry = 1000;
+    this.connect();
   }
 
   private async frame(raw: string): Promise<void> {
@@ -829,11 +873,12 @@ export class Client {
 
   /** Encrypt and send one message; the ratchet is saved before the box leaves (SPEC §6.8). */
   async send(message: object): Promise<boolean> {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.connected) return false;
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !this.connected) return false;
     if (this.mismatch && !sendsInMode(this.mismatch, String((message as { t?: unknown }).t))) return false;
     const box = c.encryptJson(this.ratchet, message);
     await this.store.put("ratchet", this.ratchet.toJSON());
-    this.ws.send(JSON.stringify({ t: "e2e", box }));
+    ws.send(JSON.stringify({ t: "e2e", box }));
     return true;
   }
 
