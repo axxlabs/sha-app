@@ -267,6 +267,7 @@ export interface ModelCache {
   value: number;
   max: number;
   want?: number;
+  shortDays?: number;
 }
 
 export interface RemoteModel {
@@ -348,6 +349,7 @@ export function modelChoices(raw: unknown): ModelListing {
   if (cache && mib(cache.value) && mib(cache.max)) {
     out.cache = { value: cache.value, max: cache.max };
     if (mib(cache.want)) out.cache.want = cache.want;
+    if (mib(cache.short_days) && cache.short_days > 0) out.cache.shortDays = cache.short_days;
   }
   const remote = remoteListing(m.remote);
   if (remote) out.remote = remote;

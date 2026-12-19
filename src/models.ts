@@ -97,7 +97,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
 
   const cachePick = h("select", { "aria-label": "Prompt cache" }) as HTMLSelectElement;
   const cacheWaits = small(IDLE_WAITS, "wait");
-  const cache = row("Prompt cache", cachePick, small("Larger: fewer long waits before a reply. Too large: the model stops."), cacheWaits, noteLine("cache"));
+  const cacheShort = line("bad");
+  const cache = row("Prompt cache", cachePick, small("Larger: fewer long waits before a reply. Too large: the model stops."), cacheShort, cacheWaits, noteLine("cache"));
   const counts = h("select", { "aria-label": "Requests at once" }) as HTMLSelectElement;
   const slotsWaits = small(IDLE_WAITS, "wait");
   const slots = row("Requests at once", counts, small("Each takes VRAM for its own context."), slotsWaits, noteLine("slots"));
@@ -302,6 +303,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
       const chosen = m.cache.want ?? m.cache.value;
       fill(cachePick, cacheChoices(m.cache.max, chosen), String(chosen), loading);
       cacheWaits.hidden = m.cache.want === undefined || m.cache.want === m.cache.value;
+      say(cacheShort, m.cache.shortDays ? `Short of RAM on ${m.cache.shortDays} of the last 7 days. A smaller cache may help.` : "");
     }
     slots.hidden = !m.slots;
     if (m.slots) {
