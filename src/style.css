@@ -56,7 +56,7 @@ body { --col: clamp(600px, calc(100vw - var(--pane) - 648px), 1080px); }
 @media (min-width: 1840px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(19px + var(--step)); --lh: 1.6; } }
 @media (min-width: 2100px) { :root, dialog, .menu, .tip, .keys-hint { --base: calc(20px + var(--step)); --lh: 1.65; } }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overscroll-behavior-y: none; background: var(--bg); color: var(--ink);
+html, body { margin: 0; height: 100%; overscroll-behavior-y: none; touch-action: pan-x pan-y; background: var(--bg); color: var(--ink);
   font: var(--base)/var(--lh) -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   letter-spacing: -0.01em; -webkit-text-size-adjust: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }

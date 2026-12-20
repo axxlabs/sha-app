@@ -172,9 +172,11 @@ export class Store {
     await done(tx);
   }
 
-  async unqueue(cid: string): Promise<void> {
+  async unqueueEchoed(items: Item[]): Promise<void> {
+    const cids = items.filter((it) => it.t === "msg" && it.role === "me" && typeof it.cid === "string").map((it) => it.cid as string);
+    if (!cids.length) return;
     const tx = this.db.transaction("outbox", "readwrite");
-    tx.objectStore("outbox").delete(cid);
+    for (const cid of cids) tx.objectStore("outbox").delete(cid);
     await done(tx);
   }
 

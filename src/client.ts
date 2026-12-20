@@ -681,6 +681,7 @@ export interface Events {
 const PING_EVERY_MS = 25_000;
 const PONG_WAIT_MS = 5_000;
 const CONNECT_WAIT_MS = 15_000;
+const MAX_PATIENCE = 16;
 export const NOT_SENT = "Your computer is offline.";
 export const REFUSED = "Your computer didn't accept that.";
 export const LOST = "The connection dropped. Try again.";
@@ -695,6 +696,7 @@ export class Client {
   private retry = 1000;
   private retryTimer: ReturnType<typeof setTimeout> | 0 = 0;
   private silenceTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  private patience = 1;
   private stopped = false;
   private helloSent = false;
   private nonce = "";
@@ -773,9 +775,10 @@ export class Client {
   private expectFrame(ms: number): void {
     const ws = this.ws;
     this.silenceTimer ||= setTimeout(() => {
+      this.patience = Math.min(this.patience * 2, MAX_PATIENCE);
       ws?.close();
       if (ws) this.closed(ws, 1006);
-    }, ms);
+    }, ms * this.patience);
   }
 
   private ping(): void {
@@ -810,6 +813,7 @@ export class Client {
         this.nonce = c.b64e(c.randomBytes(32));
         const sig = c.sign(c.b64d(this.identity.keys.sigPriv, 32), enc.encode(`sha-device-v1|${f.nonce}|${this.dev}`));
         this.ws?.send(JSON.stringify({ t: "dev_auth", cert: this.identity.cert, sig: c.b64e(sig), nonce: this.nonce }));
+        this.expectFrame(CONNECT_WAIT_MS);
         break;
       }
       case "ready":
@@ -915,6 +919,7 @@ export class Client {
     }
     switch (msg.t) {
       case "sync": {
+        this.patience = 1;
         // The computer's release first: this app behind it takes nothing from the sync (SPEC §7.4).
         const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
         const state = servingState(this.release, computer);
@@ -969,6 +974,7 @@ export class Client {
         break;
       }
       case "history":
+        await this.store.unqueueEchoed((msg.items ?? []) as Item[]);
         this.on.history((msg.items ?? []) as Item[], count(msg.topic) ? msg.topic : undefined, msg.more === true);
         break;
       case "rules":
@@ -1090,8 +1096,8 @@ export class Client {
     const fresh = items.filter((it) => typeof it.seq === "number" && it.seq > 0);
     await this.store.putItems(fresh);
     for (const it of fresh) if (it.t === "topic" && it.state === "deleted" && typeof it.topic === "number") await this.store.dropTopic(it.topic);
+    await this.store.unqueueEchoed(fresh);
     for (const it of fresh) {
-      if (it.t === "msg" && it.role === "me" && typeof it.cid === "string") await this.store.unqueue(it.cid);
       if (it.seq > this.last) this.last = it.seq;
       this.on.item(it, live);
     }

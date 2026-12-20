@@ -764,12 +764,10 @@ export function chatView(d: ViewDeps) {
           const fade = topic.marked ? 0 : Math.min(4, Math.max(0, Math.floor(--fromEnd / 5) - 1));
           if (fade && !(topic.needsInput || works(topic) || topic.unseen.length)) el.dataset.fade = String(fade);
           else delete el.dataset.fade;
-          // A message sent in it and not delivered yet stays in sight under its line.
-          want.push(el, ...[...pending.values()].filter((p) => p.topic === topic.n).map((p) => p.el));
+          want.push(el);
         }
       }
-      const fresh = [...pending.values()].filter((p) => !p.topic || !list.some((x) => x.n === p.topic));
-      want.push(...fresh.map((p) => p.el));
+      want.push(...[...pending.values()].filter((p) => !every.some((x) => x.n === p.topic)).map((p) => p.el));
       if (d.welcome && every.length === 0 && pending.size === 0) want.push(d.welcome);
     }
     place(d.col, want);
@@ -876,7 +874,14 @@ export function chatView(d: ViewDeps) {
     /** Items in (live, synced, older history, the cache). */
     add(list: Item[]): void {
       for (const it of list) {
-        if (typeof it.seq !== "number" || items.has(it.seq)) continue;
+        if (typeof it.seq !== "number") continue;
+        if (it.t === "msg" && it.role === "me" && typeof it.cid === "string") {
+          const p = pending.get(it.cid);
+          if (p?.el.isConnected) echoed.add(it.seq);
+          pending.delete(it.cid);
+          if (p && !p.topic && typeof it.topic === "number" && open === null) setOpen(it.topic, true);
+        }
+        if (items.has(it.seq)) continue;
         items.set(it.seq, it);
         if (it.t === "topic" && it.state === "deleted" && typeof it.topic === "number") {
           // The person deleted it, here or on another device: its items go (SPEC §4.1).
@@ -890,12 +895,6 @@ export function chatView(d: ViewDeps) {
             open = null;
             d.opened?.(null);
           }
-        }
-        if (it.t === "msg" && it.role === "me" && typeof it.cid === "string") {
-          const p = pending.get(it.cid);
-          if (p?.el.isConnected) echoed.add(it.seq);
-          pending.delete(it.cid); // echoed back
-          if (p && !p.topic && typeof it.topic === "number" && open === null) setOpen(it.topic, true);
         }
       }
       invalidate();

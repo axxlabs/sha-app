@@ -909,6 +909,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   if (snap && Array.isArray(snap.list)) view.topics(snap.list, typeof snap.at === "number" ? snap.at : 0);
   view.add(cached.filter((it) => store.holds(it.seq)));
   // a pending approval's card stays usable only if no state was recorded for it
+  await store.unqueueEchoed(cached);
   for (const m of await store.outbox()) showPending(m.cid, m.text, false, m.image, m.topic ?? 0);
   view.draw();
   toBottom();
