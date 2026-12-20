@@ -466,7 +466,7 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
 /* The context bar (SPEC §7.4.40-42): 2 px under the message box, the topic's last line, scrolling with it; no label,
    its numbers are its name and its tip. The target is taller than the bar. */
 .prompt-line { height: 16px; box-sizing: border-box; display: flex; align-items: flex-start; cursor: default; }
-.topic-box > .prompt-line { margin-top: var(--s6); }
+.topic-box > .prompt-line { margin-top: var(--s3); }
 .prompt-line:focus-visible, .prompt-line.tip-on { outline: none; }
 @media (pointer: coarse) {
   .prompt-line { position: relative; }
