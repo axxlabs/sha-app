@@ -9,7 +9,7 @@ import { type Snapshot, type StepPoint, stepHistory, type TopicMeta } from "./fo
 import type { Item, Photo, Store } from "./store";
 import { type Place, type Switches, places } from "./security";
 import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersion } from "./version";
-import type { Agent, Part, Texts } from "./prompt";
+import { type Agent, type Part, type Texts, textsOf } from "./prompt";
 import type { Entry } from "./memory";
 
 // SPEC §10.2: a release build is "release N"; anything built from main is "hot-staging", both with the commit.
@@ -639,12 +639,6 @@ function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
   return sized && whole && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, tab } : null;
 }
 
-/** The person's texts from a `rules` frame, each only when it's text. */
-const texts = (msg: Record<string, unknown>): Texts => ({
-  ...(typeof msg.text === "string" ? { text: msg.text } : {}),
-  ...(typeof msg.wakeups === "string" ? { wakeups: msg.wakeups } : {}),
-});
-
 const seqList = (list: unknown): number[] => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : []);
 
 export interface Events {
@@ -655,7 +649,7 @@ export interface Events {
   historySettings(days: number | null): void;
   knowledge?(entries: Entry[]): void; // Memory: the knowledge database, on asking and after each change (SPEC §7.4)
   prompt?(agents: Agent[]): void; // the Prompt pane's view of what each agent's model receives (SPEC §7.4)
-  rules?(texts: Texts): void; // Your Prompt and Wakeups as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
+  rules?(texts: Texts): void; // the person's texts as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
   security?(items: Place[], switches: Switches): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
@@ -978,7 +972,7 @@ export class Client {
         this.on.history((msg.items ?? []) as Item[], count(msg.topic) ? msg.topic : undefined, msg.more === true);
         break;
       case "rules":
-        this.on.rules?.(texts(msg));
+        this.on.rules?.(textsOf(msg));
         break;
       case "prompt":
         this.on.prompt?.(

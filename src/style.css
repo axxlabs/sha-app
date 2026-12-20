@@ -744,7 +744,9 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 @media (prefers-reduced-motion: reduce) { .row.account .address.reveal > span { animation: none; } }
 
 /* Prompt (prompt.ts, SPEC §7.4): each text a field with its count and Save. */
-.rules textarea { min-height: 120px; }
+.rules textarea { min-height: 88px; }
+.rules h4 { padding-bottom: 0; color: var(--ink); }
+.rules-where { font-size: calc(13px * var(--f)); color: var(--muted); }
 .rules-foot { display: flex; align-items: center; gap: var(--s3); }
 .rules-foot small { font-size: calc(13px * var(--f)); color: var(--muted); }
 .rules-count { font-variant-numeric: tabular-nums; }
