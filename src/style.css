@@ -148,7 +148,7 @@ svg { flex: none; }
   scrollbar-width: thin; scrollbar-color: var(--line) transparent; scrollbar-gutter: stable;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
 .col { margin: auto auto 0; width: 100%; max-width: calc(var(--col) + 2 * var(--gutter)); padding: 0 var(--gutter) var(--block);
-  display: flex; flex-direction: column; }
+  display: flex; flex-direction: column; overflow-wrap: anywhere; }
 
 /* ---- The list of topics (SPEC §7.4.10-13): day labels, then one 48 px row per topic */
 .day { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); padding: var(--s5) 0 var(--s1); }
@@ -208,14 +208,13 @@ svg { flex: none; }
 .topic-box > .remove + * { margin-top: 0; }
 /* The person's words: on the right, on a faint tint (SPEC §7.4.94); sha's stay on the page, left. */
 .me { align-self: flex-end; max-width: 85%; padding: var(--s2) var(--s4); border-radius: 22px; background: var(--soft);
-  white-space: pre-wrap; overflow-wrap: anywhere; outline: 1px dashed transparent; outline-offset: -1px;
+  white-space: pre-wrap; outline: 1px dashed transparent; outline-offset: -1px;
   transition: background-color var(--m-calm) var(--m-ease), color var(--m-calm) var(--m-ease), outline-color var(--m-calm) var(--m-ease); }
 .me.pending { color: var(--muted); }
 .me.queued, .me.not-sent { background: transparent; color: var(--muted); outline-color: var(--faint); transition: none; }
 .me .note { display: block; font-size: calc(13px * var(--f)); font-weight: 400; color: var(--muted); margin-top: var(--s1); }
 .me .note::before, .me .note::after { content: none; }
 .me img.photo { display: block; max-width: min(260px, 100%); border: 0; border-radius: 8px; margin-bottom: var(--s2); }
-.sha { overflow-wrap: anywhere; }
 .sha p { margin: 0 0 var(--s3); } .sha p:last-child { margin-bottom: 0; }
 .sha ul, .sha ol { margin: var(--s1) 0 var(--s3); padding-left: 24px; }
 .sha li + li { margin-top: var(--s1); }
@@ -246,7 +245,7 @@ svg { flex: none; }
 /* What sha did (SPEC §7.4.34-36): one muted line each, the computer's words, a glyph. */
 /* The glyph in a slot of 18 px (as the list's); a wrapped line hangs under its words. ✓ is the normal case: faint. */
 .act { align-self: stretch; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px;
-  font-size: calc(15px * var(--f)); line-height: calc((18px + 6px * var(--d)) * var(--f)); color: var(--muted); overflow-wrap: anywhere; }
+  font-size: calc(15px * var(--f)); line-height: calc((18px + 6px * var(--d)) * var(--f)); color: var(--muted); }
 .act .tick { margin: 0; text-align: center; font-size: calc(13px * var(--f)); color: var(--faint); }
 .act.failed > .tick { color: var(--warn); }
 .act > .tick[data-mark="dots"] { display: flex; align-items: center; justify-content: center; gap: 2px; height: calc((18px + 6px * var(--d)) * var(--f)); }
@@ -302,8 +301,8 @@ svg { flex: none; }
 .card .why { flex: none; min-height: var(--ctl); border: 0; background: none; padding: 0; font-size: calc(15px * var(--f)); color: var(--muted); cursor: help; }
 .card .why:hover, .card .why:focus-visible, .card .why.tip-on { color: var(--ink); outline: none; }
 .card dl { margin: 0; display: grid; grid-template-columns: 80px minmax(0, 1fr); grid-auto-flow: row dense; column-gap: var(--s4); row-gap: var(--s2); }
-.card dt { font-size: calc(15px * var(--f)); line-height: 28px; color: var(--muted); overflow-wrap: anywhere; }
-.card dd { margin: 0; overflow-wrap: anywhere; }
+.card dt { font-size: calc(15px * var(--f)); line-height: 28px; color: var(--muted); }
+.card dd { margin: 0; }
 /* A tick's row: the mark first, its words beside it (dense flow puts the dd back on the dt's row). */
 .card dt.tick { grid-column: 2; color: var(--ink); line-height: inherit; } .card dd.tick { grid-column: 1; justify-self: end; color: var(--ok); font-weight: 600; }
 .card dd.long { white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
@@ -341,7 +340,7 @@ svg { flex: none; }
 .tip.rich { width: min(300px, calc(100vw - 16px)); padding: 12px 14px; white-space: normal; overflow-wrap: normal; }
 .tip-rich { display: flex; flex-direction: column; gap: 12px; font-variant-numeric: tabular-nums; }
 .tip-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: calc(15px * var(--f)); font-weight: 600; }
-.tip-title .tip-s { font-size: calc(12px * var(--f)); font-weight: 400; color: var(--muted); }
+.tip-title .tip-s { font-size: calc(12px * var(--f)); font-weight: 400; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tip-sec { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
 .tip-h { font-size: calc(11px * var(--f)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .tip-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; }
@@ -400,7 +399,7 @@ svg { flex: none; }
 
 .working { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: calc(15px * var(--f)); }
 .working[hidden] { display: none; }
-.working i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: breathe var(--m-breath) ease-in-out infinite both; }
+.working i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: breathe var(--m-breath) ease-in-out infinite both; }
 .working i:nth-child(2) { animation-delay: .3s; } .working i:nth-child(3) { animation-delay: .6s; }
 @keyframes breathe { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .working i, .act > .tick i, .bookmark[data-glyph="dots"] i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
