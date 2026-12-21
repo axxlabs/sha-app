@@ -40,7 +40,6 @@ export const PLACES: Record<string, string[]> = {
   "settings/model/remote/key": ["settings", "Model", "Remote models", "Privatemode key"],
   "settings/model/remote/reader": ["settings", "Model", "Remote models", "Private reader"],
   "settings/model/remote/web": ["settings", "Model", "Remote models", "Web agent"],
-  "settings/model/remote/writer": ["settings", "Model", "Remote models", "Private writer"],
   "settings/model/requests": ["settings", "Model", "Requests at once"],
   "settings/model/steps": ["settings", "Model", "Subagents step limit"],
   "settings/model/vision": ["settings", "Model", "Read images in RAM"],

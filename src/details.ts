@@ -52,6 +52,11 @@ const AGENTS: Record<string, { label: string; result: string }> = {
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
   const a = argsOf(raw);
   if (!a) return null;
+  if (name === "work") {
+    const rows = itemsOf(a);
+    const text = [String(a.do ?? "").trim(), rows.map((x, i) => `${i + 1}. ${x}`).join("\n")].filter(Boolean).join("\n\n");
+    return { label: `${a.on === "web" ? "Online" : "Your accounts"}: ${plural(rows.length, "row")}`, text };
+  }
   const agent = AGENTS[name];
   if (name !== "for_each" && !agent) return null;
   const missions = agent ? missionsOf(a) : [];
@@ -71,6 +76,7 @@ function missionsOf(a: Record<string, unknown>): string[] {
 function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
   if (name === "for_each") return a ? `Results of ${plural(itemsOf(a).length, "item")}` : "Results of the items";
+  if (name === "work") return a ? `Results of ${plural(itemsOf(a).length, "row")}` : "Results of the rows";
   if (!AGENTS[name]) return null;
   if (a && missionsOf(a).length) return `Results of ${plural(missionsOf(a).length, "mission")}`;
   return a && itemsOf(a).length ? `Results of ${plural(itemsOf(a).length, "item")}` : AGENTS[name].result;
@@ -190,7 +196,7 @@ type Sub = { n: number; of: number; item: string; word: string; name: string; su
 function subOf(raw: unknown): Sub | null {
   const sub = raw as { n?: unknown; of?: unknown; item?: unknown; word?: unknown; name?: unknown; sub?: unknown } | undefined;
   if (!sub || typeof sub !== "object" || typeof sub.n !== "number") return null;
-  const word = sub.word === "mission" ? "Mission" : "Item";
+  const word = sub.word === "mission" ? "Mission" : sub.word === "row" ? "Row" : "Item";
   return { n: sub.n, of: typeof sub.of === "number" ? sub.of : 0, item: typeof sub.item === "string" ? sub.item : "", word, name: typeof sub.name === "string" ? sub.name : "", sub: sub.sub };
 }
 
@@ -241,7 +247,7 @@ export function recordBody(fulls: FullResults): { el: HTMLElement; show(events: 
           }
           const records = own.get(group)!;
           if (!subOf(item.sub)) records.push(e);
-          const title = [SUB_TITLES[item.name] ?? `${item.word} ${item.n}${item.of ? ` of ${item.of}` : ""}`, item.item, counts(records)].filter(Boolean).join(" · ");
+          const title = [SUB_TITLES[item.name] ?? `${item.word} ${item.n}${item.of && item.word !== "Row" ? ` of ${item.of}` : ""}`, item.item, counts(records)].filter(Boolean).join(" · ");
           const summary = group.firstElementChild!;
           if (summary.textContent !== title) summary.textContent = title;
           where = group;
