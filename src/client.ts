@@ -219,35 +219,10 @@ export interface BrowserSite {
   site: string;
 }
 
-/** A model the computer can run (SPEC §3.2, Settings → Model): `size` of its files (0: the model server's own),
- * `fit` how it suits the machine, a label only. */
-export interface ModelChoice {
-  id: string;
-  name: string;
-  note: string;
-  ready: boolean;
-  size: number;
-  fit: ModelFit;
-}
-
-export type ModelFit = "fits" | "slow" | "wont_fit";
-
-/** A model being tried (SPEC §3.2.23-27), or the last one that couldn't load and the one it went back to. */
+/** The local model that didn't load at start. */
 export interface ModelLoad {
   model: string;
-  state: "loading" | "failed";
-  back?: string;
-}
-
-/** The household's model download going on (SPEC §3.2): bytes done of total, and its state. */
-export interface ModelDownload {
-  model: string;
-  done: number;
-  total: number;
-  state: "downloading" | "checking" | "error";
-  code?: string;
-  need?: number;
-  free?: number;
+  state: "failed";
 }
 
 export type VisionPlace = "card" | "ram";
@@ -270,67 +245,30 @@ export interface ModelCache {
   shortDays?: number;
 }
 
-export interface RemoteModel {
-  id: string;
-  name: string;
-  images: boolean;
-  window: number;
-}
-
 export interface RemoteProvider {
   id: string;
   name: string;
   key: boolean;
-  models: RemoteModel[];
-}
-
-export interface AgentModel {
-  id: string;
-  name: string;
-  model: string;
 }
 
 export interface RemoteListing {
   providers: RemoteProvider[];
-  agents: AgentModel[];
-  context?: { value: number; min: number; max: number };
-  steps?: { value: number; min: number; max: number };
 }
 
 export interface ModelListing {
   remote?: RemoteListing;
-  current: string;
-  choices: ModelChoice[];
-  download?: ModelDownload;
   load?: ModelLoad;
   vision?: ModelVision;
   cache?: ModelCache;
   slots?: ModelSlots;
 }
 
-const bytes = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
-
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { current?: unknown; choices?: unknown; download?: unknown; load?: unknown; vision?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
-  const choices = Array.isArray(m.choices)
-    ? m.choices
-        .filter((c): c is ModelChoice => !!c && typeof c.id === "string" && typeof c.name === "string" && c.id.length <= 64)
-        .map((c): ModelChoice => ({ id: c.id, name: c.name, note: typeof c.note === "string" ? c.note : "", ready: c.ready === true, size: bytes(c.size) ?? 0, fit: c.fit === "slow" || c.fit === "wont_fit" ? c.fit : "fits" }))
-    : [];
-  const out: ModelListing = { current: typeof m.current === "string" ? m.current : "", choices };
+  const m = (raw ?? {}) as { load?: unknown; vision?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
+  const out: ModelListing = {};
   const l = (m.load ?? null) as Record<string, unknown> | null;
-  if (l && typeof l.model === "string" && (l.state === "loading" || l.state === "failed")) {
-    out.load = { model: l.model, state: l.state };
-    if (typeof l.back === "string") out.load.back = l.back;
-  }
-  const d = (m.download ?? null) as Record<string, unknown> | null;
-  if (d && typeof d.model === "string" && ["downloading", "checking", "error"].includes(d.state as string)) {
-    out.download = { model: d.model, done: bytes(d.done) ?? 0, total: bytes(d.total) ?? 0, state: d.state as ModelDownload["state"] };
-    if (typeof d.code === "string") out.download.code = d.code;
-    if (bytes(d.need) !== undefined) out.download.need = bytes(d.need);
-    if (bytes(d.free) !== undefined) out.download.free = bytes(d.free);
-  }
+  if (l && typeof l.model === "string" && l.state === "failed") out.load = { model: l.model, state: l.state };
   const place = (v: unknown): v is VisionPlace => v === "card" || v === "ram";
   const vision = (m.vision ?? null) as Record<string, unknown> | null;
   if (vision && place(vision.value)) {
@@ -359,29 +297,13 @@ export function modelChoices(raw: unknown): ModelListing {
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => !!x && typeof x === "object") : []);
 
 function remoteListing(raw: unknown): RemoteListing | undefined {
-  const r = (raw ?? null) as { providers?: unknown; agents?: unknown; context?: unknown; steps?: unknown } | null;
-  if (!r || !Array.isArray(r.providers) || !Array.isArray(r.agents)) return undefined;
-  const providers = list(r.providers)
-    .filter((p) => word(p.id, 32) && word(p.name, 64))
-    .map((p) => ({
-      id: p.id as string,
-      name: p.name as string,
-      key: p.key === true,
-      models: list(p.models)
-        .filter((x) => word(x.id, 64) && word(x.name, 64))
-        .map((x) => ({ id: x.id as string, name: x.name as string, images: x.images === true, window: count(x.window) ? x.window : 0 })),
-    }));
-  const agents = list(r.agents)
-    .filter((a) => word(a.id, 32) && word(a.name, 64) && word(a.model, 100))
-    .map((a) => ({ id: a.id as string, name: a.name as string, model: a.model as string }));
-  const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
-  const range = (raw: unknown) => {
-    const c = (raw ?? {}) as Record<string, unknown>;
-    return whole(c.value) && whole(c.min) && whole(c.max) && c.min <= c.max ? { value: c.value, min: c.min, max: c.max } : undefined;
+  const r = (raw ?? null) as { providers?: unknown } | null;
+  if (!r || !Array.isArray(r.providers)) return undefined;
+  return {
+    providers: list(r.providers)
+      .filter((p) => word(p.id, 32) && word(p.name, 64))
+      .map((p) => ({ id: p.id as string, name: p.name as string, key: p.key === true })),
   };
-  const context = range(r.context);
-  const steps = range(r.steps);
-  return { providers, agents, ...(context ? { context } : {}), ...(steps ? { steps } : {}) };
 }
 
 /** One record of the task behind a message (SPEC §3.8, ⋯ → Show details): a model call, a tool, a check… */

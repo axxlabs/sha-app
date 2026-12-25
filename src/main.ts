@@ -16,7 +16,7 @@ import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
 import { type SettingsUi, openSettings } from "./settings";
 import { type BrowserUi, openBrowser } from "./browser";
-import { MODEL_ERRORS, downloadError } from "./models";
+import { MODEL_ERRORS, modelError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
@@ -882,7 +882,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (!on) reportUi?.close();
     },
     error(code) {
-      if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(downloadError(code));
+      if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(modelError(code));
       if (code === "bad_site") securityUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));
