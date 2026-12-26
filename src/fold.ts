@@ -197,14 +197,14 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, seen = new
   return out.sort((a, b) => a.last - b.last || a.n - b.n);
 }
 
-/** The groups the chat shows, in order: the topics (by when anything last happened in them), then Marked Topics, then
+/** The groups the chat shows, in order: the topics (by when anything last happened in them), then Unread, then
  * Needs input. */
 export function groups(list: Topic[]): { label: string; topics: Topic[] }[] {
   const waiting = list.filter((t) => t.needsInput);
-  const marked = list.filter((t) => t.marked && !t.needsInput);
+  const unread = list.filter((t) => t.unseen.length > 0 && !t.needsInput);
   return [
-    { label: "", topics: list.filter((t) => !t.needsInput && !t.marked) },
-    ...(marked.length ? [{ label: "Marked Topics", topics: marked }] : []),
+    { label: "", topics: list.filter((t) => !t.needsInput && t.unseen.length === 0) },
+    ...(unread.length ? [{ label: "Unread", topics: unread }] : []),
     ...(waiting.length ? [{ label: "Needs input", topics: waiting }] : []),
   ];
 }

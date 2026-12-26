@@ -160,7 +160,7 @@ export function actTexts(all: Item[]): Map<string, ActState> {
 
 const MAX_ARRIVALS = 6;
 const HELD_WORDS = { queued: "Queued", "not-sent": "Not sent" };
-const MAX_LISTED = 30;
+const MAX_LISTED = 12;
 const MARK_FADE_MS = 2500;
 const TICK_MS = 1600;
 
@@ -417,6 +417,7 @@ export function chatView(d: ViewDeps) {
     const mark = marker(t, glyph);
     place(l.el, [...(mark ? [mark] : []), l.title, ...(hits ? [l.count] : []), l.time]);
     l.el.classList.toggle("waiting", t.needsInput);
+    l.el.classList.toggle("marked", t.marked);
     const question = t.needsInput && t.question ? ` · ${t.question}` : "";
     l.el.setAttribute("aria-label", `${t.n ? `Topic ${t.n}: ` : ""}${t.title} · ${l.time.textContent}${t.marked ? " · Marked" : ""}${glyph.words ? ` · ${glyph.words}` : ""}${t.unseen.length ? " · New" : ""}${question}`);
     return l.el;
@@ -734,10 +735,11 @@ export function chatView(d: ViewDeps) {
     const notSent = new Set(all.filter((it) => it.t === "msg_state" && it.state === "not_sent" && typeof it.msg === "number").map((it) => it.msg as number));
     const every = topicsNow();
     listed = every;
-    const unmarked = every.filter((t) => !t.marked);
-    const newest = new Set(unmarked.slice(-MAX_LISTED));
-    let hidden = matches ? 0 : unmarked.length - newest.size;
-    const list = every.filter((x) => (matches ? matches.has(x.n) || x.n === open : showAll || x.marked || newest.has(x)));
+    const kept = (t: Topic) => t.needsInput || t.unseen.length > 0;
+    const plain = every.filter((t) => !kept(t));
+    const newest = new Set(plain.slice(-MAX_LISTED));
+    let hidden = matches ? 0 : plain.length - newest.size;
+    const list = every.filter((x) => (matches ? matches.has(x.n) || x.n === open : showAll || kept(x) || newest.has(x)));
     if (open !== null && !every.some((x) => x.n === open) && ![...pending.values()].some((p) => p.topic === open)) {
       open = null; // its history was cleared
       d.opened?.(null);
@@ -752,7 +754,7 @@ export function chatView(d: ViewDeps) {
     const boxHad = pageBox ? new Set(pageBox.children) : null;
     if (page) want.push(box(page, states, acts, notSent));
     else {
-      let fromEnd = list.filter((t) => !t.marked).length;
+      let fromEnd = list.filter((t) => !kept(t)).length;
       for (const g of shownGroups) {
         if (g.label) want.push(head(g.label));
         for (const topic of g.topics) {
@@ -761,8 +763,8 @@ export function chatView(d: ViewDeps) {
             want.splice(g.label && want[want.length - 1] === heads.get(g.label) ? want.length - 1 : want.length, 0, showHidden(hidden));
             hidden = 0;
           }
-          const fade = topic.marked ? 0 : Math.min(4, Math.max(0, Math.floor(--fromEnd / 5) - 1));
-          if (fade && !(topic.needsInput || works(topic) || topic.unseen.length)) el.dataset.fade = String(fade);
+          const fade = kept(topic) ? 0 : Math.min(4, Math.max(0, Math.floor(--fromEnd / 2) - 1));
+          if (fade && !works(topic)) el.dataset.fade = String(fade);
           else delete el.dataset.fade;
           want.push(el);
         }
