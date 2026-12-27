@@ -64,6 +64,8 @@ function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   return e;
 }
 
+const STEP_MAKERS: Record<string, string> = { assistant: "Assistant", web: "Web agent", reader: "Reader" };
+
 function stepChart(steps: [StepPoint, number][]): HTMLElement {
   const points = steps.map(([p]) => p);
   const x = (i: number) => (i * CHART_W) / (HISTORY_STEPS - 1);
@@ -87,14 +89,17 @@ function stepChart(steps: [StepPoint, number][]): HTMLElement {
   const key = (series: string, name: string, v: number | null) => el("span", "", el("i", `tip-dot series ${series}`), `${name} ${v === null ? "–" : `${v}%`}`);
   const wrap = el("div", "step-chart-wrap");
   wrap.append(chart, el("span", "step-chart-y tip-s", "100%"), el("span", "step-chart-y0 tip-s", "0"));
-  return el("div", "step-model", el("div", "tip-model", last[2] || "Unknown"), wrap, el("div", "tip-legend", key("fill", "Context", last[0]), key("hit", "Cache hit", last[1])));
+  return el("div", "step-model", el("div", "tip-model", [STEP_MAKERS[last[4]], last[2] || "Unknown"].filter(Boolean).join(" · ")), wrap, el("div", "tip-legend", key("fill", "Context", last[0]), key("hit", "Cache hit", last[1])));
 }
 
 function stepCharts(points: StepPoint[]): HTMLElement {
-  const models = new Map<string, [StepPoint, number][]>();
+  const charts = new Map<string, [StepPoint, number][]>();
   let run = 0;
-  for (const p of points) models.set(p[2], [...(models.get(p[2]) ?? []), [p, (run += p[3] ? 1 : 0)]]);
-  return section(`Last ${HISTORY_STEPS} steps`, ...[...models.values()].map(stepChart));
+  for (const p of points) {
+    const chart = `${p[4]} ${p[2]}`;
+    charts.set(chart, [...(charts.get(chart) ?? []), [p, (run += p[3] ? 1 : 0)]]);
+  }
+  return section(`Last ${HISTORY_STEPS} steps`, ...[...charts.values()].map(stepChart));
 }
 
 const HEAT_LOW = 20;
@@ -201,7 +206,7 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
         c.sub ? row("Sub-task", c.sub.of === 1 ? "running" : `${c.sub.n} of ${c.sub.of}`) : null,
       )
     : null;
-  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? "", false] as StepPoint];
+  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? "", false, "assistant"] as StepPoint];
   const spent = tokenSection("Topic tokens", usage ?? []);
   return el("div", "tip-rich", head, fill, stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
 }
