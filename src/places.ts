@@ -36,6 +36,7 @@ export const PLACES: Record<string, string[]> = {
   "settings/model/cache": ["settings", "Model", "Prompt cache"],
   "settings/model/remote/key": ["settings", "Model", "Privatemode key"],
   "settings/model/requests": ["settings", "Model", "Requests at once"],
+  "settings/model/thinking": ["settings", "Model", "Reader thinking"],
   "settings/model/vision": ["settings", "Model", "Read images in RAM"],
 };
 
