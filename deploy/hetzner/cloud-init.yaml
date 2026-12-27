@@ -37,7 +37,7 @@ write_files:
   - path: /etc/systemd/system/sha-app-update@.service
     content: |
       [Unit]
-      Description=Build and publish the sha app's %i channel (SPEC 7.4, 10.2)
+      Description=Build and publish the sha app's %i channel
       After=docker.service network-online.target
       Requires=docker.service
       [Service]
