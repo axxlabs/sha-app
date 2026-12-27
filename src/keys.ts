@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The keys, in the empty margin of a wide window (SPEC §7.4.95): a small keyboard glyph until the pointer or the
+// The keys, in the empty margin of a wide window: a small keyboard glyph until the pointer or the
 // focus comes to it; then the list, with the fade of what opens (motion.ts). It stays 10 s after the pointer or the
 // focus goes, so it can be read again; a return in that time keeps it open. A tap toggles it.
 import { ICONS, h, hoverHold, icon } from "./dom";

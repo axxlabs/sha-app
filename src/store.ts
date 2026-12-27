@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// Storage on the device (SPEC §7.5): IndexedDB, for this origin only. Everything sensitive (keys, ratchet
+// Storage on the device: IndexedDB, for this origin only. Everything sensitive (keys, ratchet
 // state, the message cache, the outbox) is encrypted at rest with a non-extractable AES-256-GCM key that
 // never leaves the browser's key store. The device is a cache, never the record: the computer keeps the
 // transcript.
@@ -14,7 +14,7 @@ const DB_VERSION = 1;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-/** A message waiting to be sent: its text and, optionally, a photo (SPEC §6.5). Encrypted like the rest. */
+/** A message waiting to be sent: its text and, optionally, a photo. Encrypted like the rest. */
 export interface Photo {
   mime: string;
   b64: string;
@@ -24,7 +24,7 @@ export interface Queued {
   text: string;
   ts: number;
   image?: Photo;
-  topic?: number; // the topic it was typed in (SPEC §4.1); none: it starts a new one
+  topic?: number; // the topic it was typed in; none: it starts a new one
   reply?: true;
 }
 

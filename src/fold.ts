@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Topics (SPEC §4.1, §7.4): every chat item belongs to a numbered topic. The chat is the list of topics, oldest to
+// Topics: every chat item belongs to a numbered topic. The chat is the list of topics, oldest to
 // newest by their last activity, the 30 newest drawn, today's under a heading; the topics waiting on the person come
 // last, under Needs input, right above the composer. One topic is open at a time; the rest are one line each.
 import { formatDate } from "./markdown";
 import type { Item } from "./store";
 
-/** A topic as the computer describes it (`topic` items and the sync's list, SPEC §6.5). */
+/** A topic as the computer describes it (`topic` items and the sync's list). */
 export interface TopicMeta {
   topic: number;
   title: string;
@@ -14,15 +14,15 @@ export interface TopicMeta {
   last?: number;
   question?: string;
   schedule?: Schedule;
-  prompt?: PromptMix; // what its latest request held, by part (SPEC §7.4.40-42)
-  seen?: number; // the person saw it up to this item, on any of their devices (SPEC §4.1.25-28)
-  news?: number; // its latest item new to the person: sha's message or card (SPEC §4.1.25-28)
-  open_card: string | null; // the card waiting on the person (SPEC §6.6)
-  run?: RunState; // what runs in it now, as the computer says (SPEC §3.3 "Run state")
+  prompt?: PromptMix; // what its latest request held, by part
+  seen?: number; // the person saw it up to this item, on any of their devices
+  news?: number; // its latest item new to the person: sha's message or card
+  open_card: string | null; // the card waiting on the person
+  run?: RunState; // what runs in it now, as the computer says
   marked?: boolean;
 }
 
-/** A topic's run (SPEC §3.3): who started it, what it waits for ("": it works; a card; a slot of the model; the
+/** A topic's run: who started it, what it waits for ("": it works; a card; a slot of the model; the
  * browser), the sub-task it started. The computer is its only source: the app never works it out. */
 export interface RunState {
   task: string;
@@ -47,17 +47,17 @@ export function runOf(raw: unknown): RunState | undefined {
   };
 }
 
-/** The sync's list of topics and the last item number it was made at (SPEC §6.6): the computer's record. */
+/** The sync's list of topics and the last item number it was made at: the computer's record. */
 export interface Snapshot {
   at: number;
   list: TopicMeta[];
 }
 
-/** What a topic's latest request held: each part's tokens, and the model's window (SPEC §7.4.40-42). */
+/** What a topic's latest request held: each part's tokens, and the model's window. */
 export interface PromptMix {
   window: number;
   parts: [string, number][]; // system | tools | context | topic | notes | request
-  cached?: number; // of its last call's prompt, found in the model server's cache (SPEC §7.4.128)
+  cached?: number; // of its last call's prompt, found in the model server's cache
   new?: number; // read anew
   history?: StepPoint[];
 }
@@ -95,9 +95,9 @@ export interface Topic {
   question: string;
   schedule?: Schedule;
   prompt?: PromptMix; // what its latest request held, for the bar under the message box
-  last: number; // when anything last happened in it: an item in it, or a change the computer told of (SPEC §7.4.10)
+  last: number; // when anything last happened in it: an item in it, or a change the computer told of
   needsInput: boolean; // it waits on the person: a card not answered yet
-  run?: RunState; // what runs in it now (SPEC §3.3)
+  run?: RunState; // what runs in it now
   unseen: number[]; // what it has that the person hasn't seen yet: sha's messages and cards, never ✓ lines
   marked: boolean;
 }
@@ -105,7 +105,7 @@ export interface Topic {
 /** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a run's row, a thing done. */
 export const shown = (it: Item) => it.t === "msg" || it.t === "approval" || it.t === "steps" || it.t === "act" || it.t === "note";
 
-/** What makes a topic new for the person (SPEC §4.1.25-28): sha's messages with words and its cards; never the ✓
+/** What makes a topic new for the person: sha's messages with words and its cards; never the ✓
  * lines of what it did, nor a run's row, nor what the person wrote. */
 export const isNews = (it: Item) =>
   it.t === "approval" || (it.t === "msg" && it.role === "sha" && !!(String(it.text ?? "").trim() || it.image));
@@ -119,7 +119,7 @@ function firstWords(items: Item[]): string {
 }
 
 /** What's known of each topic: the sync's list, made at item `at`, then the `topic` items that came after it (the
- * latest wins). A cached `topic` item from before the list never beats it (SPEC §6.6). Except `seen`: it only moves
+ * latest wins). A cached `topic` item from before the list never beats it. Except `seen`: it only moves
  * on, and a `topic` item carries the mark as it was when it was sent (the computer sends none when a mark moves), so
  * the furthest of all wins; else every reload brought old news back as dots (2026-11-30). */
 export function metaOf(all: Item[], synced: Map<number, TopicMeta>, at = 0): Map<number, TopicMeta> {
@@ -144,7 +144,7 @@ export function promptMix(raw: unknown): PromptMix | undefined {
 
 /** The topics, oldest to newest by when anything last happened in them. `at`: the item the sync's list was made at.
  *
- * The computer owns them (SPEC §6.6): whether a topic is there, its card waiting, its title, state, order and news
+ * The computer owns them: whether a topic is there, its card waiting, its title, state, order and news
  * come from its record; the cached items only draw its history, and may have been pruned. */
 export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, seen = new Map<number, number>(), at = 0): Topic[] {
   const meta = metaOf(all, synced, at);
@@ -157,21 +157,21 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, seen = new
     happened.set(it.topic, Math.max(happened.get(it.topic) ?? 0, Number(it.ts) || 0));
   }
   for (const it of [...all].sort((a, b) => a.seq - b.seq)) {
-    // A chat item without a topic number isn't drawn (SPEC §7.4): no "Untitled" topic of its own.
+    // A chat item without a topic number isn't drawn: no "Untitled" topic of its own.
     if (!shown(it) || typeof it.topic !== "number" || it.topic <= 0) continue;
     const n = it.topic;
     by.set(n, [...(by.get(n) ?? []), it]);
   }
-  // Every topic the computer has, its items cached or not (SPEC §6.6).
+  // Every topic the computer has, its items cached or not.
   for (const n of meta.keys()) if (n > 0 && !by.has(n)) by.set(n, []);
   const out: Topic[] = [];
   for (const [n, items] of by) {
     const m = meta.get(n);
-    if (m?.state === "deleted") continue; // the person deleted it (its items go too, SPEC §4.1)
+    if (m?.state === "deleted") continue; // the person deleted it (its items go too)
     // Not in the computer's list though its items came before the list was made: it's gone there.
     if (!m && items.every((it) => it.seq <= at)) continue;
     const last = Math.max(Number(m?.last ?? 0), happened.get(n) ?? 0);
-    // Only an open card is input needed: a question in an answer is just the answer's end (SPEC §7.4).
+    // Only an open card is input needed: a question in an answer is just the answer's end.
     const open = items.find((it) => it.t === "approval" && !!m?.open_card && String(it.id) === m.open_card);
     // Seen: the furthest mark, from the computer's list, the topic's latest item or this device's own report.
     const upTo = Math.max(m?.seen ?? 0, seen.get(n) ?? 0);
@@ -216,7 +216,7 @@ export function lineTime(ts: number): string {
 
 /** When a topic checks next, on its line: the time today; the weekday and time within the week ("Thu 08:00");
  * further off, the date and time (2026-11-30: a weekly or monthly check showed a bare time, as if today). */
-/** It wakes on its own: a schedule, not paused, with its next time (SPEC §4.1). Not a state: a topic can wait on the
+/** It wakes on its own: a schedule, not paused, with its next time. Not a state: a topic can wait on the
  * person and keep checking. */
 export function scheduledNow(t: { schedule?: Schedule }): boolean {
   return !!t.schedule && !t.schedule.paused && typeof t.schedule.next === "number" && t.schedule.next > 0;

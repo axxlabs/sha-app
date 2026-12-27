@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The working line (SPEC §7.4.27): three dots and what the run does now: the words of its newest running action
-// line, what it waits for (SPEC §3.3), else "Thinking…", with the fade of what changes (motion.ts).
+// The working line: three dots and what the run does now: the words of its newest running action
+// line, what it waits for, else "Thinking…", with the fade of what changes (motion.ts).
 import { h } from "./dom";
 import { fadeIn } from "./motion";
 

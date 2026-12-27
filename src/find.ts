@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The filter's phrase, marked where it shows, and ▲ ▼ to go from one to the next, as a browser's find bar
-// (SPEC §7.4.51-53). Only text nodes are split: links, code and attributes stay as they are.
+// The filter's phrase, marked where it shows, and ▲ ▼ to go from one to the next, as a browser's find bar.
+// Only text nodes are split: links, code and attributes stay as they are.
 import { icon } from "./dom";
 import { fold } from "./view";
 

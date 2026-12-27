@@ -121,11 +121,11 @@ export const ICONS = {
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
 };
 
-// A photo for sha (SPEC §7.4): at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
+// A photo for sha: at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
 
 const PANE_MEDIA = "(min-width: 1400px)"; // the pane is 30% of it, 420 to 520 px; keep in step with style.css
 
-// Tips (SPEC §7.4.44-45): what a thing is, or its numbers in full, in one popup shared by the whole app, so one
+// Tips: what a thing is, or its numbers in full, in one popup shared by the whole app, so one
 // shows at a time. With a mouse, hovering shows it; with the keyboard, focusing does. A tap pins it on something
 // with no action of its own; a long press does on a button or a topic's line, and the click after it is dropped.
 // A tap elsewhere, a second tap or Escape closes it. A scroll that moves what a hover's tip is about closes it; a
@@ -385,7 +385,7 @@ export function holdHistory(closers: Closer[]): () => void {
   return hold;
 }
 
-/** A small (i) button with its tip (SPEC §7.4): a card's "why". */
+/** A small (i) button with its tip: a card's "why". */
 /** A menu button (⋯) and its menu: the one framed surface (style.css .menu). A press on the button opens or closes
  * it; an item, a press elsewhere, Escape or Tab closes it; ↑ ↓ move between the items. */
 /** Opens while a mouse or pen is over any of `zones`; closes `ms` after it has left them all, unless it comes back
@@ -423,7 +423,7 @@ export function hoverHold(zones: HTMLElement[], open: () => void, close: () => v
 /** How long the ⋯ menu stays after the pointer leaves it and its button. */
 export const MENU_GRACE_MS = 300;
 
-/** The ⋯ menu (SPEC §7.4.80): a mouse over its button opens it, and it closes a moment after the mouse leaves both;
+/** The ⋯ menu: a mouse over its button opens it, and it closes a moment after the mouse leaves both;
  * a tap toggles it; the focus or Enter opens it, Escape closes it. */
 export function menu(entries: [label: string, iconPath: string][]): { button: HTMLButtonElement; list: HTMLElement; items: HTMLButtonElement[]; show(on: boolean, focusFirst?: boolean): void; isOpen(): boolean } {
   const button = h("button", { class: "menu-btn", type: "button", "aria-label": "Menu", "aria-haspopup": "menu", "aria-expanded": "false" }, icon(ICONS.more));
@@ -478,8 +478,8 @@ export function menu(entries: [label: string, iconPath: string][]): { button: HT
   return { button, list, items, show, isOpen };
 }
 
-/** The header's ⋯ menu (SPEC §7.4.80). Feedback shows only while the gateway takes problem reports, which each sync
- * says; until one does, it stays off (SPEC §7.7.11). */
+/** The header's ⋯ menu. Feedback shows only while the gateway takes problem reports, which each sync
+ * says; until one does, it stays off. */
 export function topMenu() {
   const m = menu([
     ["Browser", ICONS.globe],

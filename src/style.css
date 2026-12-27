@@ -28,7 +28,7 @@
     --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
     --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
-/* Text size (Settings, SPEC §7.4.143-144, 159-163): three steps for the text, two for the spacing. --step: the
+/* Text size (Settings): three steps for the text, two for the spacing. --step: the
    body text, about 1 pt less at each step down; --f: the same steps as a factor, for every other text size. --d:
    the spacing, 1 at Large and .7 at Normal and Small; it scales every gap and padding (--s1 to --s8, 4 to 32 px at
    Large) and the padding of a row (--row), a control (--ctl) and a pill button (--pill). The sizes are made again
@@ -69,7 +69,7 @@ a { color: inherit; text-underline-offset: 3px; }
 #app { position: relative; overflow: clip; height: 100%; display: flex; flex-direction: column; padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right)); }
 svg { flex: none; }
 
-/* ---- Header: the wordmark, its dot the state of the computer, the page's title and the menu (SPEC §7.4.48) */
+/* ---- Header: the wordmark, its dot the state of the computer, the page's title and the menu */
 .top { position: relative; flex: none; display: flex; align-items: center; gap: var(--s2); height: calc(var(--row) + 4px + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--s3) 0 var(--gutter); background: var(--bg); }
 .mark { display: flex; align-items: baseline; gap: var(--s2); font-size: calc(20px * var(--f)); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
@@ -136,11 +136,11 @@ svg { flex: none; }
 /* ---- Notices under the header: in the column, no box */
 .banner { margin: 0 auto; max-width: calc(var(--col) + 2 * var(--gutter)); width: 100%; padding: var(--s2) var(--gutter); font-size: calc(15px * var(--f)); color: var(--ink); }
 .banner[hidden] { display: none; }
-/* Wrong-version mode (SPEC §3.9): the computer serves nothing, so only the header and why show. */
+/* Wrong-version mode: the computer serves nothing, so only the header and why show. */
 .version[hidden] { display: none; }
 .version code { white-space: nowrap; }
 #app.wrong-version > :not(header):not(.version) { display: none; }
-/* This app behind the computer (SPEC §7.4): nothing works, so the header shows only the wordmark. */
+/* This app behind the computer: nothing works, so the header shows only the wordmark. */
 #app.app-behind > .top > :not(.mark) { display: none; }
 
 /* ---- The page: one column, bottom first (stick.ts); overflow-anchor: none, as stick.ts keeps the view */
@@ -150,7 +150,7 @@ svg { flex: none; }
 .col { margin: auto auto 0; width: 100%; max-width: calc(var(--col) + 2 * var(--gutter)); padding: 0 var(--gutter) var(--block);
   display: flex; flex-direction: column; overflow-wrap: anywhere; }
 
-/* ---- The list of topics (SPEC §7.4.10-13): day labels, then one 48 px row per topic */
+/* ---- The list of topics: day labels, then one 48 px row per topic */
 .day { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); padding: var(--s5) 0 var(--s1); }
 .col > .fold { display: flex; align-items: center; gap: var(--s3); height: var(--row); flex: none; width: 100%; padding: 0; cursor: pointer;
   text-align: left; --title: color-mix(in srgb, var(--ink) 85%, var(--muted)); --title-last: color-mix(in srgb, var(--faint) 70%, var(--bg));
@@ -195,10 +195,10 @@ svg { flex: none; }
   .bookmark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }
 .fold .match-count { flex: none; font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
-/* What sha is, while there are no topics yet (SPEC §7.4.9). */
+/* What sha is, while there are no topics yet. */
 .welcome-note { margin: 0; padding-top: var(--block); color: var(--muted); }
 
-/* ---- An open topic: the whole page (SPEC §7.4.17). Blocks a block apart; action lines together. */
+/* ---- An open topic: the whole page. Blocks a block apart; action lines together. */
 .topic-box { display: flex; flex-direction: column; padding-top: var(--block); }
 .topic-box > * + * { margin-top: var(--block); }
 .topic-box > .act + .act { margin-top: 0; }
@@ -206,7 +206,7 @@ svg { flex: none; }
 .topic-box > .act + :not(.act) { margin-top: var(--s2); }
 .topic-box > .remove { align-self: flex-end; }
 .topic-box > .remove + * { margin-top: 0; }
-/* The person's words: on the right, on a faint tint (SPEC §7.4.94); sha's stay on the page, left. */
+/* The person's words: on the right, on a faint tint; sha's stay on the page, left. */
 .me { align-self: flex-end; max-width: 85%; padding: var(--s2) var(--s4); border-radius: 22px; background: var(--soft);
   white-space: pre-wrap; outline: 1px dashed transparent; outline-offset: -1px;
   transition: background-color var(--m-calm) var(--m-ease), color var(--m-calm) var(--m-ease), outline-color var(--m-calm) var(--m-ease); }
@@ -238,11 +238,11 @@ svg { flex: none; }
 .sha .cards td:empty { display: none; }
 .picture { display: block; margin-inline: auto; max-width: min(100%, 360px); max-height: min(50vh, 420px); border: 1px solid var(--line); border-radius: 12px; }
 .sha .msg-time { display: block; margin-top: var(--s1); font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
-/* One of the person's own accounts, named in a reply (SPEC §7.4.6-9): a faint fill in the text. */
+/* One of the person's own accounts, named in a reply: a faint fill in the text. */
 .label { display: inline; padding: 0 4px; background: var(--soft); white-space: nowrap; }
 .label.mine { background: var(--accent-soft); }
 
-/* What sha did (SPEC §7.4.34-36): one muted line each, the computer's words, a glyph. */
+/* What sha did: one muted line each, the computer's words, a glyph. */
 /* The glyph in a slot of 18 px (as the list's); a wrapped line hangs under its words. ✓ is the normal case: faint. */
 .act { align-self: stretch; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px;
   font-size: calc(15px * var(--f)); line-height: calc((18px + 6px * var(--d)) * var(--f)); color: var(--muted); }
@@ -265,11 +265,11 @@ svg { flex: none; }
 .act > .act-subs { grid-column: 2; display: flex; flex-direction: column; margin: var(--s1) 0; padding-left: var(--s3); border-left: 1px solid var(--line); }
 .act-subs > .act { align-self: stretch; }
 .act[hidden] { display: none; }
-/* The harness telling the person something about the topic (SPEC §4.1): a muted line across the column. */
+/* The harness telling the person something about the topic: a muted line across the column. */
 .note { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: calc(13px * var(--f)); color: var(--muted); text-align: center; }
 .note::before, .note::after { content: ""; flex: 1 1 24px; border-top: 1px solid var(--line); }
 
-/* A run's row (SPEC §7.4.37): the last line of its action list, as quiet as the lines, a 44 px target; its record
+/* A run's row: the last line of its action list, as quiet as the lines, a 44 px target; its record
    opens in a sheet, or the pane. */
 .run-row { align-self: flex-start; display: flex; align-items: center; gap: 8px; min-height: var(--ctl); margin-bottom: calc((24px * var(--f) - var(--ctl)) / 2);
   padding: 0 0 0 26px; border: 0; background: none; font-size: calc(15px * var(--f)); line-height: calc(24px * var(--f)); color: var(--muted); text-align: left;
@@ -293,7 +293,7 @@ svg { flex: none; }
 .trace-item > summary { font-size: calc(13px * var(--f)); cursor: pointer; color: var(--muted); }
 .trace-item[open] > summary { margin-bottom: var(--s2); }
 
-/* ---- A card (SPEC §7.4): no frame, a hairline above and below. Approve is the only fill on the screen. */
+/* ---- A card: no frame, a hairline above and below. Approve is the only fill on the screen. */
 .card { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--block) 0;
   display: flex; flex-direction: column; gap: var(--s4); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
@@ -404,7 +404,7 @@ svg { flex: none; }
 @keyframes breathe { 0%, 100% { opacity: .3; transform: scale(.75); } 50% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .working i, .act > .tick i, .bookmark[data-glyph="dots"] i, .mark.status .mark-dot i { animation: none; opacity: .8; } }
 
-/* Reply links (SPEC §7.4.30-33): a tap sends the text; internal links (.place) open a place in the app. */
+/* Reply links: a tap sends the text; internal links (.place) open a place in the app. */
 .reply-link { padding: 0 .35em; border: 1px solid transparent; border-radius: .5em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .reply-link[role="button"] { border-color: var(--line); background: var(--soft); cursor: pointer; }
 .reply-link[role="button"]:focus-visible { outline-offset: 0; }
@@ -416,7 +416,7 @@ svg { flex: none; }
 @media (prefers-reduced-motion: reduce) { .pointed { animation-timing-function: steps(1, end); } }
 
 
-/* ---- The message box (SPEC §7.4.26-29): one line, no frame */
+/* ---- The message box: one line, no frame */
 :root { --foot: calc(var(--s8) * 1.5 + env(safe-area-inset-bottom)); }
 .composer { flex: none; background: var(--bg); padding: var(--s2) var(--gutter) var(--foot); }
 .composer > .composer-in { position: relative; max-width: var(--col); margin: 0 auto; border-top: 1px solid var(--line); padding-top: var(--s1); }
@@ -432,7 +432,7 @@ body.slate:not(.slate-sent) .slate-cancel { display: flex; }
 .composer-in textarea::-webkit-scrollbar { display: none; }
 .composer-in textarea::placeholder { color: var(--muted); opacity: 1; }
 .composer-in textarea.measure { position: absolute; visibility: hidden; height: 0; min-height: 0; overflow: hidden; pointer-events: none; }
-/* Key hints recede: lighter than muted (SPEC §7.4.95). */
+/* Key hints recede: lighter than muted. */
 .send-hint { flex: none; align-self: center; font-size: calc(13px * var(--f)); color: var(--faint); white-space: nowrap; }
 .send-hint[hidden] { display: none; }
 .attach, .send { width: var(--ctl); height: var(--ctl); flex: none; display: inline-flex; align-items: center; justify-content: center;
@@ -451,7 +451,7 @@ body.slate:not(.slate-sent) .slate-cancel { display: flex; }
   align-items: center; justify-content: center; padding: 0; }
 .attachment button svg { width: 16px; height: 16px; }
 
-/* ↓ / ↓ new (SPEC §7.4.21-22): over the bottom of the page while its end is below the screen. */
+/* ↓ / ↓ new: over the bottom of the page while its end is below the screen. */
 /* Over the middle of the column, whatever a pane takes. */
 .new-below { position: fixed; left: calc((100% - var(--pane)) / 2); transform: translateX(-50%); bottom: var(--s6); z-index: 15; min-width: var(--ctl); min-height: var(--ctl);
   padding: 0 var(--s4); border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--muted); font-size: calc(15px * var(--f)); cursor: pointer;
@@ -462,7 +462,7 @@ body.slate:not(.slate-sent) .slate-cancel { display: flex; }
 body.slate .chat { overflow-y: hidden; }
 body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.slate .filter-bar, body.slate .new-below, body.slate .keys-hint { opacity: 0; visibility: hidden; }
 
-/* The context bar (SPEC §7.4.40-42): 2 px under the message box, the topic's last line, scrolling with it; no label,
+/* The context bar: 2 px under the message box, the topic's last line, scrolling with it; no label,
    its numbers are its name and its tip. The target is taller than the bar. */
 .prompt-line { height: 16px; box-sizing: border-box; display: flex; align-items: flex-start; cursor: default; }
 .topic-box > .prompt-line { margin-top: var(--s3); }
@@ -500,7 +500,7 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
 .keys-list kbd { font: inherit; font-weight: 400; color: var(--muted); }
 @media (min-width: 1440px) { .keys-hint:not([hidden]) { display: flex; } body.with-pane .keys-hint { display: none; } }
 
-/* The schedule strip (SPEC §7.4.23-24): muted text between hairlines, no box. */
+/* The schedule strip: muted text between hairlines, no box. */
 .strip { border-top: 1px solid var(--line); color: var(--muted); padding: var(--s2) 0 0; font-size: calc(15px * var(--f)); }
 .strip .strip-line { margin: 0; }
 .strip details { margin-top: var(--s1); color: var(--muted); }
@@ -528,7 +528,7 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
   .strip .task-edit { gap: var(--s5); }
 }
 
-/* ---- The topic filter (SPEC §7.4.51-53): a field under the header, from the menu */
+/* ---- The topic filter: a field under the header, from the menu */
 .filter-bar { flex: none; display: flex; flex-direction: column; justify-content: flex-end; background: var(--bg); padding: 0 var(--gutter); }
 .filter-bar[hidden] { display: none; }
 .filter-bar .filter-row { flex: none; display: flex; align-items: center; width: 100%; max-width: var(--col); margin: 0 auto; border-bottom: 1px solid var(--line); }
@@ -608,8 +608,8 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 .browser-ask button { min-height: calc(var(--ctl) - 8px); padding: 0 var(--s4); border: 0; border-radius: 22px; background: none; color: var(--muted); }
 .browser-ask button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
-/* ---- The panes (Settings, Security, Prompt, Memory, Feedback…): a sheet over the page, or a pane at 1,400 px or more
-   (SPEC §7.4.49). No lines, no boxes: a row is a label and one thing at its right; space sets the groups apart. */
+/* ---- The panes (Settings, Security, Prompt, Memory, Feedback…): a sheet over the page, or a pane at 1,400 px or more.
+   No lines, no boxes: a row is a label and one thing at its right; space sets the groups apart. */
 dialog.sheet { border: 1px solid var(--line); border-bottom: 0; padding: 0; width: min(560px, 100%); max-height: 88vh; border-radius: 14px 14px 0 0;
   margin: auto auto 0; background: var(--bg); color: var(--ink); overflow-anchor: none; scrollbar-color: var(--line) transparent; }
 @media (min-width: 640px) { dialog.sheet { border-bottom: 1px solid var(--line); border-radius: 14px; margin: auto; } }
@@ -743,7 +743,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 .row.account .address.reveal > span { display: inline-block; animation: reveal var(--reveal-time, 2s) ease-in-out 2 alternate; }
 @media (prefers-reduced-motion: reduce) { .row.account .address.reveal > span { animation: none; } }
 
-/* Prompt (prompt.ts, SPEC §7.4): each text a field with its count and Save. */
+/* Prompt (prompt.ts): each text a field with its count and Save. */
 .rules textarea { min-height: 88px; }
 .rules h4 { padding-bottom: 0; color: var(--ink); }
 .rules-where { font-size: calc(13px * var(--f)); color: var(--muted); }
@@ -753,7 +753,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 .rules-state { flex: 1; min-width: 0; }
 .sheet-in section > .row + .prompt-view { margin-top: var(--s2); }
 
-/* Security (SPEC §5.7): one row per destination: who, how often it asked, the trust; four fixed columns so the counts
+/* Security: one row per destination: who, how often it asked, the trust; four fixed columns so the counts
    and the choices line up. A trust above Always Ask is in ink and semibold. */
 .security .dests { display: flex; flex-direction: column; }
 .security .dest { display: grid; grid-template-columns: minmax(0, 1fr) auto 24px; align-items: center; column-gap: var(--s4); min-height: var(--row);
@@ -791,7 +791,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 .connect input[type="url"] { display: block; width: 100%; min-height: var(--ctl); font-size: 16px; border: 0; border-bottom: 1px solid var(--line);
   padding: 0; background: none; color: inherit; }
 
-/* Appearance (SPEC §7.4): Light forces the light palette; Dark forces the dark one whatever the system says. */
+/* Appearance: Light forces the light palette; Dark forces the dark one whatever the system says. */
 :root[data-mode="light"] { color-scheme: light; }
 :root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --faint: #7C7C80;
   --ok: #5FBF6C; --warn: #F79009; --hot: #F97066; color-scheme: dark;

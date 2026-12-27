@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// A topic that checks on its own (SPEC §7.4.10-25): under its title, a strip with when it wakes next,
+// A topic that checks on its own: under its title, a strip with when it wakes next,
 // how often and until what, and Run now, Edit and Stop; the person's own actions, so no card.
 import type { Client } from "./client";
 import { ask, h, say, tip } from "./dom";
@@ -42,7 +42,7 @@ export function nextWords(s: Pick<Schedule, "next" | "paused">, now: number, whe
   return s.next <= now ? "Next check when sha is idle" : `Next check ${when(s.next)}`;
 }
 
-/** The idle line (SPEC §3.4): checks wait for a quiet household, as long as the computer says (`topic_idle`);
+/** The idle line: checks wait for a quiet household, as long as the computer says (`topic_idle`);
  * 5 minutes until it has. */
 let idleAfter = 300;
 export function idleLine(seconds = idleAfter): string {

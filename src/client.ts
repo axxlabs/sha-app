@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// The device side of the protocol (SPEC §6.3–§6.6): QR pairing, the authenticated connection to the gateway,
+// The device side of the protocol: QR pairing, the authenticated connection to the gateway,
 // the end-to-end ratchet with the computer, the outbox and sync. The gateway only ever sees ciphertext.
 
 import * as c from "./crypto";
@@ -12,11 +12,11 @@ import { type Mismatch, type VersionState, sendsInMode, servingState, wrongVersi
 import { type Agent, type Part, type Texts, textsOf } from "./prompt";
 import type { Entry } from "./memory";
 
-// SPEC §10.2: a release build is "release N"; anything built from main is "hot-staging", both with the commit.
+// A release build is "release N"; anything built from main is "hot-staging", both with the commit.
 declare const __RELEASE__: string;
 export const APP_RELEASE: number | null = typeof __RELEASE__ === "string" && /^\d+$/.test(__RELEASE__) ? Number(__RELEASE__) : null;
 export const APP_VERSION = APP_RELEASE === null ? "hot-staging" : `release ${APP_RELEASE}`;
-/** A chat item (kept, synced, drawn), not a control frame: the computer marks them (SPEC §6.5). */
+/** A chat item (kept, synced, drawn), not a control frame: the computer marks them. */
 export const isItem = (msg: { item?: unknown; seq?: unknown; [k: string]: unknown }): boolean => typeof msg.seq === "number" && msg.item === true;
 declare const __BUILD__: string;
 const APP_BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
@@ -57,7 +57,7 @@ export interface Identity {
 }
 
 export interface Settings {
-  historyDays?: number | null; // how long the computer keeps this person's history (null: forever), as it last said (SPEC §3.8.10-15)
+  historyDays?: number | null; // how long the computer keeps this person's history (null: forever), as it last said
   notifications: boolean;
   theme: string; // the colour slider's position, as text; an old named colour moves to its nearest (themes.ts)
   appearance: "auto" | "light" | "dark";
@@ -68,13 +68,13 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { notifications: false, theme: "42", appearance: "auto" };
 
-/** Days of messages kept on the device: 5, or 1 when the person keeps only a day of history (SPEC §7.5). */
+/** Days of messages kept on the device: 5, or 1 when the person keeps only a day of history. */
 export function cacheDays(settings: Settings): number {
   return settings.historyDays === 1 ? 1 : 5;
 }
 
-/** Drop cached items older than the device keeps (SPEC §7.5), all alike: the computer's list of topics says what
- * they are now (SPEC §6.6). Only a card still open stays, to be answered. */
+/** Drop cached items older than the device keeps, all alike: the computer's list of topics says what
+ * they are now. Only a card still open stays, to be answered. */
 export async function pruneCache(store: Store, settings: Settings): Promise<void> {
   const snap = await store.get<Snapshot>("topics");
   const list = Array.isArray(snap?.list) ? snap.list : [];
@@ -97,14 +97,14 @@ export function parsePairLink(hash: string): PairData {
   const data = JSON.parse(new TextDecoder().decode(c.b64urlDecode(m[1]))) as PairData;
   if (data.v !== 1 || !data.code || !data.psk || !data.fp || !data.pin || typeof data.gw !== "string")
     throw new Error("This pairing link is incomplete.");
-  // wss:// only; plain ws:// just for a gateway on this same machine, in development (SPEC §6.4).
+  // wss:// only; plain ws:// just for a gateway on this same machine, in development.
   const url = new URL(data.gw);
   const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "wss:" && !(url.protocol === "ws:" && local)) throw new Error("This pairing link doesn't use a secure connection.");
   return data;
 }
 
-/** What people compare with `sha status` (SPEC §6.4): 16 base32 characters of the fingerprint, in groups of 4. */
+/** What people compare with `sha status`: 16 base32 characters of the fingerprint, in groups of 4. */
 export function shortFingerprint(fpB64url: string): string {
   const bytes = c.b64urlDecode(fpB64url);
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -123,7 +123,7 @@ export function shortFingerprint(fpB64url: string): string {
 
 const proofContext = "sha-gateway-v1|";
 
-/** The gateway proves it holds the pinned key by signing our nonce (SPEC §6.3). */
+/** The gateway proves it holds the pinned key by signing our nonce. */
 export function gatewayProved(pin: string, nonce: string, sig: unknown): boolean {
   return typeof sig === "string" && c.verify(c.b64d(pin, 32), enc.encode(proofContext + nonce), c.b64d(sig));
 }
@@ -145,7 +145,7 @@ function defaultDeviceName(): string {
   return `${os} · ${browser}`;
 }
 
-/** Pair this device using a QR link (SPEC §6.4). Resolves with the identity and the fresh ratchet. */
+/** Pair this device using a QR link. Resolves with the identity and the fresh ratchet. */
 export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<{ identity: Identity; ratchet: c.Ratchet }> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(data.gw);
@@ -214,7 +214,7 @@ export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<
   });
 }
 
-/** A site the person's browser on the computer remembers (SPEC §3.4, Security → Browser). */
+/** A site the person's browser on the computer remembers (Security → Browser). */
 export interface BrowserSite {
   site: string;
 }
@@ -309,7 +309,7 @@ function remoteListing(raw: unknown): RemoteListing | undefined {
   };
 }
 
-/** One record of the task behind a message (SPEC §3.8, ⋯ → Show details): a model call, a tool, a check… */
+/** One record of the task behind a message (⋯ → Show details): a model call, a tool, a check… */
 export interface TraceEvent {
   ts: string;
   kind: string;
@@ -338,7 +338,7 @@ export function fullResultPart(msg: { [k: string]: unknown }): FullResultPart | 
   return { topic: msg.topic, id: msg.id, at: msg.at, text: msg.text, ...(typeof msg.next === "number" ? { next: msg.next } : {}) };
 }
 
-/** The computer's live diagnostics (SPEC §7.4): each part only when the computer could read it. */
+/** The computer's live diagnostics: each part only when the computer could read it. */
 export interface Stats {
   cpu?: { load?: number; temp?: number };
   mem?: { used: number; total: number };
@@ -358,7 +358,7 @@ export interface RemoteUse {
   out: number;
 }
 
-/** What the model server holds (SPEC §7.4.129-135): its preset and how it was loaded. Sizes in MiB. */
+/** What the model server holds: its preset and how it was loaded. Sizes in MiB. */
 export interface ModelHeld {
   id: string; // the preset
   state: string; // loaded, loading, sleeping, unloaded
@@ -437,7 +437,7 @@ export function thermal(raw: unknown): Thermal | null {
   return out;
 }
 
-/** A topic's latest model call, for its context bar (SPEC §7.4.40-42, §6.5 `context`): what the prompt
+/** A topic's latest model call, for its context bar: what the prompt
  * held (by part) of the window, and how the call went. Only `topic`, `tokens` and `window` are sure to be there. */
 export interface LiveContext {
   topic: number;
@@ -506,7 +506,7 @@ export function browserSites(raw: unknown): BrowserSite[] {
     .map((s) => ({ site: s.site }));
 }
 
-/** The Browser panel's page (SPEC §6.5 "Browser frames"): never a chat item, never kept. */
+/** The Browser panel's page: never a chat item, never kept. */
 export interface BrowserState {
   status: "starting" | "live" | "off" | "blocked";
   site: string; // the page's host, read by the computer's fixed code; "" with no page
@@ -572,34 +572,34 @@ export interface Events {
   history(items: Item[], topic?: number, more?: boolean): void;
   historyStart(start: number): void; // items before `start` were deleted on the computer
   historySettings(days: number | null): void;
-  knowledge?(entries: Entry[]): void; // Memory: the knowledge database, on asking and after each change (SPEC §7.4)
-  prompt?(agents: Agent[]): void; // the Prompt pane's view of what each agent's model receives (SPEC §7.4)
-  rules?(texts: Texts): void; // the person's texts as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
-  search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
-  security?(items: Place[], switches: Switches, blacklist: string[]): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
-  topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
+  knowledge?(entries: Entry[]): void; // Memory: the knowledge database, on asking and after each change
+  prompt?(agents: Agent[]): void; // the Prompt pane's view of what each agent's model receives
+  rules?(texts: Texts): void; // the person's texts as the computer keeps them: on asking, and after a save on any of their devices
+  search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer
+  security?(items: Place[], switches: Switches, blacklist: string[]): void; // Security: where cards went, the most trusted then most asked first
+  topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at`
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
-  version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not (SPEC §3.9, §7.4, §10.2)
-  waiting?(queued: number[]): void; // the user messages that wait for their topic's run (SPEC §6.5)
+  version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not
+  waiting?(queued: number[]): void; // the user messages that wait for their topic's run
   devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
   browser(sites: BrowserSite[]): void;
-  connections(accounts: { email: string; services: string[] }[]): void; // every connected account, what each was given (SPEC §3.4)
-  connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not (SPEC §3.4)
+  connections(accounts: { email: string; services: string[] }[]): void; // every connected account, what each was given
+  connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not
   model(m: ModelListing): void;
   trace(seq: number, events: TraceEvent[]): void;
-  step(task: string, event: TraceEvent): void; // a request's record as it happens (SPEC §7.4.37-39)
+  step(task: string, event: TraceEvent): void; // a request's record as it happens
   fullResult?(part: FullResultPart): void;
-  stats(s: Stats): void; // the computer's live diagnostics (SPEC §7.4.43)
+  stats(s: Stats): void; // the computer's live diagnostics
   thermal?(t: Thermal): void;
-  context?(c: LiveContext): void; // a topic's latest model call, for its context bar (SPEC §7.4.40-42)
+  context?(c: LiveContext): void; // a topic's latest model call, for its context bar
   usage?(topic: number, u: TokenRow[]): void;
-  seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices (SPEC §4.1)
-  idle?(seconds: number): void; // how long checks wait for no one using sha (SPEC §3.4), as the computer says
-  browserState?(s: BrowserState): void; // the Browser panel's page and whether it takes input (SPEC §5.8)
+  seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices
+  idle?(seconds: number): void; // how long checks wait for no one using sha, as the computer says
+  browserState?(s: BrowserState): void; // the Browser panel's page and whether it takes input
   browserFrame?(f: BrowserFrame): void; // an image of it: acknowledged once drawn
   error(code: string): void;
   revoked(): void;
-  alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen` (SPEC §6.6)
+  alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen`
   report(msg: { t: "report_draft" | "report_sent"; id: string; text?: string; ok?: boolean; code?: string }): void;
 }
 
@@ -626,7 +626,7 @@ export class Client {
   private helloSent = false;
   private nonce = "";
   private received: Promise<void> = Promise.resolve();
-  private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on (SPEC §7.4)
+  private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on
   private asked: ((why: string) => void)[] = [];
   private ratchetSaved: Promise<void> = Promise.resolve();
   private outboxSent: Set<string> | null = null;
@@ -743,7 +743,7 @@ export class Client {
       }
       case "ready":
         if (!gatewayProved(this.identity.pin, this.nonce, f.sig)) {
-          // Something answers for the gateway's name without its key: don't talk to it (SPEC §6.3).
+          // Something answers for the gateway's name without its key: don't talk to it.
           this.stopped = true;
           this.ws?.close();
           return this.on.error("pin");
@@ -797,7 +797,7 @@ export class Client {
     return sub ? { push: sub.toJSON() } : {};
   }
 
-  /** Encrypt and send one message; the ratchet is saved before the box leaves (SPEC §6.8). */
+  /** Encrypt and send one message; the ratchet is saved before the box leaves. */
   async send(message: object): Promise<boolean> {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN || !this.connected) return false;
@@ -833,7 +833,7 @@ export class Client {
       return; // not from our computer, or tampered: drop it
     }
     await this.saveRatchet();
-    // This app behind the computer: nothing from it counts but the handshake's sync, and errors (SPEC §7.4).
+    // This app behind the computer: nothing from it counts but the handshake's sync, and errors.
     if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live
     // as from a sync, so a new kind of item can't be dropped on one path only (seen: titles, before).
@@ -845,7 +845,7 @@ export class Client {
     switch (msg.t) {
       case "sync": {
         this.patience = 1;
-        // The computer's release first: this app behind it takes nothing from the sync (SPEC §7.4).
+        // The computer's release first: this app behind it takes nothing from the sync.
         const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
         const state = servingState(this.release, computer);
         this.setMode(state);
@@ -856,13 +856,13 @@ export class Client {
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
         await this.accept((msg.items ?? []) as Item[], false);
         if (Array.isArray(msg.topics)) {
-          // The computer's record of what the screen shows now: kept, so it holds before the next sync too (SPEC §6.6).
+          // The computer's record of what the screen shows now: kept, so it holds before the next sync too.
           const snap: Snapshot = { at: typeof msg.last === "number" ? msg.last : 0, list: msg.topics.filter((m: { topic?: unknown }) => typeof m?.topic === "number") };
           await this.store.put("topics", snap);
           this.on.topics(snap.list, snap.at);
         }
         this.on.waiting?.(seqList(msg.queued));
-        // Each topic's latest model call: the context bar of a task that runs now (SPEC §7.4)
+        // Each topic's latest model call: the context bar of a task that runs now
         for (const v of Array.isArray(msg.context) ? msg.context : []) {
           const ctx = liveContext(v);
           if (ctx) this.on.context?.(ctx);
@@ -871,8 +871,8 @@ export class Client {
           const u = tokenRows(v?.models);
           if (u && count(v.topic)) this.on.usage?.(v.topic, u);
         }
-        this.on.reports?.(msg.reports === true); // Feedback in the menu (SPEC §7.7.11)
-        // A new device's days come in pages (SPEC §6.6): ask for the one before the oldest item until the window is full.
+        this.on.reports?.(msg.reports === true); // Feedback in the menu
+        // A new device's days come in pages: ask for the one before the oldest item until the window is full.
         if (msg.more === true) {
           const seqs = ((msg.items ?? []) as Item[]).map((it) => it.seq).filter((s) => typeof s === "number");
           if (seqs.length) await this.send({ t: "sync_request", after: 0, days: cacheDays(this.settings), before: Math.min(...seqs) });
@@ -1001,7 +1001,7 @@ export class Client {
         if (typeof msg.id === "string" && msg.id && typeof msg.kind === "string") this.on.alert?.({ id: msg.id, kind: msg.kind, ts: typeof msg.ts === "number" ? msg.ts : 0 });
         break;
       case "error": {
-        // Wrong-version mode (SPEC §3.9): the computer serves nothing and says both releases with every answer.
+        // Wrong-version mode: the computer serves nothing and says both releases with every answer.
         const wrong = msg.code === "wrong_version" ? wrongVersion(msg) : null;
         if (wrong) this.setMode({ kind: "wrong", ...wrong });
         else this.on.error(String(msg.code));
@@ -1029,7 +1029,7 @@ export class Client {
     await this.store.put("last", this.last);
   }
 
-  /** A message, in topic `topic` (the one open), or starting a new topic (0) (SPEC §4.1.23-24). */
+  /** A message, in topic `topic` (the one open), or starting a new topic (0). */
   async say(text: string, image?: Photo, topic = 0, reply = false): Promise<string> {
     const cid = c.b64e(c.randomBytes(9)).replace(/[+/=]/g, "x");
     const said = { cid, text, ...(image ? { image } : {}), ...(topic ? { topic } : {}), ...(reply ? { reply: true as const } : {}) };

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// The computer's release against the gateway's and this app's (SPEC §10.2). A computer on another numbered
-// release than its gateway is in wrong-version mode (SPEC §3.9): it serves nothing and answers every message with
+// The computer's release against the gateway's and this app's. A computer on another numbered
+// release than its gateway is in wrong-version mode: it serves nothing and answers every message with
 // `error` `wrong_version`; the app then shows only why and what to do. This app behind the computer: the same
 // screen, with Reload, and nothing else works.
 

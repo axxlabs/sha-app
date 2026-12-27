@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// SHA-PQ v1 (SPEC §6.8): hybrid post-quantum pairing and a Double Ratchet with ML-KEM steps.
+// SHA-PQ v1: hybrid post-quantum pairing and a Double Ratchet with ML-KEM steps.
 // Primitives come from the audited @noble libraries; this file only composes them. It mirrors
 // sha-local-llm's sha_local/e2e/crypto.py.
 
@@ -151,7 +151,7 @@ export function unpad(data: Uint8Array): Uint8Array {
   return data.slice(0, end - 1);
 }
 
-// ---- pairing (SPEC §6.4, §6.8)
+// ---- pairing
 
 export const fingerprint = (ikPub: Uint8Array, kemPub: Uint8Array) => sha256(concat(ikPub, kemPub));
 
@@ -235,7 +235,7 @@ export function deviceCheckComputer(pk: PairKeys, macC: Uint8Array): void {
   if (!equal(computerMac(pk), macC)) throw new CryptoError("computer MAC mismatch");
 }
 
-// ---- Double Ratchet with ML-KEM steps (SPEC §6.8)
+// ---- Double Ratchet with ML-KEM steps
 
 export function kdfRk(rk: Uint8Array, dhOut: Uint8Array, kemSs: Uint8Array): [Uint8Array, Uint8Array] {
   const out = hkdf(rk, concat(dhOut, kemSs), INFO_RATCHET, 64);
@@ -464,7 +464,7 @@ export function decryptJson(r: Ratchet, boxB64: string): { t: string; [k: string
   return message as { t: string };
 }
 
-// ---- push payloads (SPEC §6.6)
+// ---- push payloads
 
 export interface SealedPush {
   v: number;

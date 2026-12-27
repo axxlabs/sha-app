@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Feedback (SPEC §7.4.80, §7.7): the problem report, in a pane of its own from the menu. The menu shows it only
-// while the gateway takes reports: the sync says `reports` (SPEC §7.7.11).
+// Feedback: the problem report, in a pane of its own from the menu. The menu shows it only
+// while the gateway takes reports: the sync says `reports`.
 import { APP_VERSION, type Client } from "./client";
 import { BUILD, ICONS, OFF_ON, action, h, icon, line, openSheet, row, words } from "./dom";
 import { OFFLINE } from "./models";
@@ -18,7 +18,7 @@ const REPORT_ERRORS: Record<string, string> = {
   gateway_unreachable: "Gateway unreachable. Try again.",
 };
 
-/** Report a problem (SPEC §7.7): preview the exact text from the computer, then send it on request. */
+/** Report a problem: preview the exact text from the computer, then send it on request. */
 function reportView(client: Client) {
   const note = h("textarea", { rows: "3", maxlength: "2000", placeholder: "What went wrong? (optional)", "aria-label": "What went wrong" }) as HTMLTextAreaElement;
   const count = h("select", { "aria-label": "How many of the latest messages to include" }) as HTMLSelectElement;

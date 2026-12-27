@@ -1,4 +1,4 @@
-# The sha app's own origins (SPEC §7.4, §10.2): static files only, with real security headers. No access log.
+# The sha app's own origins: static files only, with real security headers. No access log.
 # SHA_SITES serves the release channel (/srv), SHA_STAGING_SITES the staging one (/srv-staging), SHA_STABLE_SITES
 # the stable one (/srv-stable); each is its own origin, so their service workers and storage never mix.
 (app) {

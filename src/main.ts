@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// The sha app (SPEC §7.4): your topics with your own computer, one open at a time, end-to-end encrypted.
+// The sha app: your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
 import { APP_RELEASE, APP_VERSION, Client, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
@@ -49,7 +49,7 @@ fullScreenSideways();
 const isImage = (img: { mime?: string; b64?: string } | undefined): img is { mime: string; b64: string } =>
   !!img && /^image\/(png|jpeg|webp)$/.test(img.mime ?? "");
 
-// A photo for sha (SPEC §7.4): at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
+// A photo for sha: at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
 // location and other metadata; smaller again if it's still over ~900 kB.
 async function shrinkPhoto(file: File): Promise<Photo> {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -160,7 +160,7 @@ async function pairingScreen(store: Store): Promise<void> {
         )
       : "";
   const existing = await store.get<Identity>("identity");
-  // A link for a different computer than the one this device is paired with (SPEC §6.4).
+  // A link for a different computer than the one this device is paired with.
   const different = !!existing && (existing.fp ? existing.fp !== data.fp : existing.gw !== data.gw || existing.home !== data.home);
   const confirmInput = h("input", { type: "text", maxlength: "60", "aria-label": "Type the computer's name to confirm" }) as HTMLInputElement;
   const button = h("button", { class: "primary", type: "button" }, `Pair with ${data.home} as ${data.name}`);
@@ -237,7 +237,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     draftTimer = setTimeout(() => void store.put("drafts", drafts), 400);
   }
 
-  // One tab at a time uses the ratchet (SPEC §6.3).
+  // One tab at a time uses the ratchet.
   if ("locks" in navigator) {
     const got = await new Promise<boolean>((resolve) => {
       void navigator.locks.request("sha-session", { ifAvailable: true }, (lock) => {
@@ -252,7 +252,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   }
 
   // The state of the computer: the wordmark's dot. Its tip: the computer's name and state, the encryption, the
-  // live load of the computer (SPEC §7.4.43), and what the model server holds (SPEC §7.4.129-135).
+  // live load of the computer, and what the model server holds.
   const statusBox = mark();
   statusBox.classList.add("status");
   statusBox.prepend(h("span", { class: "mark-dot", "aria-hidden": "true" }, icon(ICONS.unlinked), h("i"), h("i"), h("i")));
@@ -270,19 +270,19 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     statusBox.setAttribute("aria-label", [`sha: ${statusWords}`, unreadWords, ...loadLines].filter(Boolean).join("; "));
   };
   statusTip();
-  // One menu button, top right at each width (SPEC §7.4.48): Filter, Browser, Security, Prompt, Memory, Feedback, Settings.
-  // Feedback only while the gateway takes problem reports, which each sync says (SPEC §7.7.11).
+  // One menu button, top right at each width: Filter, Browser, Security, Prompt, Memory, Feedback, Settings.
+  // Feedback only while the gateway takes problem reports, which each sync says.
   const topMenu = makeTopMenu();
   const { filter: filterItem, browser: browserBtn, security: securityBtn, prompt: promptBtn, memory: memoryBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
-  // The open topic's title is the page's title (SPEC §7.4): a press goes back to the list. A dot on it while a
+  // The open topic's title is the page's title: a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
   const pageTitleText = h("span", { class: "t" });
   const pageTitle = h("button", { class: "page-title", type: "button" }, icon(ICONS.back), pageTitleText);
   pageTitle.onclick = () => view.open(null);
   const pageHead = h("div", { class: "page-head", hidden: "", "data-still": "" }, pageTitle);
   const banner = h("div", { class: "banner", hidden: "" });
-  // The computer's release against the gateway's and this app's (version.ts): in version-mismatch mode
-  // (SPEC §3.9, §7.4), a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
+  // The computer's release against the gateway's and this app's (version.ts): in version-mismatch mode,
+  // a screen in the chat's place. Its Reload, when this app is the one behind, fetches the
   // newest build first: the service worker checks for a new sw.js, which takes over at once (sw.ts skipWaiting).
   const versionUi = versionPane(APP_RELEASE, () => {
     const update = "serviceWorker" in navigator ? navigator.serviceWorker.getRegistration().then((r) => r?.update()) : Promise.resolve();
@@ -367,11 +367,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // Above the message box's line, however tall the box grows (2026-12-01: the line crossed the hint).
   if (typeof ResizeObserver !== "undefined")
     new ResizeObserver(() => document.documentElement.style.setProperty("--composer-h", `${footer.offsetHeight}px`)).observe(footer);
-  // Safari deletes a non-installed site's storage after 7 days without a visit, and the pairing with it (SPEC §9.2).
+  // Safari deletes a non-installed site's storage after 7 days without a visit, and the pairing with it.
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const installHint = h("div", { class: "banner" }, "Safari may delete this pairing after 7 days without a visit. To keep sha on your Home Screen, add it (Share → Add to Home Screen) and pair it again there: it keeps its own data, so this pairing isn't in it.");
   installHint.hidden = !ios || installedApp();
-  // The topic filter (SPEC §7.4.51-53): only the topics whose content matches, each with its count. This device
+  // The topic filter: only the topics whose content matches, each with its count. This device
   // answers at once from what it keeps; the computer then answers from the whole history.
   const filterBox = h("input", { type: "search", class: "filter", placeholder: "Filter topics", "aria-label": "Filter topics", autocapitalize: "off", spellcheck: "false" }) as HTMLInputElement;
   // Its words marked where they show, and ▲ ▼ from one to the next, as a browser's find bar (find.ts).
@@ -474,8 +474,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     keysHint,
   );
 
-  const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (SPEC §6.6: sent again at each sync)
-  let historyStart = 1; // the first message the computer still holds (SPEC §3.8.10-15)
+  const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (sent again at each sync)
+  let historyStart = 1; // the first message the computer still holds
   const strips = new Map<number, ScheduleStrip>();
   const wholeTopics = new Set<number>();
   const askingTopics = new Set<number>();
@@ -491,7 +491,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     scroller,
     frame: (fn) => void client.handled().then(() => requestAnimationFrame(fn)),
     working,
-    // A run that waits for a slot of the model or for the browser says so (SPEC §3.3).
+    // A run that waits for a slot of the model or for the browser says so.
     workingWords: (waits, doing) => workingBox.words(waits, doing),
     messageBox: (n) => messageBoxOf(n).el,
     footer,
@@ -506,7 +506,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       return strip.el;
     },
     page(title, elsewhere, mark) {
-      // The page's title: the open topic's (SPEC §7.4); none on the list.
+      // The page's title: the open topic's; none on the list.
       app.classList.toggle("in-topic", title !== null);
       pageHead.hidden = title === null;
       for (const x of [...pageHead.children]) if (x !== pageTitle && x !== mark) x.remove();
@@ -555,7 +555,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     news: tabDot,
     handled: () => client.handled(),
-    // Each topic's run, as the computer says it (SPEC §3.3): Stop follows it.
+    // Each topic's run, as the computer says it: Stop follows it.
     drawn: () => {
       if (openedSlate) slate.off();
       openedSlate = false;
@@ -570,13 +570,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
 
   const toBottom = view.toBottom;
 
-  /** Live diagnostics only while the app is on screen (SPEC §7.4): each reading is a saved step of the device's
+  /** Live diagnostics only while the app is on screen: each reading is a saved step of the device's
    * encryption on the computer, so a hidden app asks for none. */
   function watchStats(): void {
     if (client?.computer) void client.send({ t: "stats_watch", on: document.visibilityState === "visible" });
   }
-  let records: ReturnType<typeof runRecords> | null = null; // each run's full record (SPEC §7.4.37-39); made with the client
-  // The person's connected accounts, shown as labels in replies (SPEC §7.4.6-9); asked once online.
+  let records: ReturnType<typeof runRecords> | null = null; // each run's full record; made with the client
+  // The person's connected accounts, shown as labels in replies; asked once online.
   let accounts: string[] = [];
   let askedAccounts = false;
   function relabel(list: string[]): void {
@@ -600,23 +600,23 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       fitTables(el);
       const img = it.image as { mime?: string; b64?: string } | undefined;
       if (isImage(img)) el.append(picture(img, "Image"));
-      // When it came, at its foot (SPEC §7.4): the open topic's line no longer says it.
+      // When it came, at its foot: the open topic's line no longer says it.
       if (text.trim() || img) el.append(h("time", { class: "msg-time" }, stamp(it.ts)));
-      // What a request did shows as its ✓ lines, where it happened, and its record's row after them (SPEC §7.4.34-37).
+      // What a request did shows as its ✓ lines, where it happened, and its record's row after them.
       return text.trim() || img ? el : null;
     }
     if (it.t === "approval") return approvalCard(it);
-    // A run's record (SPEC §7.4.37, §7.4.345): its row, which the view puts after each group of the run's action
+    // A run's record: its row, which the view puts after each group of the run's action
     // lines; the item at the run's end brings its numbers.
     if (it.t === "steps") {
       if (!records || typeof it.task !== "string" || !it.task) return null;
       const sent = typeof it.steps === "number" ? { steps: it.steps, calls: typeof it.calls === "number" ? it.calls : 0 } : undefined;
       return records.row(it.seq, it.task, sent);
     }
-    // One thing a request did, where it happened (SPEC §7.4.34-36): the computer's line, not the model's.
+    // One thing a request did, where it happened: the computer's line, not the model's.
     // A for_each's line is updated in place and holds its items' lines (`view.ts`).
     if (it.t === "act") return actNode(it);
-    // The harness telling the person something about the topic (SPEC §4.1, §6.5 `note`): older messages left
+    // The harness telling the person something about the topic: older messages left
     // sha's view. A divider where it happened, the computer's words.
     if (it.t === "note" && typeof it.text === "string") return h("div", { class: "note", role: "note" }, it.text);
     return null; // not shown
@@ -642,14 +642,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     });
     const stateEl = h("div", { class: "state" });
     const actions = h("div", { class: "actions" });
-    // The computer sends each card's icon (SPEC §6.5); a card from an older computer has none.
+    // The computer sends each card's icon; a card from an older computer has none.
     const icon = typeof it.icon === "string" && it.icon.length <= 8 ? it.icon : "✋";
-    // No frame: a line above and a line below (SPEC §7.4). Its question as a small heading, "Why sha asks" beside it.
+    // No frame: a line above and a line below. Its question as a small heading, "Why sha asks" beside it.
     const head = h("div", { class: "card-head" }, h("h3", {}, `${icon} ${String(it.title)}`));
     const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, head);
-    // Why this card is shown, as the computer's code decided it (SPEC §5.2, §7.4): the button's tip (dom.ts tip),
+    // Why this card is shown, as the computer's code decided it: the button's tip (dom.ts tip),
     // shown on hover and kept open by a click or tap (phones have no hover); a second tap, a tap elsewhere or Escape
-    // closes it (SPEC §7.4.125-127).
+    // closes it.
     const why = typeof it.why === "string" ? it.why.trim() : "";
     if (why) head.append(infoPopup(why, "Why sha asks"));
     card.append(actions, stateEl);
@@ -665,7 +665,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (!answered) waits(false, why || REFUSED);
     };
     decline.onclick = () => void reply({ decision: "decline" });
-    // A hand-over (SPEC §5.8): one item; the page is in the Browser panel. Its first button opens the panel and
+    // A hand-over: one item; the page is in the Browser panel. Its first button opens the panel and
     // sends nothing, Done there approves it, its last declines.
     if (it.kind === "handover") {
       actions.append(browserLink(buttons[0] ?? "Open browser"), decline);
@@ -673,13 +673,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     }
     const img = it.image as { mime?: string; b64?: string } | undefined;
     if (isImage(img) && it.kind !== "action" && it.kind !== "browser") actions.before(picture(img, "Photo"));
-    // "Always allow for this topic" (SPEC §4.1, §5.3): on every action card; ticked, the same action isn't asked
+    // "Always allow for this topic": on every action card; ticked, the same action isn't asked
     // again in this topic, its wakeups included, until it's done.
     const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
     // `always_for`: what it covers, named on it (an open card's site: every address on it).
     const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
     actions.before(dl);
-    // A card has two answers, approve or decline (SPEC §5.3).
+    // A card has two answers, approve or decline.
     const choices = Array.isArray(it.choices) ? (it.choices as unknown[]).filter((c): c is string => typeof c === "string") : [];
     if (choices.length) {
       actions.append(
@@ -729,7 +729,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
 
   // The send button turns into Stop while sha works in the open topic (never in another one, nor in the bar for a
   // new topic), but only from 1.5 s after the last send, so a double tap
-  // or a second tap on Send never cancels the message just sent (SPEC §7.4).
+  // or a second tap on Send never cancels the message just sent.
   const STOP_GRACE = 1500;
   let lastSend = 0;
   const showStop = () => shownMessageBox().showStop();
@@ -744,14 +744,14 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     item(it) {
       // Drawn on the next frame; it follows only if the chat is at its end (view.ts draw): reading up, or another
       // topic, nothing moves (2026-11-29). "Working" comes only from the computer (each topic's run state),
-      // never guessed from what arrives (SPEC §3.3).
+      // never guessed from what arrives.
       view.add([it]);
     },
     waiting(queued) {
       view.waitingMessages(queued);
     },
     alert(a) {
-      // A pop-up, never a chat item (SPEC §7.4): shown once while open, gone for this device when closed.
+      // A pop-up, never a chat item: shown once while open, gone for this device when closed.
       if (a.kind !== "device_paired" || alertsOpen.has(a.id)) return;
       alertsOpen.add(a.id);
       void ask("A new device was paired. Not expected? Remove it in Devices.", "Devices", false, "OK").then((go) => {
@@ -764,8 +764,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       wrongVersion = state.kind === "wrong";
       const appBehind = state.kind === "wrong" && state.behind === "app";
       app.classList.toggle("wrong-version", wrongVersion); // only the header and the screen show (style.css)
-      // This app behind the computer: nothing works, so no menu, pane or pop-up stays open (SPEC §7.4).
-      if (wrongVersion) browserUi?.shut(); // the computer serves no page now (SPEC §3.9)
+      // This app behind the computer: nothing works, so no menu, pane or pop-up stays open.
+      if (wrongVersion) browserUi?.shut(); // the computer serves no page now
       if (appBehind && !app.classList.contains("app-behind")) {
         topMenu.show(false);
         closePanes();
@@ -913,11 +913,11 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   }, 30_000);
 
   // cached messages first
-  // The device keeps the last 5 days (SPEC §7.5); older messages come from the computer on scroll.
+  // The device keeps the last 5 days; older messages come from the computer on scroll.
   const cached = await store.items();
   await pruneCache(store, settings);
   await store.dropTopicless();
-  // The computer's list of topics as the last sync had it: what shows until the next one (SPEC §6.6).
+  // The computer's list of topics as the last sync had it: what shows until the next one.
   const snap = await store.get<Snapshot>("topics");
   if (snap && Array.isArray(snap.list)) view.topics(snap.list, typeof snap.at === "number" ? snap.at : 0);
   view.add(cached.filter((it) => store.holds(it.seq)));
@@ -1083,7 +1083,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   });
 
   // Settings, Prompt, Security and Feedback share the side pane: each button toggles its own, and opening one closes the
-  // other. The Browser panel is one of them too: one side thing at a time (SPEC §7.4).
+  // other. The Browser panel is one of them too: one side thing at a time.
   let settingsUi: SettingsUi | null = null;
   let promptUi: PromptUi | null = null;
   let memoryUi: MemoryUi | null = null;

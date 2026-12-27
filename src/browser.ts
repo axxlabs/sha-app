@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The Browser panel (SPEC §5.8, §7.4 "Browser panel"): the page of the person's own browser on their computer, as
+// The Browser panel: the page of the person's own browser on their computer, as
 // images, while the panel is open and the app on screen. A sheet or the pane, as the other items of the menu. Each
 // image is acknowledged once drawn: the computer sends the next only then. Nothing is kept.
 // While the computer says `control` (a hand-over, or no run in the account) the person's pointer and keys go to
@@ -23,7 +23,7 @@ const SAYS: Record<BrowserState["status"], string> = {
   blocked: "This page is not shown.",
 };
 
-// The protocol's limits (SPEC §6.5 "Browser frames"): one `browser_input` per 150 ms, 64 events, 16,000 bytes.
+// The protocol's limits: one `browser_input` per 150 ms, 64 events, 16,000 bytes.
 const EVERY = 150;
 const MAX_EV = 64;
 const MAX_BYTES = 16_000;
@@ -33,7 +33,7 @@ const MAX_TEXT = 2000;
 const KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Space"]);
 const LETTERS = /^[acxzy]$/i;
 const SENTINEL = "."; // the sink's only character: a phone keyboard's Backspace shows as the value going empty
-// Touch (SPEC §7.4): a finger that moves this far within PRESS_MS scrolls; one held still that long presses.
+// Touch: a finger that moves this far within PRESS_MS scrolls; one held still that long presses.
 const SLOP = 8;
 const PRESS_MS = 250;
 const MAX_ZOOM = 4;
@@ -61,7 +61,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const ok = h("button", { class: "primary", type: "button" }, "OK");
   const cancel = h("button", { type: "button" }, "Cancel");
   const ask = h("div", { class: "browser-ask", role: "alertdialog", hidden: "" }, askText, askField, h("div", { class: "actions" }, ok, cancel));
-  // The key sink (SPEC §7.4): one hidden password field, never in a form, so the phone's keyboard neither predicts,
+  // The key sink: one hidden password field, never in a form, so the phone's keyboard neither predicts,
   // learns nor offers to save what's typed, and a dead key's letter arrives composed, as text.
   const sink = h("input", { class: "browser-sink", type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Type into the page" }) as HTMLInputElement;
   sink.value = SENTINEL;
@@ -304,7 +304,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     e.preventDefault();
     answer(e.key === "Enter");
   });
-  // Done ends the hand-over (SPEC §5.8): its card approved, from here.
+  // Done ends the hand-over: its card approved, from here.
   done.onclick = () => {
     if (state?.handover) void client.send({ t: "approval_reply", id: state.handover, decision: "approve" });
   };

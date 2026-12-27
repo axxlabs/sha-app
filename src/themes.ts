@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// The look (SPEC §7.4): one colour from the slider (hue.ts), an appearance and a text size. The colour's palette, for
+// The look: one colour from the slider (hue.ts), an appearance and a text size. The colour's palette, for
 // light and for dark, goes on the page as CSS variables (style.css picks the one the appearance shows).
 
 import { STOPS, nearestStop, palette, stopOf } from "./hue";
@@ -36,7 +36,7 @@ export const APPEARANCES: { id: Appearance; name: string }[] = [
   { id: "dark", name: "Dark" },
 ];
 
-/** Text size (SPEC §7.4): Large is the first design's; each step down is about 1 pt smaller. */
+/** Text size: Large is the first design's; each step down is about 1 pt smaller. */
 export type TextSize = "small" | "normal" | "large";
 export const SIZES: { id: TextSize; name: string }[] = [
   { id: "small", name: "Small" },

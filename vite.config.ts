@@ -13,7 +13,7 @@ function build(): string {
   }
 }
 
-// Strict Content-Security-Policy in built pages only (SPEC §7.4): scripts and styles from this origin, nothing
+// Strict Content-Security-Policy in built pages only: scripts and styles from this origin, nothing
 // third-party, connections only to gateways.
 const CSP = [
   "default-src 'self'",
@@ -37,13 +37,13 @@ const csp: Plugin = {
   },
 };
 
-// Development on the LAN (SHA_DEV_LAN=1, SPEC §7.6): https with a self-signed certificate, and /v1/device
+// Development on the LAN (SHA_DEV_LAN=1): https with a self-signed certificate, and /v1/device
 // forwarded to the local gateway, which stays on 127.0.0.1.
 const lan = process.env.SHA_DEV_LAN === "1";
 
 export default defineConfig({
   plugins: [csp, ...(lan ? [basicSsl()] : [])],
-  // SHA_RELEASE: the release number, set by deploy/update.sh when it builds a release-N tag (SPEC §10.2).
+  // SHA_RELEASE: the release number, set by deploy/update.sh when it builds a release-N tag.
   define: { __BUILD__: JSON.stringify(build()), __RELEASE__: JSON.stringify(process.env.SHA_RELEASE ?? "") },
   build: { target: "es2022", sourcemap: false, assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   server: {

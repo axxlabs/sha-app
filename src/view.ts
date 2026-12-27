@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The chat view (SPEC §4.1, §7.4). `items` is the only state; draw() derives everything shown from it: with no
+// The chat view. `items` is the only state; draw() derives everything shown from it: with no
 // topic open, the 30 newest topics, oldest to newest by their last message, then Needs
-// input, one line each; with a topic open, that topic alone, as a page, with the composer at its end (SPEC §7.4.6, §7.4.17). Each item's element is made once and kept, so a card keeps what's
+// input, one line each; with a topic open, that topic alone, as a page, with the composer at its end. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
 import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
@@ -17,7 +17,7 @@ import type { LiveContext, TokenRow } from "./client";
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
   scroller: HTMLElement; // what scrolls
-  working: HTMLElement; // the working line ("Thinking…", working.ts), in the topic that has a run working (SPEC §3.3)
+  working: HTMLElement; // the working line ("Thinking…", working.ts), in the topic that has a run working
   workingWords?(waits: string, doing: string): void; // its words: working, what the run waits for, or its running line
   messageBox(n: number): HTMLElement;
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
@@ -25,20 +25,20 @@ export interface ViewDeps {
   runRow?(it: Item, group: number): HTMLElement | null;
   resolve(it: Item, state: string, el: HTMLElement): void; // show a card's answer on its element
   strip?(n: number, s: Schedule, running: boolean): HTMLElement;
-  remove?(n: number): void; // the open topic's Delete topic (SPEC §4.1)
-  welcome?: HTMLElement; // what sha is, while there are no topics yet (SPEC §7.4): the app's words, not a message
+  remove?(n: number): void; // the open topic's Delete topic
+  welcome?: HTMLElement; // what sha is, while there are no topics yet: the app's words, not a message
   opened?(n: number | null, started?: boolean): void;
   /** Drawn: the open topic's title, the page's title (null: the list shows), and whether a different topic needs
    * input or has something new, which the list would show but doesn't while a topic is open. */
   page?(title: string | null, elsewhere: boolean, mark: HTMLElement | null): void;
   mark?(topic: number, marked: boolean): void;
   frame?: (fn: () => void) => void; // requestAnimationFrame (tests: run now)
-  see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer (SPEC §4.1.25-28)
+  see?(topic: number, seq: number): void; // the person saw topic up to seq here: tell the computer
   news?(any: boolean): void; // whether any topic has something the person hasn't seen (the tab's icon)
   handled?(): Promise<void>;
   gone?(topic: number): void;
   looking?(): boolean; // the person is looking at the app (tests: always)
-  reply?(topic: number, text: string): void; // a reply link tapped: sent as the person's message (SPEC §7.4.30-33)
+  reply?(topic: number, text: string): void; // a reply link tapped: sent as the person's message
   drawn?(): void; // drawn again: the filter's ▲ ▼ count again (find.ts)
 }
 
@@ -47,7 +47,7 @@ export function fold(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-/** The prompt bar's parts, in the person's words (SPEC §7.4). */
+/** The prompt bar's parts, in the person's words. */
 export const PART_NAMES: Record<string, string> = {
   system: "System prompt",
   tools: "Tool definitions",
@@ -62,9 +62,9 @@ export function cacheHit(c: { cached?: number; new?: number } | undefined): numb
   return Math.round((100 * c.cached) / (c.cached + c.new));
 }
 
-/** The context bar's tip (SPEC §7.4.40-42): the total and every part of the window, then, from a task's
+/** The context bar's tip: the total and every part of the window, then, from a task's
  * latest model call, its cache, speeds, step and the sub-task running. `stored`: the topic's
- * latest request, its last call's cache, for when no call came since the computer started (SPEC §7.4.128). */
+ * latest request, its last call's cache, for when no call came since the computer started. */
 export function barLines(size: number, parts: [string, number][], c?: LiveContext, stored?: PromptMix, usage?: TokenRow[]): string[] {
   const total = parts.length ? parts.reduce((s, [, n]) => s + n, 0) : (c?.tokens ?? 0);
   const pct = (n: number) => `${((100 * n) / size).toFixed(n && (100 * n) / size < 1 ? 1 : 0)}%`;
@@ -72,7 +72,7 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
     `Context: ${total.toLocaleString()} of ${size.toLocaleString()} tokens (${pct(total)})`,
     ...parts.map(([kind, n]) => `${PART_NAMES[kind] ?? kind}: ${n.toLocaleString()} (${pct(n)})`),
   ];
-  const call = c ?? stored; // no call since the computer started: the one kept with the topic (SPEC §7.4.128)
+  const call = c ?? stored; // no call since the computer started: the one kept with the topic
   const hit = cacheHit(call);
   if (hit !== null) out.push(`Last call: cached ${call!.cached!.toLocaleString()}, new ${call!.new!.toLocaleString()} (${hit}% hit)`);
   const said = (v?: number) => (v === undefined ? "not reported" : v.toLocaleString());
@@ -99,7 +99,7 @@ export function itemText(it: Item): string {
 
 /** What a line says and whether its call worked: `failed` from the computer. Its words end in " (didn't work)"
  * for apps from before the flag; with the flag, the glyph says it and the words don't. `why`: why it didn't work,
- * in a few words (SPEC §7.4.122-124); "" from a computer before it. `running`: its call hasn't ended. */
+ * in a few words; "" from a computer before it. `running`: its call hasn't ended. */
 export type ActState = { text: string; failed: boolean; why: string; running: boolean };
 const DIDNT_WORK = " (didn't work)";
 const UNFINISHED = "Didn't finish";
@@ -134,7 +134,7 @@ function showAct(el: HTMLElement, s: ActState): void {
   } else untip(words);
 }
 
-/** One thing a request did (SPEC §7.4.34-36): the computer's line, a glyph and its words. A line with an
+/** One thing a request did: the computer's line, a glyph and its words. A line with an
  * id (a `for_each`'s) is updated in place by its `act_state` items and holds its items' lines under it. */
 export function actNode(it: Item): HTMLElement | null {
   if (typeof it.text !== "string") return null;
@@ -177,10 +177,10 @@ export function chatView(d: ViewDeps) {
   const removers = new Map<number, HTMLElement>(); // each open topic's Delete topic button
   const markers = new Map<number, HTMLButtonElement>();
   const answered = new Set<number>(); // cards already shown as answered
-  const synced = new Map<number, TopicMeta>(); // the sync's list of topics (SPEC §6.5)
-  const lives = new Map<number, LiveContext>(); // each topic's latest model call, from the computer (SPEC §7.4)
+  const synced = new Map<number, TopicMeta>(); // the sync's list of topics
+  const lives = new Map<number, LiveContext>(); // each topic's latest model call, from the computer
   const usages = new Map<number, TokenRow[]>();
-  let syncedAt = 0; // the last item it was made at: a cached `topic` item up to it never beats it (SPEC §6.6)
+  let syncedAt = 0; // the last item it was made at: a cached `topic` item up to it never beats it
   const frame = d.frame ?? ((fn: () => void) => requestAnimationFrame(fn));
   let open: number | null = null;
   let queued = false;
@@ -196,8 +196,8 @@ export function chatView(d: ViewDeps) {
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
-  // goes there; it turns into ↓ new while the open topic has something the person hasn't seen (SPEC §4.1.25-28,
-  // 2026-11-30). Another topic's news never turns it.
+  // goes there; it turns into ↓ new while the open topic has something the person hasn't seen
+  // (2026-11-30). Another topic's news never turns it.
   const newBelow = document.createElement("button");
   newBelow.type = "button";
   newBelow.className = "new-below";
@@ -226,7 +226,7 @@ export function chatView(d: ViewDeps) {
   }
   document.body.append(newBelow);
 
-  // Bottom first (SPEC §7.4.46-47, 2026-12-06): at the bottom, the chat stays there as anything grows;
+  // Bottom first (2026-12-06): at the bottom, the chat stays there as anything grows;
   // anywhere else, what's on screen stays put (stick.ts).
   const stick = bottomStick(d.scroller, d.col, { fit: "bottom" });
   const atBottom = () => stick.pinned();
@@ -360,7 +360,7 @@ export function chatView(d: ViewDeps) {
   let listed: Topic[] = []; // the topics as last drawn
   let order: number[] = []; // their numbers in the order on screen (Needs input last)
 
-  /** sha works in topic t: it has a run that doesn't wait for the person (SPEC §3.3: the computer says so). */
+  /** sha works in topic t: it has a run that doesn't wait for the person (the computer says so). */
   const works = (t: Topic) => !!t.run && t.run.waits !== "card";
 
   function glyphOf(t: Topic): { kind: string; words: string } {
@@ -378,7 +378,7 @@ export function chatView(d: ViewDeps) {
     return [0, 1, 2].map((i) => Object.assign(document.createElement("i"), { style: `animation-delay: ${i * 300 - at}ms` }));
   }
 
-  // The topic filter (SPEC §7.4.51-53): topic → how many of its items match; null when not filtering.
+  // The topic filter: topic → how many of its items match; null when not filtering.
   let matches: Map<number, number> | null = null;
   let query = ""; // its phrase, marked in the titles and the open topic's messages (find.ts)
 
@@ -481,7 +481,7 @@ export function chatView(d: ViewDeps) {
     return t.schedule && d.strip ? d.strip(t.n, t.schedule, !!t.run) : null;
   }
 
-  /** An item's line under its `for_each` line (SPEC §7.4.34-36), in order. */
+  /** An item's line under its `for_each` line, in order. */
   function nest(line: HTMLElement, node: HTMLElement): void {
     let subs = line.querySelector<HTMLElement>(":scope > .act-subs");
     if (!subs) {
@@ -500,14 +500,14 @@ export function chatView(d: ViewDeps) {
       el.className = "topic-box";
       boxes.set(t.n, el);
     }
-    // The title is the page's title, in the header (SPEC §7.4): the page starts with Delete topic.
+    // The title is the page's title, in the header: the page starts with Delete topic.
     const want: Node[] = [];
     if (d.remove && t.n) want.push(remover(t.n));
     // The strip is at the end, over the message box, always (2026-11-30: "move the scheduled poll stick to
     // bottom... let's be bottom centric"): an opened topic shows its end.
     const strip = stripFor(t);
     const actLines = new Map<string, HTMLElement>(); // the for_each lines drawn so far, by id
-    // A run's row (SPEC §7.4.37, §7.4.345) ends each group of its action lines, or shows where it starts if it has
+    // A run's row ends each group of its action lines, or shows where it starts if it has
     // none: its `steps` item comes first, and the next run's ends it.
     let run: { it: Item; el: HTMLElement; at: number; groups: number } | null = null;
     let inGroup = false;
@@ -648,7 +648,7 @@ export function chatView(d: ViewDeps) {
     return out;
   }
 
-  /** The prompt bar (SPEC §7.4.40-42): 2 px under the open topic's message box, its last line; its full width the
+  /** The prompt bar: 2 px under the open topic's message box, its last line; its full width the
    * model's window, filled by what the topic's latest model call held, one colour per part. No label: the numbers,
    * the share of the call's prompt found in the cache among them, are its name and its tip. Live while a task runs
    * (`context`, each model call); else what its latest request held. Updated in place, so an open tip follows. */
@@ -668,7 +668,7 @@ export function chatView(d: ViewDeps) {
       el.append(bar);
       bars.set(t.n, (b = { el, bar }));
     }
-    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt, usages.get(t.n))].join("; "); // its number first (SPEC §7.4)
+    const full = [...(t.n ? [`Topic ${t.n}`] : []), ...barLines(size, parts, c, t.prompt, usages.get(t.n))].join("; "); // its number first
     tip(b.el, barTip(t.n, size, parts, c, t.prompt, usages.get(t.n))); // drawn, wherever on the bar it's hovered or tapped
     b.el.setAttribute("aria-label", full);
     const segs = parts.length ? parts : [["request", c?.tokens ?? 0] as [string, number]];
@@ -747,7 +747,7 @@ export function chatView(d: ViewDeps) {
     const want: Node[] = [];
     const shownGroups = groups(list);
     order = shownGroups.flatMap((g) => g.topics.map((x) => x.n)).filter((n) => n > 0);
-    // One topic open: it alone, as a page (SPEC §7.4.6, §7.4.17); the list does not show.
+    // One topic open: it alone, as a page; the list does not show.
     const page = open === null ? undefined : every.find((x) => x.n === open);
     const listTops = shownPage === false && !page ? new Map([...d.col.children].map((el) => [el, el.getBoundingClientRect().top])) : null;
     const pageBox = page && shownTopic === page.n ? boxes.get(page.n) : undefined;
@@ -854,7 +854,7 @@ export function chatView(d: ViewDeps) {
     atBottom,
     /** The topics' numbers in the order on screen (Alt+↑/↓). */
     order: () => order,
-    /** Topic n's run, as the computer said it (SPEC §3.3); undefined: nothing runs there. */
+    /** Topic n's run, as the computer said it; undefined: nothing runs there. */
     runOf: (n: number | null) => (n === null ? undefined : listed.find((x) => x.n === n)?.run),
     titleOf: (n: number) => listed.find((x) => x.n === n)?.title ?? "",
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
@@ -865,8 +865,7 @@ export function chatView(d: ViewDeps) {
     open(n: number | null): void {
       setOpen(n);
     },
-    /** The sync's list of topics, made at item `at`: their titles and states, whatever the device keeps (SPEC §4.1,
-     * §6.6). */
+    /** The sync's list of topics, made at item `at`: their titles and states, whatever the device keeps. */
     topics(list: TopicMeta[], at = 0): void {
       synced.clear(); // the whole list, as the computer has it now
       syncedAt = at;
@@ -886,7 +885,7 @@ export function chatView(d: ViewDeps) {
         if (items.has(it.seq)) continue;
         items.set(it.seq, it);
         if (it.t === "topic" && it.state === "deleted" && typeof it.topic === "number") {
-          // The person deleted it, here or on another device: its items go (SPEC §4.1).
+          // The person deleted it, here or on another device: its items go.
           for (const [seq, x] of items) {
             if (x.topic !== it.topic || x.t === "topic") continue;
             items.delete(seq);
@@ -930,7 +929,7 @@ export function chatView(d: ViewDeps) {
       seenHere.set(n, seq);
       invalidate();
     },
-    /** Show only these topics, each with its count of matching items (SPEC §7.4.51-53); null: all. */
+    /** Show only these topics, each with its count of matching items; null: all. */
     filter(m: Map<number, number> | null, q = ""): void {
       matches = m;
       const was = query;
@@ -950,7 +949,7 @@ export function chatView(d: ViewDeps) {
       for (const t of listed) if (!out.has(t.n) && has(t.title)) out.set(t.n, 0);
       return out;
     },
-    /** A topic's latest model call (SPEC §7.4.40-42): its bar follows, mid-task too. */
+    /** A topic's latest model call: its bar follows, mid-task too. */
     context(c: LiveContext): void {
       lives.set(c.topic, c);
       if (c.usage) usages.set(c.topic, c.usage);

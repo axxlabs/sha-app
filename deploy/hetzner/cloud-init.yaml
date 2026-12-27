@@ -1,5 +1,5 @@
 #cloud-config
-# The sha app's own server on Hetzner Cloud (SPEC §7.4), separate from the gateway's. Used by create.sh; holds
+# The sha app's own server on Hetzner Cloud, separate from the gateway's. Used by create.sh; holds
 # no secrets. Ubuntu 24.04: an admin user with the operator's SSH key, no root or password login, automatic
 # security updates, Docker; the app is built here from the public repo and served by Caddy.
 users:
@@ -60,7 +60,7 @@ runcmd:
   - systemctl enable --now docker fail2ban
   - install -d -o sha -g sha /opt/sha-app /srv/sha-app /srv/sha-app/releases /srv/sha-app-staging /srv/sha-app-staging/releases /srv/sha-app-stable /srv/sha-app-stable/releases
   - sudo -u sha git clone https://github.com/axxlabs/sha-app /opt/sha-app/src
-  # A copy of the script runs, not the checkout it updates (SPEC 7.4). Reinstall it by hand when it changes.
+  # A copy of the script runs, not the checkout it updates. Reinstall it by hand when it changes.
   - install -m 0755 /opt/sha-app/src/deploy/update.sh /usr/local/bin/sha-app-update
   - install -m 0755 /opt/sha-app/src/deploy/pick-release.sh /usr/local/bin/sha-pick-release
   # The keys tags are checked against, the operator's copies too: the release keys, and the promotion key, which
@@ -71,5 +71,5 @@ runcmd:
   - cd /opt/sha-app/src/deploy && docker compose up -d
   - systemctl daemon-reload
   - systemctl enable --now sha-app-update@release.timer
-  # Staging has no timer (SPEC 7.6): the developer runs scripts/staging.sh (sha-root), which builds one commit.
+  # Staging has no timer: the developer runs scripts/staging.sh, which builds one commit.
   # Stable follows signed stable-N tags, once its gateway runs: `systemctl enable --now sha-app-update@stable.timer`.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The two tips with numbers (SPEC §7.4.42-43, §7.4.129-135): the context bar's and the computer's state. Drawn,
+// The two tips with numbers: the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
 import type { HeatBar, LiveContext, ModelHeld, RemoteUse, Stats, Thermal, TokenRow } from "./client";

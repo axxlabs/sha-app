@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// Safe Markdown for sha's replies (SPEC §7.4): no raw HTML, no remote images (they would leak that you read
+// Safe Markdown for sha's replies: no raw HTML, no remote images (they would leak that you read
 // the message), links only http(s) and mailto, opened without a referrer.
 
 import MarkdownIt from "markdown-it";
@@ -57,7 +57,7 @@ md.core.ruler.push("table_align", (state) => {
   }
 });
 
-// Labels (SPEC §7.4.6-9): every email address in a reply shows as a small tag, not plain text or a mail link;
+// Labels: every email address in a reply shows as a small tag, not plain text or a mail link;
 // the person's own connected accounts in another colour, so "in fe@work.com" stands out from someone else's
 // address. Decided here, from the addresses the computer sent; the model only writes the address.
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
@@ -102,7 +102,7 @@ md.core.ruler.push("email_labels", (state) => {
   }
 });
 
-// The app's own dates (SPEC §7.4.6-9): day headings, message times, as "Wed, 2 of Dec".
+// The app's own dates: day headings, message times, as "Wed, 2 of Dec".
 // A reply's dates show as sha wrote them (its date labels went 2026-11-29).
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

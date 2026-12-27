@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Memory (SPEC §7.4): the knowledge database sha keeps about the person, newest first, to read only. sha adds and
+// Memory: the knowledge database sha keeps about the person, newest first, to read only. sha adds and
 // deletes entries itself; the computer sends the list again after each change, so the open pane follows.
 import type { Client } from "./client";
 import { ICONS, action, ask, h, icon, openSheet, row } from "./dom";

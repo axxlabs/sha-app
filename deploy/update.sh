@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 Axxlabs Limited
-# Build and publish the app for one channel (SPEC §7.4, §10.2), from the public repo:
+# Build and publish the app for one channel, from the public repo:
 #   sha-app-update release                   the newest signed release-N tag above the published one → /srv/sha-app,
 #                                            once the gateway (SHA_GATEWAY) runs it; no signed tag, nothing built
 #   sha-app-update stable                    the newest signed stable-N tag above the published one (release N,
@@ -42,15 +42,15 @@ git fetch -q --tags --prune --prune-tags origin main
 number=""
 ref="origin/main"
 if [[ $channel == main ]]; then
-  # Staging builds only the commit the developer names (scripts/staging.sh, SPEC §7.6), and only one already on main.
+  # Staging builds only the commit the developer names (scripts/staging.sh), and only one already on main.
   [[ $commit_arg =~ ^[0-9a-f]{7,40}$ ]] || { echo "update.sh: main needs the commit to build" >&2; exit 2; }
   git cat-file -e "$commit_arg^{commit}" 2>/dev/null || { echo "update.sh: no commit $commit_arg here" >&2; exit 1; }
   git merge-base --is-ancestor "$commit_arg" origin/main || { echo "update.sh: $commit_arg isn't on main" >&2; exit 1; }
   ref="$commit_arg"
 fi
 if [[ $channel != main ]]; then
-  # The newest release-N (stable: stable-N) tag above the published release, signed by a release key as this repo's release N
-  # (SPEC §10.2), checked against the keys this server was given, never against anything from the repo, by the
+  # The newest release-N (stable: stable-N) tag above the published release, signed by a release key as this repo's release N,
+  # checked against the keys this server was given, never against anything from the repo, by the
   # operator's copy of deploy/pick-release.sh. Nothing newer verifies: nothing built, never main. The published
   # release's number is the -rN at the end of the name `current` points at. A stable-N tag may be signed by the
   # promotion key instead; its release-N is still checked against the release keys alone.
@@ -64,7 +64,7 @@ if [[ $channel != main ]]; then
   [[ -n ${number:-} ]] || exit 0
   ref="$commit_picked"
 fi
-# Deploy order (§10.2): a release's app goes live only once its channel's gateway runs that release or a newer one.
+# Deploy order: a release's app goes live only once its channel's gateway runs that release or a newer one.
 if [[ -n $number ]]; then
   gateway="$(curl -fsS --max-time 10 "$GATEWAY/.well-known/sha-gateway.json" || true)"
   running="$(sed -n 's/.*"version": *"release \([0-9]*\).*/\1/p' <<< "$gateway")"

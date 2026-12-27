@@ -12,7 +12,7 @@ export interface PromptUi {
   prompt(agents: Agent[]): void; // what each agent's model receives, as the computer builds it
 }
 
-/** A part of the prompt as the model receives it, in order (SPEC §7.4). */
+/** A part of the prompt as the model receives it, in order. */
 export interface Part {
   label: string;
   text: string;
@@ -40,7 +40,7 @@ export type Texts = Partial<Record<Key, string>>;
 /** The person's texts from a `rules` frame, each only when it's text. */
 export const textsOf = (msg: Record<string, unknown>): Texts => Object.fromEntries(KEYS.flatMap((k) => (typeof msg[k] === "string" ? [[k, msg[k]]] : [])));
 
-/** Each text's limit: the computer refuses more (SPEC §3.5.20-21). */
+/** Each text's limit: the computer refuses more. */
 export const RULES_CHARS = 2000;
 
 /** One of the person's texts: a title, where it goes, the field, its count and Save. Saved alone, with its own key,

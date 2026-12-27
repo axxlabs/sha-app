@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Each run's full record (SPEC §7.4.37-39): what the model wrote, thought and called, live, with times.
+// Each run's full record: what the model wrote, thought and called, live, with times.
 import { type Client, type FullResultPart, type TraceEvent, traceTime } from "./client";
 import { ICONS, arrange, h, icon, openSheet } from "./dom";
 
@@ -46,7 +46,7 @@ const AGENTS: Record<string, { label: string; result: string }> = {
   delegate: { label: "Sub-task", result: "Result of the sub-task" },
 };
 
-/** A call, in words, where its arguments read badly as JSON (SPEC §7.4.37-39): a for_each's instruction and
+/** A call, in words, where its arguments read badly as JSON: a for_each's instruction and
  * its items, one a line; an agent's mission, or its missions, one a line (an older call's: its mission and its
  * items). Null: its arguments as they are. */
 export function callWords(name: string, raw: unknown): { label: string; text: string } | null {
@@ -71,7 +71,7 @@ function missionsOf(a: Record<string, unknown>): string[] {
   return Array.isArray(a.mission) ? a.mission.map((x) => String(x).trim()).filter(Boolean) : [];
 }
 
-/** A tool row's title, where the call's own row already says what it was given (SPEC §7.4.37-39). Null: the
+/** A tool row's title, where the call's own row already says what it was given. Null: the
  * tool's name, and its arguments shown. */
 function toolTitle(name: string, raw: unknown): string | null {
   const a = argsOf(raw);
@@ -130,7 +130,7 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
   let title = e.kind;
   let meta = "";
   if (e.kind === "model") {
-    // `side`: a question of the computer's own at the end of the prompt (what to keep before a cut, SPEC §4)
+    // `side`: a question of the computer's own at the end of the prompt (what to keep before a cut)
     title = `Model · ${String(e.model ?? "")}${e.side === "notes" ? " · asked what to keep" : ""}`;
     const t = (e.timings ?? {}) as Record<string, number>;
     meta = [
@@ -147,7 +147,7 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
       parts.push(words ? block(words.label, words.text) : block(`Called ${String(c.name ?? "")}`, c.args || "{}"));
     }
   } else if (e.kind === "prompt") {
-    // What the model was given at the request's start (SPEC §7.4.37-39): each part labelled, all collapsed, so
+    // What the model was given at the request's start: each part labelled, all collapsed, so
     // what was in view and what was cut can be seen.
     const msgs = Array.isArray(e.messages) ? (e.messages as { label?: unknown; text?: unknown; chars?: unknown }[]) : [];
     const tools = Array.isArray(e.tools) ? (e.tools as unknown[]).map(String) : [];
@@ -190,7 +190,7 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
 
 type Sub = { n: number; of: number; item: string; word: string; name: string; sub: unknown };
 
-/** A record of a sub-task (SPEC §3.3.32-44): which item of a `for_each` or mission of a list (`word`), of how many;
+/** A record of a sub-task: which item of a `for_each` or mission of a list (`word`), of how many;
  * or a web agent's or a wakeup's (`name`), with its first words as the item. `sub` in it: the sub-task below, at
  * any depth. */
 function subOf(raw: unknown): Sub | null {
@@ -260,7 +260,7 @@ export function recordBody(fulls: FullResults): { el: HTMLElement; show(events: 
   };
 }
 
-/** Steps and calls (SPEC §1.1.14, §7.4.37): a step is one model call of the run, as the context bar counts it; the
+/** Steps and calls: a step is one model call of the run, as the context bar counts it; the
  * computer's own questions (`side`) are not steps; each tool record is one call. */
 export function countOf(events: TraceEvent[]): Counts {
   return { steps: events.filter((e) => e.kind === "model" && !e.side).length, calls: events.filter((e) => e.kind === "tool").length };
@@ -278,12 +278,12 @@ function countWords(c: Counts): string {
 
 const same = (a: TraceEvent, b: TraceEvent) => a.ts === b.ts && a.kind === b.kind && a.name === b.name && a.text === b.text;
 
-/** A run's row (SPEC §7.4.37): "Full record", then the run's own steps and calls (an item's are under its call). */
+/** A run's row: "Full record", then the run's own steps and calls (an item's are under its call). */
 export function rowWords(c: Counts): string {
   return ["Full record", countWords(c)].filter(Boolean).join(" · ");
 }
 
-/** Each run's record (SPEC §7.4.37-39): a row at the end of its action lines, and its full record in a sheet (a
+/** Each run's record: a row at the end of its action lines, and its full record in a sheet (a
  * pane on a wide screen). Its numbers: from the records that came live on this device, else the ones the computer
  * sent with the run's end (a reload, another device). Opened, the sheet asks the computer for the whole record so
  * far, then adds what comes. `beforeOpen`: the other panes close first. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 //
-// Service worker (SPEC §6.6, §7.4): lets the app open offline, and shows notifications. A notification's text
+// Service worker: lets the app open offline, and shows notifications. A notification's text
 // is fixed ("New message from sha") unless the push carries a preview that decrypts and verifies under this
 // device's push key, so a forged push can't put words on the screen. It never shows anything else.
 

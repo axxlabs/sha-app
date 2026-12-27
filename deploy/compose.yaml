@@ -1,7 +1,7 @@
-# The sha app's server (SPEC §7.4, §10.2): Caddy serving what deploy/update.sh built for each channel.
+# The sha app's server: Caddy serving what deploy/update.sh built for each channel.
 services:
   caddy:
-    image: docker.io/library/caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b  # caddy:2, pinned (SPEC §9.2)
+    image: docker.io/library/caddy@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b  # caddy:2, pinned
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// The colour slider (SPEC §7.4): one position makes the whole palette. Position 0 is grey; then the hues as pastels;
+// The colour slider: one position makes the whole palette. Position 0 is grey; then the hues as pastels;
 // then the hues again, saturated. Each palette is computed in OKLCH (even lightness across hues), brought into
 // sRGB by less chroma, and its text colours picked for WCAG AA contrast.
 

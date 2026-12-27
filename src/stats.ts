@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-// Live diagnostics (SPEC §7.4.43): the computer's CPU, memory and GPU, every few seconds while the app is open,
+// Live diagnostics: the computer's CPU, memory and GPU, every few seconds while the app is open,
 // one line each in the tip of the computer's state in the header (main.ts). Each part only when the computer could
 // read it.
 import type { ModelHeld, Stats } from "./client";
