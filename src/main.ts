@@ -218,13 +218,42 @@ function defaultName(): string {
 
 // ---- the chat
 
+function sessionLock(): Promise<void> {
+  return new Promise((held) => {
+    const hold = (options: LockOptions): void => {
+      let granted = false;
+      void navigator.locks
+        .request("sha-session", options, (lock) => {
+          if (!lock) return waitForOtherTab();
+          granted = true;
+          held();
+          return new Promise(() => {});
+        })
+        .catch(() => granted && location.reload());
+    };
+    const waitForOtherTab = (): void => {
+      const queued = new AbortController();
+      const useHere = h("button", { class: "primary", type: "button" }, "Use here");
+      useHere.onclick = () => {
+        queued.abort();
+        hold({ steal: true });
+      };
+      screen(mark(), h("h1", {}, "sha is open in another tab"), h("p", {}, "Use that tab, or use sha here."), useHere);
+      hold({ signal: queued.signal });
+    };
+    hold({ ifAvailable: true });
+  });
+}
+
 async function chat(store: Store, identity: Identity): Promise<void> {
-  const state = await store.get<RatchetState>("ratchet");
-  if (!state) return welcomeScreen(store);
+  if (!(await store.get<RatchetState>("ratchet"))) return welcomeScreen(store);
   // Restored from the back-forward cache (Back, then Forward): its connection is gone, so start fresh.
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
+  if ("locks" in navigator) await sessionLock();
+  const state = await store.get<RatchetState>("ratchet");
+  if (!state) return welcomeScreen(store);
   const ratchet = Ratchet.fromJSON(state);
   const settings: Settings = { ...DEFAULT_SETTINGS, ...((await store.get<Settings>("settings")) ?? {}) };
   // What's typed and not sent, per topic (0: a new topic), kept on this device, encrypted like the rest (2026-11-29).
@@ -235,20 +264,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     else delete drafts[n];
     if (draftTimer) clearTimeout(draftTimer);
     draftTimer = setTimeout(() => void store.put("drafts", drafts), 400);
-  }
-
-  // One tab at a time uses the ratchet.
-  if ("locks" in navigator) {
-    const got = await new Promise<boolean>((resolve) => {
-      void navigator.locks.request("sha-session", { ifAvailable: true }, (lock) => {
-        resolve(!!lock);
-        return lock ? new Promise(() => {}) : undefined;
-      });
-    });
-    if (!got) {
-      screen(mark(), h("h1", {}, "sha is open in another tab"), h("p", {}, "Use that tab, or close it and reload this one."));
-      return;
-    }
   }
 
   // The state of the computer: the wordmark's dot. Its tip: the computer's name and state, the encryption, the
