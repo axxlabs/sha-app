@@ -25,7 +25,8 @@ export type Switches = Record<string, boolean>;
 
 export interface SecurityUi {
   close(): void;
-  show(items: Place[], switches?: Switches): void;
+  show(items: Place[], switches?: Switches, blacklist?: string[]): void;
+  blacklistNote(text: string): void;
   showBrowser(list: BrowserSite[]): void;
   browserNote(text: string): void;
 }
@@ -156,10 +157,41 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       void tell(OFFLINE_LATER);
     }
   };
+  const blacklistHeading = heading("Blacklist");
+  const blacklistRows = h("div", {});
+  const blacklistBox = h("input", { type: "url", class: "filter", placeholder: "Add an address", "aria-label": "Address to blacklist", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "done" }) as HTMLInputElement;
+  const blacklistAdd = action("Add");
+  const blacklistLine = line("bad");
+  let blacklisted: string[] = [];
+  const setBlacklisted = async (address: string, on: boolean) => say(blacklistLine, (await client.send({ t: "security_blacklist", address, on })) ? "" : OFFLINE);
+  const addBlacklisted = async () => {
+    const address = blacklistBox.value.trim();
+    if (!address) return;
+    await setBlacklisted(address, true);
+    blacklistBox.value = "";
+  };
+  blacklistAdd.onclick = () => void addBlacklisted();
+  blacklistBox.onkeydown = (e) => e.key === "Enter" && void addBlacklisted();
+  const drawBlacklist = () => {
+    const words = filterBox.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = blacklisted.filter((a) => words.every((w) => a.toLowerCase().includes(w)));
+    blacklistHeading.lastChild!.textContent = ` · ${blacklisted.length}`;
+    blacklistRows.replaceChildren(
+      ...(shown.length
+        ? shown.map((address) => {
+            const remove = action("Remove", true);
+            remove.setAttribute("aria-label", `Remove ${address}`);
+            remove.onclick = () => void setBlacklisted(address, false);
+            return row(address, remove);
+          })
+        : [h("p", { class: "fine" }, blacklisted.length ? "Nothing matches." : "Nothing yet.")]),
+    );
+  };
+  const blacklist = h("section", {}, blacklistHeading, h("p", { class: "fine" }, "sha never opens these pages and sites."), row(blacklistBox, blacklistAdd), blacklistLine, blacklistRows);
   const people = h("section", {}, sections.people.heading, switchRow("message_on_approval", "Message people without asking after the first approval", "Approving one message trusts that person."), sections.people.list);
   const actions = h("section", {}, sections.actions.heading, switchRow("schedule_without_card", "Create schedules without asking", "Their websites still ask when they run."), sections.actions.list);
   const websites = h("section", {}, sections.websites.heading, switchRow("open_any", "Open websites to read without asking", "Typing, sending and searching still ask."), sections.websites.list, browser);
-  const loaded = [filterBox, people, actions, websites];
+  const loaded = [filterBox, people, actions, websites, blacklist];
   for (const el of loaded) el.hidden = true;
   const content = h(
     "div",
@@ -172,6 +204,7 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
   const narrow = () => {
     ui.show(last);
     drawSites();
+    drawBlacklist();
   };
   const clearFilter = () => {
     filterBox.value = "";
@@ -273,7 +306,14 @@ export function openSecurity(client: Client, onClose: () => void): SecurityUi {
       remembered = list;
       drawSites();
     },
-    show(items, switches) {
+    blacklistNote(text) {
+      say(blacklistLine, text);
+    },
+    show(items, switches, addresses) {
+      if (addresses) {
+        blacklisted = addresses;
+        drawBlacklist();
+      }
       waiting.hidden = true;
       for (const el of loaded) el.hidden = false;
       for (const [name, on] of Object.entries(switches ?? {})) {

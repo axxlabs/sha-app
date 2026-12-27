@@ -680,6 +680,17 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
     actions.before(dl);
     // A card has two answers, approve or decline (SPEC §5.3).
+    const choices = Array.isArray(it.choices) ? (it.choices as unknown[]).filter((c): c is string => typeof c === "string") : [];
+    if (choices.length) {
+      actions.append(
+        ...choices.map((choice, i) => {
+          const b = h("button", { type: "button" }, buttons[i] ?? choice);
+          b.onclick = () => void reply({ decision: choice });
+          return b;
+        }),
+      );
+      return card;
+    }
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
     actions.append(approve, decline, ...(it.kind === "browser" ? [browserLink("Open browser")] : []), ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
@@ -697,7 +708,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   function applyState(card: HTMLElement, st: string): void {
     for (const b of card.querySelectorAll("button")) b.setAttribute("disabled", "");
     for (const i of card.querySelectorAll("input")) i.setAttribute("disabled", "");
-    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped" };
+    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped", blacklisted_page: "Page blacklisted", blacklisted_site: "Site blacklisted", ignored: "Nothing done" };
     const el = card.querySelector(".state");
     if (!el) return;
     el.textContent = label[st] ?? st;
@@ -816,8 +827,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (id !== searchId || !filterBox.value.trim()) return; // an answer to what was typed before
       view.filter(new Map(found.map((x) => [x.topic, x.count])), filterBox.value);
     },
-    security(items, switches) {
-      securityUi?.show(items, switches);
+    security(items, switches, blacklist) {
+      securityUi?.show(items, switches, blacklist);
     },
     topics(list, at) {
       view.topics(list, at);
@@ -883,6 +894,8 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     error(code) {
       if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(modelError(code));
+      if (code === "bad_address") securityUi?.blacklistNote("That isn't a web address.");
+      if (code === "blacklist_full") securityUi?.blacklistNote("The blacklist is full.");
       if (code === "bad_site") securityUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));

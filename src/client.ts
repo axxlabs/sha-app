@@ -576,7 +576,7 @@ export interface Events {
   prompt?(agents: Agent[]): void; // the Prompt pane's view of what each agent's model receives (SPEC §7.4)
   rules?(texts: Texts): void; // the person's texts as the computer keeps them: on asking, and after a save on any of their devices (SPEC §3.5.19-38)
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer (SPEC §7.4)
-  security?(items: Place[], switches: Switches): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
+  security?(items: Place[], switches: Switches, blacklist: string[]): void; // Security: where cards went, the most trusted then most asked first (SPEC §5.7)
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at` (SPEC §4.1, §6.6)
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
   version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not (SPEC §3.9, §7.4, §10.2)
@@ -922,7 +922,7 @@ export class Client {
         }
         break;
       case "security":
-        this.on.security?.(places(msg.items), Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")));
+        this.on.security?.(places(msg.items), Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")), Array.isArray(msg.blacklist) ? (msg.blacklist as unknown[]).filter((a): a is string => typeof a === "string") : []);
         break;
       case "devices":
         this.on.devices(msg.items ?? []);
