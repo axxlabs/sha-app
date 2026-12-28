@@ -225,13 +225,6 @@ export interface ModelLoad {
   state: "failed";
 }
 
-export type VisionPlace = "card" | "ram";
-
-export interface ModelVision {
-  value: VisionPlace;
-  want?: VisionPlace;
-}
-
 export interface ModelSlots {
   value: string;
   want?: string;
@@ -258,7 +251,6 @@ export interface RemoteListing {
 export interface ModelListing {
   remote?: RemoteListing;
   load?: ModelLoad;
-  vision?: ModelVision;
   cache?: ModelCache;
   slots?: ModelSlots;
   thinking?: "off" | "on";
@@ -266,16 +258,10 @@ export interface ModelListing {
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { load?: unknown; vision?: unknown; cache?: unknown; slots?: unknown; thinking?: unknown; remote?: unknown };
+  const m = (raw ?? {}) as { load?: unknown; cache?: unknown; slots?: unknown; thinking?: unknown; remote?: unknown };
   const out: ModelListing = {};
   const l = (m.load ?? null) as Record<string, unknown> | null;
   if (l && typeof l.model === "string" && l.state === "failed") out.load = { model: l.model, state: l.state };
-  const place = (v: unknown): v is VisionPlace => v === "card" || v === "ram";
-  const vision = (m.vision ?? null) as Record<string, unknown> | null;
-  if (vision && place(vision.value)) {
-    out.vision = { value: vision.value };
-    if (place(vision.want)) out.vision.want = vision.want;
-  }
   const slots = (m.slots ?? null) as Record<string, unknown> | null;
   const max = slots && Number.isInteger(slots.max) ? (slots.max as number) : 0;
   const count = (v: unknown): v is string => typeof v === "string" && /^[1-9][0-9]*$/.test(v) && Number(v) <= max;

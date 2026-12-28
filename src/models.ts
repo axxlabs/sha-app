@@ -8,7 +8,7 @@ const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
 export const OFFLINE = "Computer offline.";
 export const OFFLINE_LATER = `${OFFLINE} Try again later.`;
 const IDLE_WAITS = "Changes when sha is idle.";
-export const MODEL_ERRORS = ["bad_cache", "bad_key", "bad_vision", "bad_slots", "bad_thinking"];
+export const MODEL_ERRORS = ["bad_cache", "bad_key", "bad_slots", "bad_thinking"];
 
 export function modelError(code: string): string {
   if (code === "bad_cache") return "That size doesn't fit this computer's RAM.";
@@ -64,13 +64,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     }
   };
 
-  const inRam = words("Read images in RAM", OFF_ON, "off", (id) => {
-    inRam.enable(false);
-    void go("vision", { t: "model_vision", vision: id === "on" ? "ram" : "card" });
-  });
-  const visionWaits = small(IDLE_WAITS, "wait");
-  const vision = row("Read images in RAM", inRam, small("Frees VRAM for the model. Images read slower."), visionWaits, noteLine("vision"));
-
   const cachePick = h("select", { "aria-label": "Prompt cache" }) as HTMLSelectElement;
   const cacheWaits = small(IDLE_WAITS, "wait");
   const cacheShort = line("bad");
@@ -98,14 +91,14 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     "details",
     { class: "fold" },
     h("summary", {}, h("span", {}, "Model"), modelState),
-    h("div", { class: "in" }, keyRows, vision, cache, slots, thinking, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower.")),
+    h("div", { class: "in" }, keyRows, cache, slots, thinking, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower.")),
   ) as HTMLDetailsElement;
   el.open = opened.has("Model");
   el.ontoggle = () => (el.open ? opened.add("Model") : opened.delete("Model"));
   let problemShown = "";
 
   function summarize(m: ModelListing) {
-    const waits = [m.vision, m.cache, m.slots].some((x) => x?.want !== undefined && x.want !== x.value);
+    const waits = [m.cache, m.slots].some((x) => x?.want !== undefined && x.want !== x.value);
     const first = (text: string) => text.split(". ")[0].replace(/\.$/, "");
     const keyless = m.remote?.providers.find((p) => !p.key);
     const problem = keyless ? `${keyless.name} key missing` : m.load?.state === "failed" ? "Couldn't load" : notes.size ? first([...notes.values()][0]) : "";
@@ -153,12 +146,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     keyRows.hidden = !m.remote;
     if (m.remote) showKeys(m.remote, again);
 
-    vision.hidden = !m.vision;
-    if (m.vision) {
-      inRam.set((m.vision.want ?? m.vision.value) === "ram" ? "on" : "off");
-      inRam.enable(true);
-      visionWaits.hidden = m.vision.want === undefined || m.vision.want === m.vision.value;
-    }
     cache.hidden = !m.cache;
     if (m.cache) {
       const chosen = m.cache.want ?? m.cache.value;
