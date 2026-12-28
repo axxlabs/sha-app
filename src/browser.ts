@@ -56,11 +56,12 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const img = h("img", { alt: "The page in sha's browser", hidden: "" }) as HTMLImageElement;
   const says = h("p", { class: "browser-says", role: "status" });
   // The page's own alert, confirm or prompt: the stream doesn't show Chromium's dialogs, so it's drawn here.
+  const askFrom = h("p", { class: "fine" });
   const askText = h("p", {});
   const askField = h("input", { type: "text", "aria-label": "Answer" }) as HTMLInputElement;
   const ok = h("button", { class: "primary", type: "button" }, "OK");
   const cancel = h("button", { type: "button" }, "Cancel");
-  const ask = h("div", { class: "browser-ask", role: "alertdialog", hidden: "" }, askText, askField, h("div", { class: "actions" }, ok, cancel));
+  const ask = h("div", { class: "browser-ask", role: "alertdialog", hidden: "" }, askFrom, askText, askField, h("div", { class: "actions" }, ok, cancel));
   // The key sink: one hidden password field, never in a form, so the phone's keyboard neither predicts,
   // learns nor offers to save what's typed, and a dead key's letter arrives composed, as text.
   const sink = h("input", { class: "browser-sink", type: "password", autocomplete: "off", autocapitalize: "none", spellcheck: "false", enterkeyhint: "go", "aria-label": "Type into the page" }) as HTMLInputElement;
@@ -347,10 +348,11 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     done.hidden = !online || !state?.handover;
     if (!can) queue = [];
     const d = can ? state?.dialog : undefined;
-    const key = d ? `${d.kind}\n${d.text}` : "";
+    const key = d ? `${state?.site}\n${d.kind}\n${d.text}` : "";
     if (key === asked) return;
     asked = key;
     ask.hidden = !d;
+    askFrom.textContent = `${state?.site || "The page"} says:`;
     askText.textContent = d?.text ?? "";
     askField.hidden = d?.kind !== "prompt";
     cancel.hidden = d?.kind === "alert";
