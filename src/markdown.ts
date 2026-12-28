@@ -50,6 +50,40 @@ md.core.ruler.push("reply_links", (state) => {
 md.renderer.rules.reply_link = (tokens, idx) => (tokens[idx].content ? `<span class="reply-link">${escape(tokens[idx].content)}</span>` : "");
 md.renderer.rules.place_link = (tokens, idx) =>
   tokens[idx].content ? `<span class="place" role="link" tabindex="0" aria-label="${escape(tokens[idx].content)}" data-place="${escape(String(tokens[idx].meta?.place))}">${escape(tokens[idx].content)}</span>` : "";
+const ADDRESS_LIKE = /^(?:https?:\/\/)?(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}(?:[/:?#]|$)/iu;
+
+function hostOf(address: string): string | null {
+  try {
+    return new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+md.core.ruler.push("link_hosts", (state) => {
+  for (const block of state.tokens) {
+    if (block.type !== "inline" || !block.children) continue;
+    const out: typeof block.children = [];
+    let target: string | null = null;
+    let label = "";
+    for (const t of block.children) {
+      out.push(t);
+      if (t.type === "link_open") {
+        target = /^https?:/i.test(String(t.attrGet("href"))) ? hostOf(String(t.attrGet("href"))) : null;
+        label = "";
+      } else if (t.type === "link_close" && target !== null) {
+        const shown = ADDRESS_LIKE.test(label.trim()) ? hostOf(label.trim()) : null;
+        if (shown !== null && shown !== target) {
+          const host = new state.Token("text", "", 0);
+          host.content = ` (${target})`;
+          out.push(host);
+        }
+        target = null;
+      } else if (target !== null) label += t.content;
+    }
+    block.children = out;
+  }
+});
 md.core.ruler.push("table_align", (state) => {
   for (const token of state.tokens) {
     const align = String(token.attrGet("style") ?? "").replace("text-align:", "");
