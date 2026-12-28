@@ -187,18 +187,20 @@ export function tookText(seconds: number): string {
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
-export function answerTip(u: AnswerUsage): HTMLElement {
-  const priced = u.models.filter((r): r is TokenRow & { cost: number; currency: string } => r.cost !== undefined && !!r.currency);
+function spentSection(rows: TokenRow[]): HTMLElement | null {
+  const priced = rows.filter((r): r is TokenRow & { cost: number; currency: string } => r.cost !== undefined && !!r.currency);
+  if (!priced.length) return null;
   const oneCurrency = new Set(priced.map((r) => r.currency)).size === 1;
-  const spent = priced.length
-    ? section(
-        "Spent",
-        ...priced.map((r) => row(el("span", "tip-model", r.model), money(r.cost, r.currency))),
-        priced.length > 1 && oneCurrency ? el("div", "tip-row tip-total", el("span", "tip-k", "Total"), el("span", "tip-v", money(priced.reduce((sum, r) => sum + r.cost, 0), priced[0].currency))) : null,
-        el("div", "tip-sub", "List price"),
-      )
-    : null;
-  return el("div", "tip-rich", ...[u.took !== undefined || u.context ? section("", u.took !== undefined ? row("Took", tookText(u.took)) : null, u.context ? row("Context", n(u.context)) : null) : null, tokenSection("Tokens", u.models), spent].filter((x): x is HTMLElement => !!x));
+  return section(
+    "Spent",
+    ...priced.map((r) => row(el("span", "tip-model", r.model), money(r.cost, r.currency))),
+    priced.length > 1 && oneCurrency ? el("div", "tip-row tip-total", el("span", "tip-k", "Total"), el("span", "tip-v", money(priced.reduce((sum, r) => sum + r.cost, 0), priced[0].currency))) : null,
+    el("div", "tip-sub", "List price"),
+  );
+}
+
+export function answerTip(u: AnswerUsage): HTMLElement {
+  return el("div", "tip-rich", ...[u.took !== undefined || u.context ? section("", u.took !== undefined ? row("Took", tookText(u.took)) : null, u.context ? row("Context", n(u.context)) : null) : null, tokenSection("Tokens", u.models), spentSection(u.models)].filter((x): x is HTMLElement => !!x));
 }
 
 /** The context bar's tip: the topic, the window's fill as a stacked bar with each part, the cache as a meter, then
@@ -238,8 +240,8 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
       )
     : null;
   const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? "", false, "assistant"] as StepPoint];
-  const spent = tokenSection("Topic tokens", usage ?? []);
-  return el("div", "tip-rich", head, fill, stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...(spent ? [spent] : []));
+  const spent = [tokenSection("Topic tokens", usage ?? []), spentSection(usage ?? [])].filter((x): x is HTMLElement => !!x);
+  return el("div", "tip-rich", head, fill, stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...spent);
 }
 
 /** The computer's state tip: online, the encryption, then its load, its memory as bars, and the model it holds,
