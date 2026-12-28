@@ -66,10 +66,14 @@ export function updateLine(v: WrongVersion, time: (ts: number) => string = clock
   }
 }
 
+export function updatesByItselfNow(v: WrongVersion): boolean {
+  return v.update === "fetching" || v.update === "waiting" || v.update === "installing";
+}
+
 export interface VersionWords {
   title: string;
   lines: string[];
-  command: string; // typed on the computer ("" when there is nothing to type there)
+  command: string; // typed on the computer ("" when it would change nothing: not behind, or its update is at work)
 }
 
 /** The wrong-version screen's words. `app`: this app's release (null: hot-staging), named with the gateway's
@@ -80,7 +84,7 @@ export function versionWords(v: Mismatch, app: number | null, time: (ts: number)
   const where = `Computer on release ${v.computer}; ${others}.`;
   if (v.behind === "computer") {
     const line = updateLine(v, time);
-    return { title: "Computer needs an update", lines: [`${where} The computer needs updating to catch up.`, ...(line ? [line] : [])], command: "sha update" };
+    return { title: "Computer needs an update", lines: [`${where} The computer needs updating to catch up.`, ...(line ? [line] : [])], command: updatesByItselfNow(v) ? "" : "sha update" };
   }
   return {
     title: "Gateway needs an update",
