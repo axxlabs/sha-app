@@ -437,6 +437,7 @@ export interface LiveContext {
   model?: string;
   history?: StepPoint[];
   usage?: TokenRow[];
+  full?: boolean; // its request was refused: the topic doesn't fit this model
 }
 
 export interface TokenRow {
@@ -469,6 +470,7 @@ export function liveContext(raw: unknown): LiveContext | null {
   const sub = m.sub as { n?: unknown; of?: unknown } | undefined;
   if (sub && count(sub.n) && count(sub.of) && sub.of > 0) out.sub = { n: sub.n, of: sub.of };
   if (typeof m.model === "string" && m.model.length <= 128) out.model = m.model;
+  if (m.full === true) out.full = true;
   const history = stepHistory(m.history);
   if (history) out.history = history;
   const usage = tokenRows(m.usage);
@@ -575,6 +577,7 @@ export interface Events {
   stats(s: Stats): void; // the computer's live diagnostics
   thermal?(t: Thermal): void;
   context?(c: LiveContext): void; // a topic's latest model call, for its context bar
+  contexts?(list: LiveContext[]): void; // a sync's: every live context bar the computer holds
   usage?(topic: number, u: TokenRow[]): void;
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices
   idle?(seconds: number): void; // how long checks wait for no one using sha, as the computer says
@@ -845,11 +848,8 @@ export class Client {
           this.on.topics(snap.list, snap.at);
         }
         this.on.waiting?.(seqList(msg.queued));
-        // Each topic's latest model call: the context bar of a task that runs now
-        for (const v of Array.isArray(msg.context) ? msg.context : []) {
-          const ctx = liveContext(v);
-          if (ctx) this.on.context?.(ctx);
-        }
+        // Every live context bar the computer holds: a topic it doesn't list shows what's kept with it
+        this.on.contexts?.((Array.isArray(msg.context) ? msg.context : []).map(liveContext).filter((c: LiveContext | null): c is LiveContext => !!c));
         for (const v of Array.isArray(msg.usage) ? msg.usage : []) {
           const u = tokenRows(v?.models);
           if (u && count(v.topic)) this.on.usage?.(v.topic, u);

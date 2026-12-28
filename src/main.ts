@@ -891,6 +891,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     context(c) {
       view.context(c);
     },
+    contexts(list) {
+      view.contexts(list);
+    },
     usage(topic, u) {
       view.usage(topic, u);
     },

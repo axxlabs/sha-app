@@ -60,6 +60,7 @@ export interface PromptMix {
   cached?: number; // of its last call's prompt, found in the model server's cache
   new?: number; // read anew
   history?: StepPoint[];
+  full?: boolean; // its request was refused: the topic doesn't fit this model
 }
 
 export type StepPoint = [number, number | null, string, boolean, string];
@@ -134,12 +135,12 @@ export function metaOf(all: Item[], synced: Map<number, TopicMeta>, at = 0): Map
 
 /** A topic's `prompt`, keeping only well-formed parts. */
 export function promptMix(raw: unknown): PromptMix | undefined {
-  const p = raw as { window?: unknown; parts?: unknown; cached?: unknown; new?: unknown; history?: unknown } | undefined;
+  const p = raw as { window?: unknown; parts?: unknown; cached?: unknown; new?: unknown; history?: unknown; full?: unknown } | undefined;
   if (!p || typeof p.window !== "number" || p.window <= 0 || !Array.isArray(p.parts)) return undefined;
   const parts = p.parts.filter((x): x is [string, number] => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "number" && x[1] > 0);
   const count = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
   const history = stepHistory(p.history);
-  return { window: p.window, parts, ...(count(p.cached) && count(p.new) ? { cached: p.cached, new: p.new } : {}), ...(history ? { history } : {}) };
+  return { window: p.window, parts, ...(count(p.cached) && count(p.new) ? { cached: p.cached, new: p.new } : {}), ...(history ? { history } : {}), ...(p.full === true ? { full: true } : {}) };
 }
 
 /** The topics, oldest to newest by when anything last happened in them. `at`: the item the sync's list was made at.

@@ -10,7 +10,7 @@ import { markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { everyWords, nextWords } from "./topics";
 import { SLOW_MS, glide, settle } from "./motion";
-import { barTip, tokenTotal } from "./tips";
+import { barTip, FULL, tokenTotal } from "./tips";
 import type { Item } from "./store";
 import type { LiveContext, TokenRow } from "./client";
 
@@ -73,6 +73,7 @@ export function barLines(size: number, parts: [string, number][], c?: LiveContex
     ...parts.map(([kind, n]) => `${PART_NAMES[kind] ?? kind}: ${n.toLocaleString()} (${pct(n)})`),
   ];
   const call = c ?? stored; // no call since the computer started: the one kept with the topic
+  if (call?.full) out.push(FULL);
   const hit = cacheHit(call);
   if (hit !== null) out.push(`Last call: cached ${call!.cached!.toLocaleString()}, new ${call!.new!.toLocaleString()} (${hit}% hit)`);
   const said = (v?: number) => (v === undefined ? "not reported" : v.toLocaleString());
@@ -867,6 +868,12 @@ export function chatView(d: ViewDeps) {
     frame(draw);
   }
 
+  /** A topic's context bar from the computer: it follows, mid-task too. */
+  function live(c: LiveContext): void {
+    lives.set(c.topic, c);
+    if (c.usage) usages.set(c.topic, c.usage);
+    if (c.topic === open) invalidate();
+  }
   return {
     items,
     draw,
@@ -970,11 +977,13 @@ export function chatView(d: ViewDeps) {
       for (const t of listed) if (!out.has(t.n) && has(t.title)) out.set(t.n, 0);
       return out;
     },
-    /** A topic's latest model call: its bar follows, mid-task too. */
-    context(c: LiveContext): void {
-      lives.set(c.topic, c);
-      if (c.usage) usages.set(c.topic, c.usage);
-      if (c.topic === open) invalidate();
+    context: live,
+    /** A sync's live bars, all the computer holds: any other topic's goes, and its bar shows what's kept with it. */
+    contexts(list: LiveContext[]): void {
+      const held = new Set(list.map((c) => c.topic));
+      for (const n of [...lives.keys()]) if (!held.has(n)) lives.delete(n);
+      list.forEach(live);
+      invalidate();
     },
     usage(topic: number, u: TokenRow[]): void {
       usages.set(topic, u);

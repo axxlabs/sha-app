@@ -64,7 +64,7 @@ function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   return e;
 }
 
-const STEP_MAKERS: Record<string, string> = { assistant: "Assistant", web: "Web agent", reader: "Reader" };
+const STEP_MAKERS: Record<string, string> = { assistant: "Assistant", scheduled: "Scheduled run", web: "Web agent", reader: "Reader" };
 
 function stepChart(steps: [StepPoint, number][]): HTMLElement {
   const points = steps.map(([p]) => p);
@@ -142,6 +142,8 @@ function thermalSection(t: Thermal | null, s: Stats): HTMLElement | null {
   return section("Temperature", ...parts.map(([name, series, bars, now]) => heatChart(name, series, bars, t.hour, now)), time);
 }
 
+export const FULL = "Full for this model. Start a new topic.";
+
 export const PART_SHORT: Record<string, string> = {
   system: "System prompt",
   tools: "Tools",
@@ -191,7 +193,9 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
     row("Used", `${n(total)} of ${n(size)}`, pctOf(total, size)),
     stack,
     ...(parts.length ? parts.map(([kind, v]) => row(PART_SHORT[kind] ?? kind, n(v), pctOf(v, size), kind)) : []),
-    used >= 0.85
+    (c ?? stored)?.full
+      ? verdict(FULL, "hot")
+      : used >= 0.85
       ? verdict("Nearly full: older steps get cut.", "hot")
       : used >= 0.6
         ? verdict(`${n(size - total)} tokens left.`, "warn")
