@@ -87,6 +87,10 @@ async function boot(): Promise<void> {
     screen(mark(), h("h1", {}, "Secure connection needed"), h("p", {}, "Open sha over https (or on this computer at localhost)."));
     return;
   }
+  if (!("locks" in navigator)) {
+    screen(mark(), h("h1", {}, "This browser is too old for sha"), h("p", {}, "Update it, or open sha in another browser."));
+    return;
+  }
   const store = await Store.open(() => location.reload());
   const saved = await store.get<Settings>("settings");
   applyTheme(saved?.theme, saved?.appearance, saved?.size);
@@ -128,6 +132,7 @@ function welcomeScreen(store: Store): void {
 }
 
 async function pairingScreen(store: Store): Promise<void> {
+  await sessionLock();
   let data;
   try {
     data = parsePairLink(location.hash);
@@ -219,25 +224,41 @@ function defaultName(): string {
 
 // ---- the chat
 
-function sessionLock(): Promise<void> {
+const HAND_OFF_MS = 5000;
+let handOff: () => Promise<void> = async () => {};
+let session: Promise<void> | null = null;
+const sessionLock = (): Promise<void> => (session ??= takeSession());
+
+function takeSession(): Promise<void> {
   return new Promise((held) => {
+    const handOffs = new BroadcastChannel("sha-session");
+    let mine = false;
     const hold = (options: LockOptions): void => {
-      let granted = false;
       void navigator.locks
         .request("sha-session", options, (lock) => {
           if (!lock) return waitForOtherTab();
-          granted = true;
+          mine = true;
           held();
-          return new Promise(() => {});
+          return new Promise<void>((release) => {
+            handOffs.onmessage = () => void handOff().finally(() => {
+              release();
+              location.reload();
+            });
+          });
         })
-        .catch(() => granted && location.reload());
+        .catch(() => mine && location.reload());
     };
     const waitForOtherTab = (): void => {
       const queued = new AbortController();
       const useHere = h("button", { class: "primary", type: "button" }, "Use here");
       useHere.onclick = () => {
-        queued.abort();
-        hold({ steal: true });
+        useHere.setAttribute("disabled", "");
+        handOffs.postMessage("hand-off");
+        setTimeout(() => {
+          if (mine) return;
+          queued.abort();
+          hold({ steal: true });
+        }, HAND_OFF_MS);
       };
       screen(mark(), h("h1", {}, "sha is open in another tab"), h("p", {}, "Use that tab, or use sha here."), useHere);
       hold({ signal: queued.signal });
@@ -246,15 +267,16 @@ function sessionLock(): Promise<void> {
   });
 }
 
-async function chat(store: Store, identity: Identity): Promise<void> {
+async function chat(store: Store, paired: Identity): Promise<void> {
   if (!(await store.get<RatchetState>("ratchet"))) return welcomeScreen(store);
   // Restored from the back-forward cache (Back, then Forward): its connection is gone, so start fresh.
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
-  if ("locks" in navigator) await sessionLock();
+  await sessionLock();
   const state = await store.get<RatchetState>("ratchet");
-  if (!state) return welcomeScreen(store);
+  const identity = (await store.get<Identity>("identity")) ?? paired;
+  if (!state || identity.keys.sigPub !== paired.keys.sigPub) return location.reload();
   const ratchet = Ratchet.fromJSON(state);
   const settings: Settings = { ...DEFAULT_SETTINGS, ...((await store.get<Settings>("settings")) ?? {}) };
   // What's typed and not sent, per topic (0: a new topic), kept on this device, encrypted like the rest (2026-11-29).
@@ -926,6 +948,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       screen(mark(), h("h1", {}, "This device may have been removed."), h("p", {}, "The gateway says the computer no longer lists it. Its keys stay here until removed."), remove, again);
     },
   });
+  handOff = () => client.halt();
   records = runRecords(client, () => closePanes());
   // In wrong-version mode nothing is pushed: ask again, for how the update stands, and to see it end (a sync).
   window.setInterval(() => {

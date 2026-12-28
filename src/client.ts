@@ -672,6 +672,12 @@ export class Client {
     this.ws?.close();
   }
 
+  async halt(): Promise<void> {
+    this.stop();
+    await this.handled();
+    await this.ratchetSaved;
+  }
+
   private connect(): void {
     if (this.stopped) return;
     const ws = new WebSocket(this.identity.gw);
@@ -697,7 +703,10 @@ export class Client {
     this.answer(LOST);
     this.on.status({ connected: false, computer: false });
     if (code === 4403) return this.revokeHeard ? this.revokeHeard(true) : this.on.revoked();
-    if (code === 4409) return this.on.error("other_tab");
+    if (code === 4409) {
+      this.stop();
+      return this.on.error("other_tab");
+    }
     if (!this.stopped) this.retryTimer = setTimeout(() => this.connect(), this.retry * (0.8 + Math.random() * 0.4));
     this.retry = Math.min(this.retry * 2, 60_000);
   }
