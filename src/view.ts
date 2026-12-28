@@ -4,15 +4,15 @@
 // topic open, the 30 newest topics, oldest to newest by their last message, then Needs
 // input, one line each; with a topic open, that topic alone, as a page, with the composer at its end. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
-import { type PromptMix, type Schedule, type Topic, type TopicMeta, dayLineWords, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
+import { type PromptMix, type Schedule, type Topic, type TopicMeta, dayLineWords, lastTime, groups, nextTime, scheduledNow, stamp, topicsOf } from "./fold";
 import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
 import { markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
 import { everyWords, nextWords } from "./topics";
 import { SLOW_MS, glide, settle } from "./motion";
-import { barTip, FULL, tokenTotal } from "./tips";
+import { answerTip, barTip, FULL, tokenTotal } from "./tips";
 import type { Item } from "./store";
-import type { LiveContext, TokenRow } from "./client";
+import { type AnswerUsage, type LiveContext, type TokenRow, answerUsage } from "./client";
 
 export interface ViewDeps {
   col: HTMLElement; // where the chat goes
@@ -494,6 +494,18 @@ export function chatView(d: ViewDeps) {
     if (node.parentElement !== subs) subs.append(node);
   }
 
+  const sentTimes = new Map<number, HTMLElement>();
+  function sentTime(it: Item): HTMLElement {
+    let el = sentTimes.get(it.seq);
+    if (!el) {
+      el = document.createElement("time");
+      el.className = "msg-time";
+      el.textContent = stamp(it.ts);
+      sentTimes.set(it.seq, el);
+    }
+    return el;
+  }
+
   const dayLines = new Map<string, HTMLElement>();
   function dayLine(key: string, ts: number): HTMLElement {
     let el = dayLines.get(key);
@@ -545,6 +557,11 @@ export function chatView(d: ViewDeps) {
       if (run && !run.groups) want.splice(run.at, 0, run.el);
       run = null;
     };
+    const used = new Map<number, AnswerUsage>();
+    for (const it of t.items) {
+      const usage = it.t === "steps" ? answerUsage(it.usage) : null;
+      if (usage) used.set(usage.msg, usage);
+    }
     for (const it of t.items) {
       const node = elementFor(it);
       if (!node) continue;
@@ -570,6 +587,10 @@ export function chatView(d: ViewDeps) {
       if (it.t !== "act") endGroup();
       startDay(it.ts);
       want.push(node);
+      if (it.t === "msg" && it.role === "me" && !notSent.has(it.seq)) want.push(sentTime(it));
+      const usage = it.t === "msg" && it.role === "sha" ? used.get(it.seq) : undefined;
+      const answerTime = usage && node.querySelector<HTMLElement>(":scope > .msg-time:not([data-tip])");
+      if (usage && answerTime) tip(answerTime, answerTip(usage));
       if (it.t === "act") inGroup = true;
       const state = it.t === "approval" ? states.get(String(it.id)) : undefined;
       if (state && !answered.has(it.seq)) {
@@ -918,6 +939,7 @@ export function chatView(d: ViewDeps) {
             if (x.topic !== it.topic || x.t === "topic") continue;
             items.delete(seq);
             els.delete(seq);
+            sentTimes.delete(seq);
             answered.delete(seq);
           }
           if (open === it.topic) {
@@ -934,6 +956,7 @@ export function chatView(d: ViewDeps) {
         if (seq >= start) continue;
         items.delete(seq);
         els.delete(seq);
+        sentTimes.delete(seq);
         answered.delete(seq);
       }
       invalidate();

@@ -21,9 +21,9 @@ import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
-import type { Snapshot } from "./fold";
+import { type Snapshot, stamp } from "./fold";
 import { type ScheduleStrip, scheduleStrip, setIdleAfter } from "./topics";
-import { formatDate, render, tagAccounts } from "./markdown";
+import { render, tagAccounts } from "./markdown";
 import { fitTables } from "./tables";
 import { externalUrl, platform, installedApp } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
@@ -635,13 +635,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     // sha's view. A divider where it happened, the computer's words.
     if (it.t === "note" && typeof it.text === "string") return h("div", { class: "note", role: "note" }, it.text);
     return null; // not shown
-  }
-
-  /** A message's time: HH:MM today, else its date too ("Wed, 2 of Dec 17:05"). */
-  function stamp(ts: number): string {
-    const d = new Date(ts * 1000);
-    const clock = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    return new Date().toDateString() === d.toDateString() ? clock : `${formatDate(d)} ${clock}`;
   }
 
   function approvalCard(it: Item): HTMLElement {

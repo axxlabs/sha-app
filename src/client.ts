@@ -445,6 +445,14 @@ export interface TokenRow {
   in?: number;
   cached?: number;
   out?: number;
+  cost?: number;
+  currency?: string;
+}
+
+export interface AnswerUsage {
+  msg: number;
+  context?: number;
+  models: TokenRow[];
 }
 
 const count = (v: unknown): v is number => num(v) && v >= 0;
@@ -456,8 +464,16 @@ function tokenRows(raw: unknown): TokenRow[] | undefined {
     .map((r) => {
       const row: TokenRow = { model: r.model as string };
       for (const k of ["in", "cached", "out"] as const) if (count(r[k])) row[k] = r[k] as number;
+      if (count(r.cost) && typeof r.currency === "string" && /^[A-Z]{3}$/.test(r.currency)) Object.assign(row, { cost: r.cost, currency: r.currency });
       return row;
     });
+}
+
+export function answerUsage(raw: unknown): AnswerUsage | null {
+  const m = (raw ?? {}) as Record<string, unknown>;
+  const models = tokenRows(m.models);
+  if (!count(m.msg) || !models?.length) return null;
+  return { msg: m.msg, models, ...(count(m.context) && m.context ? { context: m.context } : {}) };
 }
 
 /** The computer's `context`, keeping only well-formed fields. */

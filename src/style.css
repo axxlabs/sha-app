@@ -237,7 +237,10 @@ svg { flex: none; }
 .sha .cards td:not(:first-child):not([data-label=""])::before { content: attr(data-label) ": " / ""; color: var(--muted); }
 .sha .cards td:empty { display: none; }
 .picture { display: block; margin-inline: auto; max-width: min(100%, 360px); max-height: min(50vh, 420px); border: 1px solid var(--line); border-radius: 12px; }
-.sha .msg-time { display: block; margin-top: var(--s1); font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.msg-time { display: block; margin-top: var(--s1); font-size: calc(13px * var(--f)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.msg-time[data-tip] { width: fit-content; cursor: default; }
+.msg-time[data-tip]:hover, .msg-time[data-tip]:focus-visible, .msg-time.tip-on { color: var(--ink); outline: none; }
+.topic-box > .msg-time { align-self: flex-end; margin-top: var(--s1); padding-right: var(--s2); }
 /* One of the person's own accounts, named in a reply: a faint fill in the text. */
 .label { display: inline; padding: 0 4px; background: var(--soft); white-space: nowrap; }
 .label.mine { background: var(--accent-soft); }
@@ -342,6 +345,7 @@ svg { flex: none; }
 .tip-rich { display: flex; flex-direction: column; gap: 12px; font-variant-numeric: tabular-nums; }
 .tip-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: calc(15px * var(--f)); font-weight: 600; }
 .tip-title .tip-s { font-size: calc(12px * var(--f)); font-weight: 400; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tip-rich > .tip-sec:first-child { padding-top: 0; border-top: 0; }
 .tip-sec { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
 .tip-h { font-size: calc(11px * var(--f)); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .tip-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; }

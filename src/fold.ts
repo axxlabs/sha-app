@@ -215,6 +215,11 @@ export function lineTime(ts: number): string {
   return new Date(ts * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
+export function stamp(ts: number): string {
+  const d = new Date(ts * 1000);
+  return new Date().toDateString() === d.toDateString() ? lineTime(ts) : `${formatDate(d)} ${lineTime(ts)}`;
+}
+
 /** When a topic checks next, on its line: the time today; the weekday and time within the week ("Thu 08:00");
  * further off, the date and time (2026-11-30: a weekly or monthly check showed a bare time, as if today). */
 /** It wakes on its own: a schedule, not paused, with its next time. Not a state: a topic can wait on the

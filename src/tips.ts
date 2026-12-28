@@ -3,7 +3,7 @@
 // The two tips with numbers: the context bar's and the computer's state. Drawn,
 // not listed: small bars and meters, quiet section labels, numbers in a right column, and one line of verdict where
 // it helps choose a model or a context size. Their words in a list stay the elements' names (aria-label).
-import type { HeatBar, LiveContext, ModelHeld, RemoteUse, Stats, Thermal, TokenRow } from "./client";
+import type { AnswerUsage, HeatBar, LiveContext, ModelHeld, RemoteUse, Stats, Thermal, TokenRow } from "./client";
 import { HISTORY_STEPS, type PromptMix, type StepPoint } from "./fold";
 import { modelName, modelRows } from "./stats";
 
@@ -174,6 +174,23 @@ function tokenSection(label: string, rows: TokenRow[]): HTMLElement | null {
   const lines = [...rows].sort((a, b) => spentOf(b) - spentOf(a)).map((r) => tokenLine(el("span", "tip-k", el("span", "tip-model", r.model || "Unknown")), r));
   const unknown = rows.some((r) => TOKEN_KEYS.some((k) => r[k] === undefined));
   return section(label, head, ...lines, tokenLine(el("span", "tip-k", "Total"), tokenTotal(rows), " tip-total"), unknown ? el("div", "tip-sub", "– not reported") : null);
+}
+
+const money = (v: number, currency: string) =>
+  `about ${new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 3 : 4 }).format(v)}`;
+
+export function answerTip(u: AnswerUsage): HTMLElement {
+  const priced = u.models.filter((r): r is TokenRow & { cost: number; currency: string } => r.cost !== undefined && !!r.currency);
+  const oneCurrency = new Set(priced.map((r) => r.currency)).size === 1;
+  const spent = priced.length
+    ? section(
+        "Spent",
+        ...priced.map((r) => row(el("span", "tip-model", r.model), money(r.cost, r.currency))),
+        priced.length > 1 && oneCurrency ? el("div", "tip-row tip-total", el("span", "tip-k", "Total"), el("span", "tip-v", money(priced.reduce((sum, r) => sum + r.cost, 0), priced[0].currency))) : null,
+        el("div", "tip-sub", "List price"),
+      )
+    : null;
+  return el("div", "tip-rich", ...[u.context ? section("", row("Context", n(u.context))) : null, tokenSection("Tokens", u.models), spent].filter((x): x is HTMLElement => !!x));
 }
 
 /** The context bar's tip: the topic, the window's fill as a stacked bar with each part, the cache as a meter, then
