@@ -3,7 +3,7 @@
 // Topics: every chat item belongs to a numbered topic. The chat is the list of topics, oldest to
 // newest by their last activity, the 30 newest drawn, today's under a heading; the topics waiting on the person come
 // last, under Needs input, right above the composer. One topic is open at a time; the rest are one line each.
-import { formatDate } from "./markdown";
+import { formatDate, shortDay } from "./markdown";
 import type { Item } from "./store";
 
 /** A topic as the computer describes it (`topic` items and the sync's list). */
@@ -237,6 +237,11 @@ export function nextTime(ts: number, now: number = Date.now() / 1000): string {
 function daysAgo(ts: number, now: number): number {
   const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   return Math.round((midnight(new Date(now * 1000)) - midnight(new Date(ts * 1000))) / 86_400_000);
+}
+
+export function dayLineWords(ts: number, now: number): string {
+  const days = daysAgo(ts, now);
+  return `${days <= 0 ? "Today, " : days === 1 ? "Yesterday, " : ""}${shortDay(new Date(ts * 1000), new Date(now * 1000))}`;
 }
 
 const weekday = (d: Date) => d.toLocaleDateString("en", { weekday: "long" });

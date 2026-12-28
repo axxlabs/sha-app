@@ -4,7 +4,7 @@
 // topic open, the 30 newest topics, oldest to newest by their last message, then Needs
 // input, one line each; with a topic open, that topic alone, as a page, with the composer at its end. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
-import { type PromptMix, type Schedule, type Topic, type TopicMeta, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
+import { type PromptMix, type Schedule, type Topic, type TopicMeta, dayLineWords, lastTime, groups, nextTime, scheduledNow, topicsOf } from "./fold";
 import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
 import { markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
@@ -493,6 +493,19 @@ export function chatView(d: ViewDeps) {
     if (node.parentElement !== subs) subs.append(node);
   }
 
+  const dayLines = new Map<string, HTMLElement>();
+  function dayLine(key: string, ts: number): HTMLElement {
+    let el = dayLines.get(key);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "note";
+      el.setAttribute("role", "separator");
+      dayLines.set(key, el);
+    }
+    put(el, dayLineWords(ts, Date.now() / 1000));
+    return el;
+  }
+
   function box(t: Topic, states: Map<string, string>, acts: Map<string, ActState>, notSent: Set<number>): HTMLElement {
     let el = boxes.get(t.n);
     if (!el) {
@@ -512,6 +525,12 @@ export function chatView(d: ViewDeps) {
     let run: { it: Item; el: HTMLElement; at: number; groups: number } | null = null;
     let inGroup = false;
     let doing = "";
+    const days = new Set<string>();
+    const startDay = (ts: number) => {
+      const day = new Date(ts * 1000).toDateString();
+      if (!days.has(day)) want.push(dayLine(`${t.n} ${day}`, ts));
+      days.add(day);
+    };
     const endGroup = () => {
       const row = run && inGroup ? (run.groups ? d.runRow?.(run.it, run.groups) : run.el) : null;
       if (row && run) {
@@ -530,6 +549,7 @@ export function chatView(d: ViewDeps) {
       if (!node) continue;
       if (it.t === "steps") {
         endRun();
+        startDay(it.ts);
         run = { it, el: node, at: want.length, groups: 0 };
         continue;
       }
@@ -547,6 +567,7 @@ export function chatView(d: ViewDeps) {
       }
       if (it.t === "msg" && it.role === "me") showHeld(node, notSent.has(it.seq) ? "not-sent" : waitingSeqs.has(it.seq) ? "queued" : null);
       if (it.t !== "act") endGroup();
+      startDay(it.ts);
       want.push(node);
       if (it.t === "act") inGroup = true;
       const state = it.t === "approval" ? states.get(String(it.id)) : undefined;

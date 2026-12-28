@@ -114,6 +114,10 @@ export function formatDate(d: Date, now = new Date()): string {
   return `${WD[d.getDay()]}, ${d.getDate()} of ${MON[d.getMonth()]}${other}`;
 }
 
+export function shortDay(d: Date, now = new Date()): string {
+  return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
+}
+
 export function render(text: string): string {
   return md.render(text);
 }
