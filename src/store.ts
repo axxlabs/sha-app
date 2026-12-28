@@ -191,6 +191,13 @@ export class Store {
     this.briefs?.clear();
   }
 
+  async clearPairing(): Promise<void> {
+    const tx = this.db.transaction(["meta", "items", "outbox"], "readwrite");
+    for (const name of ["meta", "items", "outbox"]) tx.objectStore(name).clear();
+    await done(tx);
+    this.briefs?.clear();
+  }
+
   /** Unpair: delete everything, including the storage key. */
   async wipe(): Promise<void> {
     this.db.close();

@@ -196,6 +196,7 @@ async function pairingScreen(store: Store): Promise<void> {
     msg.textContent = "Pairing…";
     try {
       const { identity, ratchet } = await pair(data, nameInput.value.trim() || defaultName());
+      if (different) await store.clearPairing();
       await store.put("identity", identity);
       await store.put("ratchet", ratchet.toJSON());
       await store.put("pushSeq", -1); // a new pairing's items count from its own start (sw.ts)
