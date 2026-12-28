@@ -99,7 +99,9 @@ function stepCharts(points: StepPoint[]): HTMLElement {
     const chart = `${p[4]} ${p[2]}`;
     charts.set(chart, [...(charts.get(chart) ?? []), [p, (run += p[3] ? 1 : 0)]]);
   }
-  return section(`Last ${HISTORY_STEPS} steps`, ...[...charts.values()].map(stepChart));
+  const makers = Object.keys(STEP_MAKERS);
+  const ordered = [...charts.values()].sort(([[a]], [[b]]) => makers.indexOf(a[4]) - makers.indexOf(b[4]) || a[2].localeCompare(b[2]));
+  return section(`Last ${HISTORY_STEPS} steps`, ...ordered.map(stepChart));
 }
 
 const HEAT_LOW = 20;
