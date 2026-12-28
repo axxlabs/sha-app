@@ -58,7 +58,7 @@ write_files:
 runcmd:
   - systemctl restart ssh
   - systemctl enable --now docker fail2ban
-  - install -d -o sha -g sha /opt/sha-app /srv/sha-app /srv/sha-app/releases /srv/sha-app-staging /srv/sha-app-staging/releases /srv/sha-app-stable /srv/sha-app-stable/releases
+  - install -d -o sha -g sha /opt/sha-app /srv/sha-app /srv/sha-app/releases /srv/sha-app-staging /srv/sha-app-staging/releases /srv/sha-app-stable /srv/sha-app-stable/releases /srv/sha-files
   - sudo -u sha git clone https://github.com/axxlabs/sha-app /opt/sha-app/src
   # A copy of the script runs, not the checkout it updates. Reinstall it by hand when it changes.
   - install -m 0755 /opt/sha-app/src/deploy/update.sh /usr/local/bin/sha-app-update

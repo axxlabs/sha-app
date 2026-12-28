@@ -8,7 +8,7 @@ services:
     cap_add: [NET_BIND_SERVICE]
     ports: ["80:80", "443:443", "443:443/udp"]
     environment: { SHA_SITES: "${SHA_SITES}", SHA_STAGING_SITES: "${SHA_STAGING_SITES:-http://staging.localhost}", SHA_STABLE_SITES: "${SHA_STABLE_SITES:-http://stable.localhost}" }
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, /srv/sha-app:/srv:ro, /srv/sha-app-staging:/srv-staging:ro, /srv/sha-app-stable:/srv-stable:ro, caddy:/data, caddy-config:/config]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, /srv/sha-app:/srv:ro, /srv/sha-app-staging:/srv-staging:ro, /srv/sha-app-stable:/srv-stable:ro, /srv/sha-files:/srv-files:ro, caddy:/data, caddy-config:/config]
 volumes:
   caddy: {}
   caddy-config: {}
