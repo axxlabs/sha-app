@@ -22,7 +22,7 @@ import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
 import { type SecurityUi, openSecurity } from "./security";
 import { type Snapshot, stamp } from "./fold";
-import { type ScheduleStrip, scheduleStrip, setIdleAfter } from "./topics";
+import { type ScheduleStrip, scheduleStrip } from "./topics";
 import { render, tagAccounts } from "./markdown";
 import { fitTables } from "./tables";
 import { externalUrl, platform, installedApp } from "./links";
@@ -801,7 +801,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (s.computer && !askedAccounts) {
         askedAccounts = true;
         void client.send({ t: "connections_request" });
-        void client.send({ t: "topic_idle" }); // how long checks wait for a quiet household (topics.ts)
       }
       for (const [, el] of view.pendingEntries()) {
         const note = el.querySelector(".note");
@@ -898,9 +897,6 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     usage(topic, u) {
       view.usage(topic, u);
-    },
-    idle(seconds) {
-      setIdleAfter(seconds);
     },
     seen(n, seq) {
       view.seen(n, seq);

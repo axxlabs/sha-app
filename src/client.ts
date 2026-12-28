@@ -598,7 +598,6 @@ export interface Events {
   uncompressed?(topic: number, text: string, why: string): void; // a compress request that didn't compress
   usage?(topic: number, u: TokenRow[]): void;
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices
-  idle?(seconds: number): void; // how long checks wait for no one using sha, as the computer says
   browserState?(s: BrowserState): void; // the Browser panel's page and whether it takes input
   browserFrame?(f: BrowserFrame): void; // an image of it: acknowledged once drawn
   error(code: string): void;
@@ -948,9 +947,6 @@ export class Client {
         break;
       case "seen":
         if (typeof msg.topic === "number" && typeof msg.seq === "number") this.on.seen?.(msg.topic, msg.seq);
-        break;
-      case "topic_idle":
-        if (typeof msg.idle_after === "number" && msg.idle_after > 0) this.on.idle?.(msg.idle_after);
         break;
       case "trace":
         if (typeof msg.seq === "number") this.on.trace(msg.seq, traceEvents(msg.events));

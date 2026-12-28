@@ -39,21 +39,7 @@ export function fromLocalInput(value: string): number | null {
 /** The strip's first line: when it wakes next. */
 export function nextWords(s: Pick<Schedule, "next" | "paused">, now: number, when: (epoch: number) => string): string {
   if (s.paused) return "Paused until you answer";
-  return s.next <= now ? "Next check when sha is idle" : `Next check ${when(s.next)}`;
-}
-
-/** The idle line: checks wait for a quiet household, as long as the computer says (`topic_idle`);
- * 5 minutes until it has. */
-let idleAfter = 300;
-export function idleLine(seconds = idleAfter): string {
-  const m = Math.max(1, Math.round(seconds / 60));
-  return `Checks run after ${m === 1 ? "a minute" : `${m} minutes`} with no one using sha.`;
-}
-
-/** The computer said how long checks wait: every strip shown says it too. */
-export function setIdleAfter(seconds: number): void {
-  idleAfter = seconds;
-  for (const el of document.querySelectorAll(".idle-line")) el.textContent = idleLine();
+  return s.next <= now ? "Next check now" : `Next check ${when(s.next)}`;
 }
 
 export interface ScheduleStrip {
@@ -76,11 +62,10 @@ export function scheduleStrip(client: Client, n: number, redraw: () => void): Sc
   tip(del, "It won't check on its own any more", { press: true });
   const waitingFor = h("summary", {});
   const how = h("p", {});
-  const idle = h("p", { class: "fine idle-line" });
   const said = h("p", { class: "fine error", hidden: "" });
   const parts = [
     h("p", { class: "strip-line" }, next, every),
-    h("details", {}, waitingFor, how, idle),
+    h("details", {}, waitingFor, how),
     h("div", { class: "strip-actions" }, run, edit, stop, del),
     said,
   ];
@@ -106,7 +91,6 @@ export function scheduleStrip(client: Client, n: number, redraw: () => void): Sc
     if (stop.dataset.tip !== stopTip) tip(stop, stopTip, { press: true });
     put(waitingFor, `Waiting for: ${s.waiting_for}`);
     put(how, s.prompt);
-    put(idle, idleLine());
   };
   const request = async (button: HTMLButtonElement, message: object) => {
     asked = button;
