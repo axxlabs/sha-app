@@ -610,6 +610,7 @@ const PING_EVERY_MS = 25_000;
 const PONG_WAIT_MS = 5_000;
 const CONNECT_WAIT_MS = 15_000;
 const MAX_PATIENCE = 16;
+const REVOKE_WAIT_MS = 10_000;
 export const NOT_SENT = "Your computer is offline.";
 export const REFUSED = "Your computer didn't accept that.";
 export const LOST = "The connection dropped. Try again.";
@@ -634,6 +635,7 @@ export class Client {
   private ratchetSaved: Promise<void> = Promise.resolve();
   private outboxSent: Set<string> | null = null;
   private outboxSending: Promise<void> = Promise.resolve();
+  private revokeHeard: ((heard: boolean) => void) | null = null;
 
   constructor(
     private store: Store,
@@ -694,7 +696,7 @@ export class Client {
     this.helloSent = false;
     this.answer(LOST);
     this.on.status({ connected: false, computer: false });
-    if (code === 4403) return this.on.revoked();
+    if (code === 4403) return this.revokeHeard ? this.revokeHeard(true) : this.on.revoked();
     if (code === 4409) return this.on.error("other_tab");
     if (!this.stopped) this.retryTimer = setTimeout(() => this.connect(), this.retry * (0.8 + Math.random() * 0.4));
     this.retry = Math.min(this.retry * 2, 60_000);
@@ -809,6 +811,18 @@ export class Client {
     await this.saveRatchet();
     ws.send(JSON.stringify({ t: "e2e", box }));
     return true;
+  }
+
+  async revokeThisDevice(waitMs = REVOKE_WAIT_MS): Promise<boolean> {
+    if (!this.computer) return false;
+    let hear: (heard: boolean) => void = () => {};
+    const heard = new Promise<boolean>((resolve) => (hear = resolve));
+    this.revokeHeard = hear;
+    setTimeout(() => hear(false), waitMs);
+    if (!(await this.send({ t: "revoke_device", device: this.dev }))) hear(false);
+    const confirmed = await heard;
+    this.revokeHeard = null;
+    return confirmed;
   }
 
   private saveRatchet(): Promise<void> {

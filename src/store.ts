@@ -60,7 +60,7 @@ export class Store {
     private key: CryptoKey,
   ) {}
 
-  static async open(): Promise<Store> {
+  static async open(onDeleted: () => void = () => {}): Promise<Store> {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const r = indexedDB.open(DB_NAME, DB_VERSION);
       r.onupgradeneeded = () => {
@@ -73,6 +73,10 @@ export class Store {
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);
     });
+    db.onversionchange = () => {
+      db.close();
+      onDeleted();
+    };
     let key = (await request(db.transaction("keys").objectStore("keys").get("storage"))) as CryptoKey | undefined;
     if (!key) {
       key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
@@ -191,9 +195,10 @@ export class Store {
   async wipe(): Promise<void> {
     this.db.close();
     forgetLook();
-    await new Promise<void>((resolve) => {
+    await new Promise<void>((resolve, reject) => {
       const r = indexedDB.deleteDatabase(DB_NAME);
-      r.onsuccess = r.onerror = r.onblocked = () => resolve();
+      r.onsuccess = () => resolve();
+      r.onerror = () => reject(r.error);
     });
   }
 }

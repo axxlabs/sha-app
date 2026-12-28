@@ -14,7 +14,7 @@ import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
 import { statusTip as statusTipOf } from "./tips";
-import { type SettingsUi, openSettings } from "./settings";
+import { type SettingsUi, forgetThisDevice, openSettings } from "./settings";
 import { type BrowserUi, openBrowser } from "./browser";
 import { MODEL_ERRORS, modelError } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
@@ -87,7 +87,7 @@ async function boot(): Promise<void> {
     screen(mark(), h("h1", {}, "Secure connection needed"), h("p", {}, "Open sha over https (or on this computer at localhost)."));
     return;
   }
-  const store = await Store.open();
+  const store = await Store.open(() => location.reload());
   const saved = await store.get<Settings>("settings");
   applyTheme(saved?.theme, saved?.appearance, saved?.size);
   if (location.hash.startsWith("#pair=")) return pairingScreen(store);
@@ -916,10 +916,13 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));
     },
-    async revoked() {
+    revoked() {
       client.stop();
-      await store.wipe();
-      screen(mark(), h("h1", {}, "This device was unpaired"), h("p", {}, "Its keys and cached messages were deleted. Pair it again with a new QR code from your computer."));
+      const remove = h("button", { class: "primary", type: "button" }, "Remove from this device");
+      remove.onclick = () => void forgetThisDevice(client, store);
+      const again = h("button", { type: "button" }, "Try again");
+      again.onclick = () => location.reload();
+      screen(mark(), h("h1", {}, "This device may have been removed."), h("p", {}, "The gateway says the computer no longer lists it. Its keys stay here until removed."), remove, again);
     },
   });
   records = runRecords(client, () => closePanes());

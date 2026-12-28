@@ -33,6 +33,24 @@ function seenWords(epoch: number): string {
   return `Seen ${new Date().toDateString() === d.toDateString() ? "today" : formatDate(d)}, ${clock}`;
 }
 
+const UNPAIR_UNCONFIRMED = "The computer didn't confirm. It may keep this device on its list until `sha revoke` or another device removes it.";
+
+async function unsubscribePush(): Promise<void> {
+  const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+  await (await reg?.pushManager.getSubscription())?.unsubscribe();
+}
+
+export async function forgetThisDevice(client: Client, store: Store): Promise<void> {
+  client.stop();
+  await unsubscribePush().catch(() => undefined);
+  try {
+    await store.wipe();
+  } catch {
+    return tell("The keys could not be deleted. Try again.");
+  }
+  location.reload();
+}
+
 export function openSettings(store: Store, client: Client, onClose: () => void): SettingsUi {
   const save = async (change: Partial<Settings>) => {
     client.settings = { ...client.settings, ...change };
@@ -185,17 +203,14 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
     await setNotifications(true, sub.toJSON());
   };
   const turnOff = async () => {
-    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
-    await (await reg?.pushManager.getSubscription())?.unsubscribe();
+    await unsubscribePush();
     await setNotifications(false, null);
   };
 
   const unpair = async () => {
     if (!(await ask("Unpair this device? Its keys and cached messages are deleted. Pairing again needs a new QR code.", "Unpair"))) return;
-    await client.send({ t: "revoke_device", device: client.dev });
-    client.stop();
-    await store.wipe();
-    location.reload();
+    if (!(await client.revokeThisDevice()) && !(await ask(UNPAIR_UNCONFIRMED, "Unpair anyway"))) return;
+    await forgetThisDevice(client, store);
   };
   let scrollToDevices = false;
 
