@@ -451,6 +451,7 @@ export interface TokenRow {
 
 export interface AnswerUsage {
   msg: number;
+  took?: number;
   context?: number;
   models: TokenRow[];
 }
@@ -473,7 +474,7 @@ export function answerUsage(raw: unknown): AnswerUsage | null {
   const m = (raw ?? {}) as Record<string, unknown>;
   const models = tokenRows(m.models);
   if (!count(m.msg) || !models?.length) return null;
-  return { msg: m.msg, models, ...(count(m.context) && m.context ? { context: m.context } : {}) };
+  return { msg: m.msg, models, ...(count(m.context) && m.context ? { context: m.context } : {}), ...(count(m.took) ? { took: m.took } : {}) };
 }
 
 /** The computer's `context`, keeping only well-formed fields. */

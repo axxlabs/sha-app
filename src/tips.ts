@@ -179,6 +179,14 @@ function tokenSection(label: string, rows: TokenRow[]): HTMLElement | null {
 const money = (v: number, currency: string) =>
   `about ${new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 3 : 4 }).format(v)}`;
 
+export function tookText(seconds: number): string {
+  const s = Math.round(seconds);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+  const m = Math.round(s / 60);
+  return `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
 export function answerTip(u: AnswerUsage): HTMLElement {
   const priced = u.models.filter((r): r is TokenRow & { cost: number; currency: string } => r.cost !== undefined && !!r.currency);
   const oneCurrency = new Set(priced.map((r) => r.currency)).size === 1;
@@ -190,7 +198,7 @@ export function answerTip(u: AnswerUsage): HTMLElement {
         el("div", "tip-sub", "List price"),
       )
     : null;
-  return el("div", "tip-rich", ...[u.context ? section("", row("Context", n(u.context))) : null, tokenSection("Tokens", u.models), spent].filter((x): x is HTMLElement => !!x));
+  return el("div", "tip-rich", ...[u.took !== undefined || u.context ? section("", u.took !== undefined ? row("Took", tookText(u.took)) : null, u.context ? row("Context", n(u.context)) : null) : null, tokenSection("Tokens", u.models), spent].filter((x): x is HTMLElement => !!x));
 }
 
 /** The context bar's tip: the topic, the window's fill as a stacked bar with each part, the cache as a meter, then
