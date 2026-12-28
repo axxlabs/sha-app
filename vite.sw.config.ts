@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Axxlabs Limited
 // The service worker is built on its own, as one classic script at /sw.js (all imports inlined).
 import { defineConfig } from "vite";
+import { build } from "./vite.config";
 
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(build()) },
   build: {
     target: "es2022",
     emptyOutDir: false,

@@ -11,7 +11,8 @@ import { b64d, pushOpen, type SealedPush } from "./crypto";
 import { Store } from "./store";
 
 declare const self: ServiceWorkerGlobalScope;
-const CACHE = "sha-shell-v2";
+declare const __BUILD__: string;
+const CACHE = `sha-shell-${__BUILD__}`;
 const FIXED = "New message from sha";
 const SLOW_NETWORK_MS = 3000;
 const HASHED = "/assets/";
@@ -39,11 +40,6 @@ async function keepPage(request: RequestInfo, res: Response): Promise<void> {
   for (const path of named) if (!(await cache.match(path))) missing.push(path);
   await cache.addAll(missing);
   await cache.put(request, res);
-  if (!missing.length) return;
-  for (const key of await cache.keys()) {
-    const path = new URL(key.url).pathname;
-    if (path.startsWith(HASHED) && !named.has(path)) await cache.delete(key);
-  }
 }
 
 async function hashedFile(request: Request): Promise<Response> {

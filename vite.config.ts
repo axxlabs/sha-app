@@ -4,7 +4,7 @@ import { execSync } from "node:child_process";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defineConfig, type Plugin } from "vite";
 
-function build(): string {
+export function build(): string {
   if (process.env.SHA_BUILD) return process.env.SHA_BUILD; // set by deploy/update.sh, which builds without .git
   try {
     return execSync("git rev-parse --short HEAD").toString().trim();
