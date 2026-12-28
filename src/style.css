@@ -623,6 +623,7 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.3); }
    acts in ink and semibold, in the warning colour when it can't be undone. */
 dialog.ask { border: 1px solid var(--line); border-radius: 14px; padding: var(--s6); width: min(420px, calc(100% - 32px)); background: var(--float); color: var(--ink); }
 dialog.ask::backdrop { background: rgba(0,0,0,.3); }
+dialog.ask h2 { margin: 0 0 var(--s2); font-size: var(--base); font-weight: 600; }
 dialog.ask p { margin: 0 0 var(--s4); }
 .ask-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); margin-inline-end: calc(-1 * var(--s3)); }
 .ask-actions button { min-width: 44px; min-height: var(--ctl); padding: 0 var(--s3); border: 0; background: none; font-size: calc(15px * var(--f)); color: var(--muted); }

@@ -594,6 +594,7 @@ export interface Events {
   thermal?(t: Thermal): void;
   context?(c: LiveContext): void; // a topic's latest model call, for its context bar
   contexts?(list: LiveContext[]): void; // a sync's: every live context bar the computer holds
+  uncompressed?(topic: number, text: string, why: string): void; // a compress request that didn't compress
   usage?(topic: number, u: TokenRow[]): void;
   seen?(topic: number, seq: number): void; // a topic was seen up to seq on one of the person's devices
   idle?(seconds: number): void; // how long checks wait for no one using sha, as the computer says
@@ -986,6 +987,9 @@ export class Client {
         if (ctx) this.on.context?.(ctx);
         break;
       }
+      case "compress_failed":
+        if (typeof msg.topic === "number") this.on.uncompressed?.(msg.topic, typeof msg.text === "string" ? msg.text : "", typeof msg.why === "string" ? msg.why : "");
+        break;
       case "cert":
         if (msg.cert && certValid(msg.cert, this.identity.pin) && msg.cert.device === this.dev) {
           this.identity = { ...this.identity, cert: msg.cert };

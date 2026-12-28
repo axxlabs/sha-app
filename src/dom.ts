@@ -102,6 +102,7 @@ export function icon(path: string): SVGSVGElement {
 
 export const ICONS = {
   send: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
+  compress: '<path d="M12 3v6"/><path d="M8 6l4 4 4-4"/><path d="M12 21v-6"/><path d="M8 18l4-4 4 4"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
@@ -507,11 +508,11 @@ export function infoPopup(content: string | Node, label: string): HTMLButtonElem
 
 /** A question in the app's own colours, instead of the browser's confirm(): `ok` names what happens ("Delete"),
  * `danger` when it can't be undone (then Cancel has the focus). Escape, Cancel or a click outside: false. */
-export function ask(text: string, ok: string, danger = true, no = "Cancel"): Promise<boolean> {
+export function ask(text: string, ok: string, danger = true, no = "Cancel", title = ""): Promise<boolean> {
   return new Promise((resolve) => {
     const cancel = h("button", { type: "button" }, no);
     const yes = h("button", { class: danger ? "yes danger" : "yes", type: "button" }, ok);
-    const dialog = h("dialog", { class: "ask", "aria-label": ok }, h("p", {}, text), h("div", { class: "ask-actions" }, cancel, yes)) as HTMLDialogElement;
+    const dialog = h("dialog", { class: "ask", "aria-label": title || ok }, title ? h("h2", {}, title) : "", h("p", {}, text), h("div", { class: "ask-actions" }, cancel, yes)) as HTMLDialogElement;
     const done = (answer: boolean) => {
       closeSoftly(dialog);
       resolve(answer);

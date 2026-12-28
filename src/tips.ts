@@ -64,7 +64,7 @@ function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   return e;
 }
 
-const STEP_MAKERS: Record<string, string> = { assistant: "Assistant", scheduled: "Scheduled run", web: "Web agent", reader: "Reader" };
+const STEP_MAKERS: Record<string, string> = { assistant: "Assistant", scheduled: "Scheduled run", web: "Web agent", reader: "Reader", compression: "Compression" };
 
 function stepChart(steps: [StepPoint, number][]): HTMLElement {
   const points = steps.map(([p]) => p);
@@ -142,7 +142,7 @@ function thermalSection(t: Thermal | null, s: Stats): HTMLElement | null {
   return section("Temperature", ...parts.map(([name, series, bars, now]) => heatChart(name, series, bars, t.hour, now)), time);
 }
 
-export const FULL = "Full for this model. Start a new topic.";
+export const FULL = "Full for this model. Compress it.";
 
 export const PART_SHORT: Record<string, string> = {
   system: "System prompt",

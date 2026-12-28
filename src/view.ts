@@ -905,6 +905,8 @@ export function chatView(d: ViewDeps) {
     order: () => order,
     /** Topic n's run, as the computer said it; undefined: nothing runs there. */
     runOf: (n: number | null) => (n === null ? undefined : listed.find((x) => x.n === n)?.run),
+    /** Topic n is full for its model: its latest context bar says so. */
+    fullOf: (n: number) => (lives.get(n) ?? listed.find((x) => x.n === n)?.prompt)?.full === true,
     titleOf: (n: number) => listed.find((x) => x.n === n)?.title ?? "",
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
     opened: () => open,

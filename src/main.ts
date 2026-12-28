@@ -4,7 +4,7 @@
 // The sha app: your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
@@ -739,6 +739,9 @@ async function chat(store: Store, identity: Identity): Promise<void> {
   // new topic), but only from 1.5 s after the last send, so a double tap
   // or a second tap on Send never cancels the message just sent.
   const STOP_GRACE = 1500;
+  const COMPRESS_GRACE = 10_000;
+  const COMPRESS_TITLE = "This topic is full";
+  const COMPRESS_ASK = "sha will replace what it keeps in mind of this topic with a gist. Your text tells sha what to keep. Empty is fine: sha decides what is important.";
   let lastSend = 0;
   const showStop = () => shownMessageBox().showStop();
 
@@ -883,9 +886,15 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     },
     context(c) {
       view.context(c);
+      showStop();
     },
     contexts(list) {
       view.contexts(list);
+      showStop();
+    },
+    uncompressed(n, text, why) {
+      messageBoxOf(n).uncompressed(text);
+      if (why) void tell(why);
     },
     usage(topic, u) {
       view.usage(topic, u);
@@ -977,15 +986,37 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     const form = h("form", {}, input, inputMeasure, sendHint, fileInput, photoBtn, sendBtn);
     let photo: Photo | null = null;
     const stopMode = (): boolean => !!n && !input.value.trim() && !photo && Date.now() - lastSend >= STOP_GRACE && !!view.runOf(n);
+    // A full topic: Send is Compress, and the box's text says what to keep. One at a time: from the tap until its run shows.
+    let compressAsked = 0;
+    const compressMode = (): boolean => {
+      if (view.runOf(n)) compressAsked = 0;
+      return !!n && !view.runOf(n) && view.fullOf(n) && Date.now() - compressAsked >= COMPRESS_GRACE;
+    };
     function showStop(): void {
       const stop = stopMode();
+      const compress = !stop && compressMode();
+      const does = stop ? "Stop" : compress ? "Compress" : "Send";
       sendBtn.classList.toggle("stop", stop);
-      sendBtn.replaceChildren(icon(stop ? ICONS.stop : ICONS.send));
-      sendBtn.setAttribute("aria-label", stop ? "Stop" : "Send");
+      sendBtn.replaceChildren(icon(stop ? ICONS.stop : compress ? ICONS.compress : ICONS.send));
+      sendBtn.setAttribute("aria-label", does);
       const has = !!input.value.trim() || !!photo;
-      sendBtn.hidden = !stop && !has;
-      sendHint.textContent = client.settings.enterSends ? "Enter sends" : `${/Mac/.test(navigator.userAgent) ? "Cmd" : "Ctrl"}+Enter sends`;
+      sendBtn.hidden = !stop && !compress && !has;
+      const key = client.settings.enterSends ? "Enter" : `${/Mac/.test(navigator.userAgent) ? "Cmd" : "Ctrl"}+Enter`;
+      sendHint.textContent = `${key} ${compress ? "compresses" : "sends"}`;
       sendHint.hidden = !desktop || has;
+    }
+    async function compress(): Promise<void> {
+      if (!(await ask(COMPRESS_ASK, "Compress", false, "Cancel", COMPRESS_TITLE))) return;
+      const text = input.value.trim();
+      if (!client.computer || !(await client.send({ t: "topic_compress", topic: n, text }))) return void tell(NOT_SENT);
+      compressAsked = Date.now();
+      setTimeout(showStop, COMPRESS_GRACE + 50);
+      set("", photo);
+    }
+    function uncompressed(text: string): void {
+      compressAsked = 0;
+      if (input.value.trim()) showStop();
+      else set(text, photo);
     }
     const grow = () => {
       inputMeasure.style.width = `${input.offsetWidth}px`;
@@ -1036,6 +1067,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
     });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (compressMode()) return void compress();
       const text = input.value.trim();
       if (!text && !photo) {
         if (stopMode()) await client.send({ t: "stop", topic: n });
@@ -1050,7 +1082,7 @@ async function chat(store: Store, identity: Identity): Promise<void> {
       const cid = await client.say(text, image, n);
       showPending(cid, text, client.computer, image, n);
     });
-    return { el: h("div", { class: "composer-in" }, attachment, form), input, photo: () => photo, set, attach, showStop };
+    return { el: h("div", { class: "composer-in" }, attachment, form), input, photo: () => photo, set, attach, showStop, uncompressed };
   }
   document.addEventListener("dragover", (e) => {
     if (e.dataTransfer?.types.includes("Files") && !document.querySelector("dialog[open]")) e.preventDefault();
