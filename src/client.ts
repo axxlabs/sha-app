@@ -135,7 +135,7 @@ function certBody(cert: Cert): Uint8Array {
 }
 
 export function certValid(cert: Cert, pin: string, now = Math.floor(Date.now() / 1000)): boolean {
-  return cert.v === 2 && now < cert.expires && c.verify(c.b64d(pin, 32), certBody(cert), c.b64d(cert.sig));
+  return cert.v === 2 && cert.issued <= now + 300 && now < cert.expires && c.verify(c.b64d(pin, 32), certBody(cert), c.b64d(cert.sig));
 }
 
 function defaultDeviceName(): string {
