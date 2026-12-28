@@ -31,15 +31,13 @@ case "$channel" in
   *) echo "update.sh: the channel is main, release or stable" >&2; exit 2 ;;
 esac
 NODE_IMAGE="docker.io/library/node@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee"  # node:22-slim, pinned
-# The timer's runs (release, stable) leave a busy lock; one asked for by hand (main, scripts/staging.sh) waits its turn
-# (seen 2026-12-03: a staging deploy during a timer run did nothing and said nothing).
 mkdir -p "$SITE"
-if [[ $EUID -eq 0 ]]; then locks=/run/lock; else locks="$SITE"; fi
-exec 9>"$locks/sha-app-update-$channel.lock"
-if [[ $channel == main ]]; then flock 9; else flock -n 9 || exit 0; fi
-
 cd "$SRC"
-if [[ $EUID -eq 0 ]]; then exec 8>/run/lock/sha-app-update-checkout.lock; else exec 8>"$(git rev-parse --absolute-git-dir)/sha-app-update.lock"; fi
+umask_before="$(umask)"
+umask 077
+exec 9>"$SITE/sha-app-update.lock" 8>"$(git rev-parse --absolute-git-dir)/sha-app-update.lock"
+umask "$umask_before"
+if [[ $channel == main ]]; then flock 9; else flock -n 9 || exit 0; fi
 flock -w 300 8
 git fetch -q --tags --prune --prune-tags origin main
 flock -u 8
