@@ -268,6 +268,7 @@ svg { flex: none; }
 /* The harness telling the person something about the topic: a muted line across the column. */
 .note { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: calc(13px * var(--f)); color: var(--muted); text-align: center; }
 .note::before, .note::after { content: ""; flex: 1 1 24px; border-top: 1px solid var(--line); }
+.topic-box > * + .date { margin-top: var(--block); }
 
 /* A run's row: the last line of its action list, as quiet as the lines, a 44 px target; its record
    opens in a sheet, or the pane. */

@@ -498,7 +498,7 @@ export function chatView(d: ViewDeps) {
     let el = dayLines.get(key);
     if (!el) {
       el = document.createElement("div");
-      el.className = "note";
+      el.className = "note date";
       el.setAttribute("role", "separator");
       dayLines.set(key, el);
     }
