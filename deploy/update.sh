@@ -23,12 +23,7 @@ for a in "$@"; do
   esac
 done
 SRC="${SHA_APP_SRC:-/opt/sha-app/src}"
-# One run at a time on this server, whichever channel: two at once recreate the same containers (seen 2026-12-01:
-# a run by hand during the timer's failed with a name conflict). A run that finds the lock taken leaves it.
-exec 9>"/tmp/sha-app-update.lock"
-# The timer's runs (release, stable) leave a busy lock; one asked for by hand (main, scripts/staging.sh) waits its turn
-# (seen 2026-12-03: a staging deploy during a timer run did nothing and said nothing).
-if [[ $channel == main ]]; then flock 9; else flock -n 9 || exit 0; fi
+BUILD_SECONDS="${SHA_APP_BUILD_SECONDS:-900}"
 case "$channel" in
   main) SITE="${SHA_APP_SITE:-/srv/sha-app-staging}" ;;
   release) SITE="${SHA_APP_SITE:-/srv/sha-app}" GATEWAY="${SHA_GATEWAY:-https://gateway.sha.axxlabs.ai}" ;;
@@ -36,9 +31,18 @@ case "$channel" in
   *) echo "update.sh: the channel is main, release or stable" >&2; exit 2 ;;
 esac
 NODE_IMAGE="docker.io/library/node@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee"  # node:22-slim, pinned
+# The timer's runs (release, stable) leave a busy lock; one asked for by hand (main, scripts/staging.sh) waits its turn
+# (seen 2026-12-03: a staging deploy during a timer run did nothing and said nothing).
+mkdir -p "$SITE"
+if [[ $EUID -eq 0 ]]; then locks=/run/lock; else locks="$SITE"; fi
+exec 9>"$locks/sha-app-update-$channel.lock"
+if [[ $channel == main ]]; then flock 9; else flock -n 9 || exit 0; fi
 
 cd "$SRC"
+if [[ $EUID -eq 0 ]]; then exec 8>/run/lock/sha-app-update-checkout.lock; else exec 8>"$(git rev-parse --absolute-git-dir)/sha-app-update.lock"; fi
+flock -w 300 8
 git fetch -q --tags --prune --prune-tags origin main
+flock -u 8
 number=""
 ref="origin/main"
 if [[ $channel == main ]]; then
@@ -81,8 +85,13 @@ if [[ $short == "$current" && $force != --force ]]; then exit 0; fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git archive "$commit" | tar -x -C "$work"
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SHA_BUILD="${commit:0:7}" -e SHA_RELEASE="$number" \
-  -v "$work:/app" -w /app "$NODE_IMAGE" sh -c "npm ci --no-audit --no-fund && npm run build"
+docker run --rm --user "$(id -u):$(id -g)" --memory 2g --pids-limit 1024 -e HOME=/tmp -e SHA_BUILD="${commit:0:7}" -e SHA_RELEASE="$number" \
+  -v "$work:/app" -w /app "$NODE_IMAGE" timeout -k 10 "$BUILD_SECONDS" sh -c "npm ci --no-audit --no-fund && npm run build"
+[[ -d $work/dist && ! -L $work/dist ]] || { echo "update.sh: the build made no dist folder; nothing published" >&2; exit 1; }
+if [[ -n $(find "$work/dist" ! -type f ! -type d -print -quit) ]]; then
+  echo "update.sh: the build output holds a link or a special file; nothing published" >&2
+  exit 1
+fi
 
 release="$SITE/releases/$short"
 rm -rf "$release.tmp"
