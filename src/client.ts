@@ -253,12 +253,11 @@ export interface ModelListing {
   load?: ModelLoad;
   cache?: ModelCache;
   slots?: ModelSlots;
-  thinking?: "off" | "on";
 }
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { load?: unknown; cache?: unknown; slots?: unknown; thinking?: unknown; remote?: unknown };
+  const m = (raw ?? {}) as { load?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
   const out: ModelListing = {};
   const l = (m.load ?? null) as Record<string, unknown> | null;
   if (l && typeof l.model === "string" && l.state === "failed") out.load = { model: l.model, state: l.state };
@@ -276,8 +275,6 @@ export function modelChoices(raw: unknown): ModelListing {
     if (mib(cache.want)) out.cache.want = cache.want;
     if (mib(cache.short_days) && cache.short_days > 0) out.cache.shortDays = cache.short_days;
   }
-  const thinking = (m.thinking as { value?: unknown } | null | undefined)?.value;
-  if (thinking === "off" || thinking === "on") out.thinking = thinking;
   const remote = remoteListing(m.remote);
   if (remote) out.remote = remote;
   return out;

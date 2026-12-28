@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 import type { ModelListing, RemoteListing } from "./client";
-import { OFF_ON, action, h, line, row, say, words } from "./dom";
+import { action, h, line, row, say } from "./dom";
 
 const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
 
 export const OFFLINE = "Computer offline.";
 export const OFFLINE_LATER = `${OFFLINE} Try again later.`;
 const IDLE_WAITS = "Changes when sha is idle.";
-export const MODEL_ERRORS = ["bad_cache", "bad_key", "bad_slots", "bad_thinking"];
+export const MODEL_ERRORS = ["bad_cache", "bad_key", "bad_slots"];
 
 export function modelError(code: string): string {
   if (code === "bad_cache") return "That size doesn't fit this computer's RAM.";
@@ -71,11 +71,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const counts = h("select", { "aria-label": "Requests at once" }) as HTMLSelectElement;
   const slotsWaits = small(IDLE_WAITS, "wait");
   const slots = row("Requests at once", counts, small("Each takes VRAM for its own context."), slotsWaits, noteLine("slots"));
-  const thinks = words("Reader thinking", OFF_ON, "on", (id) => {
-    thinks.enable(false);
-    void go("thinking", { t: "model_thinking", thinking: id });
-  });
-  const thinking = row("Reader thinking", thinks, small("Off: reports come faster and may be less exact."), noteLine("thinking"));
   for (const [pick, key, frame] of [
     [cachePick, "cache", () => ({ t: "model_cache", cache: Number(cachePick.value) })],
     [counts, "slots", () => ({ t: "model_slots", slots: counts.value })],
@@ -91,7 +86,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     "details",
     { class: "fold" },
     h("summary", {}, h("span", {}, "Model"), modelState),
-    h("div", { class: "in" }, keyRows, cache, slots, thinking, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower.")),
+    h("div", { class: "in" }, keyRows, cache, slots, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower.")),
   ) as HTMLDetailsElement;
   el.open = opened.has("Model");
   el.ontoggle = () => (el.open ? opened.add("Model") : opened.delete("Model"));
@@ -157,11 +152,6 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     if (m.slots) {
       fill(counts, range(1, m.slots.max), m.slots.want ?? m.slots.value, false);
       slotsWaits.hidden = m.slots.want === undefined || m.slots.want === m.slots.value;
-    }
-    thinking.hidden = !m.thinking;
-    if (m.thinking) {
-      thinks.set(m.thinking);
-      thinks.enable(true);
     }
     for (const [key, line] of lines) say(line, notes.get(key) ?? "");
     summarize(m);
