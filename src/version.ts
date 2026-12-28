@@ -14,6 +14,7 @@ export interface WrongVersion {
   gateway: number;
   update: string; // off | asked | fetching | waiting | installing | retrying | failed; "": not said (it is ahead)
   next: number; // the next try's time (epoch seconds), with `retrying`
+  reason: string; // why the last try didn't complete, with `retrying` and `failed`; "": not said
 }
 
 /** Version-mismatch mode, and which side is behind: the computer or the gateway (the computer's own mode), or
@@ -33,7 +34,7 @@ const release = (v: unknown): v is number => typeof v === "number" && Number.isI
 export function wrongVersion(msg: { [k: string]: unknown }): Mismatch | null {
   if (!release(msg.computer) || !release(msg.gateway) || msg.computer === msg.gateway) return null;
   const behind = msg.computer < msg.gateway ? "computer" : "gateway";
-  return { behind, computer: msg.computer, gateway: msg.gateway, update: typeof msg.update === "string" ? msg.update : "", next: typeof msg.next === "number" ? msg.next : 0 };
+  return { behind, computer: msg.computer, gateway: msg.gateway, update: typeof msg.update === "string" ? msg.update : "", next: typeof msg.next === "number" ? msg.next : 0, reason: typeof msg.reason === "string" ? msg.reason : "" };
 }
 
 /** What a sync says: this app behind the computer (the mode), or fine. */
@@ -42,6 +43,34 @@ export function servingState(app: number | null, computer: number | null): Versi
 }
 
 const clock = (ts: number): string => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/** Why a try at the gateway's release didn't complete; "" for a reason this app doesn't know, or none said. */
+export function reasonLine(v: WrongVersion): string {
+  switch (v.reason) {
+    case "not_published":
+      return `Release ${v.gateway} isn't published yet.`;
+    case "download_failed":
+      return `The download of release ${v.gateway} failed.`;
+    case "bad_signature":
+      return `Release ${v.gateway} didn't pass its signature check.`;
+    case "bad_file":
+      return `The files of release ${v.gateway} didn't pass their check.`;
+    case "model_download_failed":
+      return "The download of the model failed.";
+    case "model_bad_file":
+      return "The model file didn't pass its check.";
+    case "model_busy":
+      return "Another download of the model is running.";
+    case "no_space":
+      return "The computer's disk has too little free space.";
+    case "root_setup":
+      return `Release ${v.gateway} needs a setup step first: "sha status" on the computer says which.`;
+    case "put_back":
+      return `Release ${v.gateway} didn't start; release ${v.computer} is back.`;
+    default:
+      return "";
+  }
+}
 
 /** How the computer's own update stands, in a line; "" for a state this app doesn't know. */
 export function updateLine(v: WrongVersion, time: (ts: number) => string = clock): string {
@@ -58,9 +87,9 @@ export function updateLine(v: WrongVersion, time: (ts: number) => string = clock
     case "installing":
       return `It is installing release ${v.gateway} now.`;
     case "retrying":
-      return `${r} isn't published yet.${v.next ? ` Next try at ${time(v.next)}.` : ""}`;
+      return `${reasonLine(v) || `The update of release ${v.gateway} didn't complete.`}${v.next ? ` Next try at ${time(v.next)}.` : ""}`;
     case "failed":
-      return "The automatic update failed.";
+      return ["The automatic update failed.", reasonLine(v)].filter(Boolean).join(" ");
     default:
       return "";
   }
