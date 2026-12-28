@@ -50,6 +50,22 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
+async function storageKey(db: IDBDatabase): Promise<CryptoKey> {
+  const kept = () => request(db.transaction("keys").objectStore("keys").get("storage")) as Promise<CryptoKey | undefined>;
+  const found = await kept();
+  if (found) return found;
+  const fresh = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  const tx = db.transaction("keys", "readwrite");
+  tx.objectStore("keys").add(fresh, "storage");
+  const added = await done(tx).then(
+    () => true,
+    () => false,
+  );
+  const key = added ? fresh : await kept();
+  if (!key) throw new Error("No storage key");
+  return key;
+}
+
 const briefOf = (it: Item): Item => ({ seq: it.seq, ts: it.ts, t: it.t, topic: it.topic, id: it.id });
 
 export class Store {
@@ -77,14 +93,7 @@ export class Store {
       db.close();
       onDeleted();
     };
-    let key = (await request(db.transaction("keys").objectStore("keys").get("storage"))) as CryptoKey | undefined;
-    if (!key) {
-      key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-      const tx = db.transaction("keys", "readwrite");
-      tx.objectStore("keys").put(key, "storage");
-      await done(tx);
-    }
-    return new Store(db, key);
+    return new Store(db, await storageKey(db));
   }
 
   private async seal(value: unknown): Promise<ArrayBuffer> {
