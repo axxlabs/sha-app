@@ -52,6 +52,15 @@ md.renderer.rules.place_link = (tokens, idx) =>
   tokens[idx].content ? `<span class="place" role="link" tabindex="0" aria-label="${escape(tokens[idx].content)}" data-place="${escape(String(tokens[idx].meta?.place))}">${escape(tokens[idx].content)}</span>` : "";
 const ADDRESS_LIKE = /^(?:https?:\/\/)?(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}(?:[/:?#]|$)/iu;
 
+const HOST_LIKE = /(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}/gu;
+const FULL_STOPS = /[\u3002\uff0e\uff61]/g;
+
+function namesAnotherHost(label: string, target: string): boolean {
+  const written = label.normalize("NFKC").replace(FULL_STOPS, ".").trim();
+  if (ADDRESS_LIKE.test(written)) return hostOf(written) !== target;
+  return (written.match(HOST_LIKE) ?? []).some((name) => hostOf(name) !== target);
+}
+
 function hostOf(address: string): string | null {
   try {
     return new URL(/^https?:\/\//i.test(address) ? address : `https://${address}`).hostname.replace(/^www\./, "");
@@ -72,8 +81,7 @@ md.core.ruler.push("link_hosts", (state) => {
         target = /^https?:/i.test(String(t.attrGet("href"))) ? hostOf(String(t.attrGet("href"))) : null;
         label = "";
       } else if (t.type === "link_close" && target !== null) {
-        const shown = ADDRESS_LIKE.test(label.trim()) ? hostOf(label.trim()) : null;
-        if (shown !== null && shown !== target) {
+        if (namesAnotherHost(label, target)) {
           const host = new state.Token("text", "", 0);
           host.content = ` (${target})`;
           out.push(host);
