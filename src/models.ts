@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-import type { ModelListing, RemoteListing } from "./client";
+import type { ModelListing, RemoteListing, Spend } from "./client";
 import { action, h, line, row, say } from "./dom";
 
 const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
@@ -8,7 +8,18 @@ const ramGb = (mib: number) => `${Number((mib / 1024).toFixed(2))} GB of RAM`;
 export const OFFLINE = "Computer offline.";
 export const OFFLINE_LATER = `${OFFLINE} Try again later.`;
 const IDLE_WAITS = "Changes when sha is idle.";
-export const MODEL_ERRORS = ["bad_cache", "bad_key", "bad_slots"];
+export const MODEL_ERRORS = ["bad_cache", "bad_key", "bad_slots", "bad_cap"];
+const CAPS = { day: [1, 2, 3, 5, 10, 20, 50], month: [10, 20, 30, 50, 100, 200, 500] };
+const CAP_LABELS = { day: "Daily cap", month: "Monthly cap" };
+
+export const wholeMoney = (v: number, currency: string) =>
+  new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: Number.isInteger(v) ? 0 : 2 }).format(v);
+
+export function capReached(s: Spend | undefined): string {
+  if (s?.day.cap !== undefined && s.day.spent >= s.day.cap) return "Daily cap reached";
+  if (s?.month.cap !== undefined && s.month.spent >= s.month.cap) return "Monthly cap reached";
+  return "";
+}
 
 export function modelError(code: string): string {
   if (code === "bad_cache") return "That size doesn't fit this computer's RAM.";
@@ -80,13 +91,21 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
       void go(key, frame());
     };
 
+  const capPicks = (["day", "month"] as const).map((period) => {
+    const pick = h("select", { "aria-label": CAP_LABELS[period] }) as HTMLSelectElement;
+    pick.onchange = () => {
+      pick.disabled = true;
+      void go(`cap:${period}`, { t: "model_spend_cap", period, cap: pick.value === "off" ? null : Number(pick.value) });
+    };
+    return { period, pick, row: row(CAP_LABELS[period], pick, noteLine(`cap:${period}`)) };
+  });
   const keyRows = h("div", {});
   const modelState = h("span", { class: "value", "aria-live": "polite" });
   const el = h(
     "details",
     { class: "fold" },
     h("summary", {}, h("span", {}, "Model"), modelState),
-    h("div", { class: "in" }, keyRows, cache, slots, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower.")),
+    h("div", { class: "in" }, keyRows, ...capPicks.map((c) => c.row), cache, slots, h("p", { class: "fine foot" }, "Shared by the household. The first reply after a change is slower.")),
   ) as HTMLDetailsElement;
   el.open = opened.has("Model");
   el.ontoggle = () => (el.open ? opened.add("Model") : opened.delete("Model"));
@@ -96,7 +115,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     const waits = [m.cache, m.slots].some((x) => x?.want !== undefined && x.want !== x.value);
     const first = (text: string) => text.split(". ")[0].replace(/\.$/, "");
     const keyless = m.remote?.providers.find((p) => !p.key);
-    const problem = keyless ? `${keyless.name} key missing` : m.load?.state === "failed" ? "Couldn't load" : notes.size ? first([...notes.values()][0]) : "";
+    const problem = keyless ? `${keyless.name} key missing` : capReached(m.remote?.spend) || (m.load?.state === "failed" ? "Couldn't load" : notes.size ? first([...notes.values()][0]) : "");
     const [kind, text] = problem ? ["bad", problem] : waits ? ["wait", IDLE_WAITS.replace(/\.$/, "")] : ["", ""];
     modelState.className = `value ${kind}`;
     modelState.textContent = text;
@@ -140,6 +159,14 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     last = m;
     keyRows.hidden = !m.remote;
     if (m.remote) showKeys(m.remote, again);
+    const spend = m.remote?.spend;
+    for (const { period, pick, row } of capPicks) {
+      row.hidden = !spend;
+      if (!spend) continue;
+      const cap = spend[period].cap;
+      const amounts = [...new Set([...CAPS[period], ...(cap === undefined ? [] : [cap])])].sort((a, b) => a - b);
+      fill(pick, [["off", "Off"], ...amounts.map((v): [string, string] => [String(v), wholeMoney(v, spend.currency)])], cap === undefined ? "off" : String(cap), false);
+    }
 
     cache.hidden = !m.cache;
     if (m.cache) {

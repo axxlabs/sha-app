@@ -176,7 +176,7 @@ function tokenSection(label: string, rows: TokenRow[]): HTMLElement | null {
   return section(label, head, ...lines, tokenLine(el("span", "tip-k", "Total"), tokenTotal(rows), " tip-total"), unknown ? el("div", "tip-sub", "– not reported") : null);
 }
 
-const money = (v: number, currency: string) =>
+export const money = (v: number, currency: string) =>
   `about ${new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 3 : 4 }).format(v)}`;
 
 export function tookText(seconds: number): string {

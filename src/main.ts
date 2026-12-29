@@ -4,7 +4,7 @@
 // The sha app: your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Stats, type Thermal, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Spend, type Stats, type Thermal, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
@@ -13,10 +13,10 @@ import { BUILD, type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalC
 import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
-import { statusTip as statusTipOf } from "./tips";
+import { money, statusTip as statusTipOf } from "./tips";
 import { type SettingsUi, forgetThisDevice, openSettings } from "./settings";
 import { type BrowserUi, openBrowser } from "./browser";
-import { MODEL_ERRORS, modelError } from "./models";
+import { MODEL_ERRORS, modelError, wholeMoney } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
@@ -417,7 +417,17 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   if (desktop) tip(filterBox, "Enter or ↓ next match, Shift+Enter or ↑ previous; Ctrl+G, Ctrl+Shift+G anywhere; Esc clears");
   // Shown from the menu (Filter), Ctrl+F or Alt+F, and while it holds a phrase.
   const filterRow = h("div", { class: "filter-row" }, filterBox, find.el);
-  const filterBar = h("div", { class: "filter-bar", hidden: "" }, filterRow);
+  const spendLine = h("div", { class: "spend-line", hidden: "" });
+  let spend: Spend | undefined;
+  const showSpend = () => {
+    const part = (label: string, p: Spend["day"], currency: string) => `${label} ${money(p.spent, currency)}${p.cap === undefined ? "" : ` of ${wholeMoney(p.cap, currency)}`}`;
+    const month = new Date().toLocaleString(undefined, { month: "long" });
+    const text = spend && (spend.day.spent > 0 || spend.month.spent > 0) ? `${part("Today", spend.day, spend.currency)} · ${part(month, spend.month, spend.currency)}` : "";
+    spendLine.textContent = text;
+    spendLine.hidden = !text || view.opened() !== null;
+  };
+  const pulled = h("div", { class: "pulled" }, spendLine, filterRow);
+  const filterBar = h("div", { class: "filter-bar", hidden: "" }, pulled);
   const showFilter = () => {
     slate.off();
     filterBar.hidden = false;
@@ -452,7 +462,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     dragBy = Math.max(0, by);
     const reach = Math.min(1, dragBy / FILTER_DRAG_FULL_PX);
     filterBar.hidden = dragBy === 0;
-    sizeFilter(filterRow.offsetHeight * (1 - (1 - reach) ** 2));
+    sizeFilter(pulled.offsetHeight * (1 - (1 - reach) ** 2));
   };
   const releaseFilter = () => {
     dragFrom = null;
@@ -465,7 +475,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       sizeFilter(null);
     };
     if (reducedMotion() || typeof filterBar.animate !== "function") return settle();
-    const slide = filterBar.animate([{ height: `${from}px` }, { height: `${open ? filterRow.offsetHeight : 0}px` }], { duration: CALM_MS, easing: EASE, fill: "forwards" });
+    const slide = filterBar.animate([{ height: `${from}px` }, { height: `${open ? pulled.offsetHeight : 0}px` }], { duration: CALM_MS, easing: EASE, fill: "forwards" });
     slide.onfinish = () => {
       settle();
       slide.cancel();
@@ -565,6 +575,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       });
     },
     opened(n, started) {
+      showSpend();
       if (n) openedSlate = true;
       if (n && started) {
         startedTopic = true;
@@ -900,6 +911,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     stats(s) {
       loadLines = [...statsChips(s).map((c) => c.full), ...(s.model ? modelLines(s.model, s.gpu?.mem) : []), ...(s.remote ?? []).map((r) => `${r.provider} ${r.model}: ${r.agents.join(", ")}`)];
       lastStats = s;
+      spend = s.spend;
+      showSpend();
       statusTip();
     },
     thermal(t) {

@@ -536,6 +536,9 @@ body.slate:not(.slate-sent) .col, body.slate-sent .col > :not(.pending), body.sl
 /* ---- The topic filter: a field under the header, from the menu */
 .filter-bar { flex: none; display: flex; flex-direction: column; justify-content: flex-end; background: var(--bg); padding: 0 var(--gutter); }
 .filter-bar[hidden] { display: none; }
+.filter-bar .pulled { flex: none; width: 100%; max-width: var(--col); margin: 0 auto; }
+.filter-bar .spend-line { padding-top: 8px; font-size: calc(13px * var(--f)); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.filter-bar .spend-line[hidden] { display: none; }
 .filter-bar .filter-row { flex: none; display: flex; align-items: center; width: 100%; max-width: var(--col); margin: 0 auto; border-bottom: 1px solid var(--line); }
 .filter-bar .filter { display: block; flex: 1; min-width: 0; width: 100%; height: var(--ctl); font-size: calc(15px * var(--f)); padding: 0; border: 0;
   background: transparent; color: var(--ink); outline: none; }

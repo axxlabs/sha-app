@@ -251,6 +251,30 @@ export interface RemoteProvider {
 
 export interface RemoteListing {
   providers: RemoteProvider[];
+  spend?: Spend;
+}
+
+export interface SpendPeriod {
+  spent: number;
+  cap?: number;
+}
+
+export interface Spend {
+  currency: string;
+  day: SpendPeriod;
+  month: SpendPeriod;
+}
+
+function spendOf(raw: unknown): Spend | undefined {
+  const s = (raw ?? null) as Record<string, unknown> | null;
+  const period = (v: unknown): SpendPeriod | undefined => {
+    const p = (v ?? null) as Record<string, unknown> | null;
+    if (!p || !num(p.spent) || p.spent < 0) return undefined;
+    return { spent: p.spent, ...(num(p.cap) && p.cap > 0 ? { cap: p.cap } : {}) };
+  };
+  const day = period(s?.day);
+  const month = period(s?.month);
+  return s && typeof s.currency === "string" && /^[A-Z]{3}$/.test(s.currency) && day && month ? { currency: s.currency, day, month } : undefined;
 }
 
 export interface ModelListing {
@@ -288,12 +312,14 @@ export function modelChoices(raw: unknown): ModelListing {
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => !!x && typeof x === "object") : []);
 
 function remoteListing(raw: unknown): RemoteListing | undefined {
-  const r = (raw ?? null) as { providers?: unknown } | null;
+  const r = (raw ?? null) as { providers?: unknown; spend?: unknown } | null;
   if (!r || !Array.isArray(r.providers)) return undefined;
+  const spend = spendOf(r.spend);
   return {
     providers: list(r.providers)
       .filter((p) => word(p.id, 32) && word(p.name, 64))
       .map((p) => ({ id: p.id as string, name: p.name as string, key: p.key === true })),
+    ...(spend ? { spend } : {}),
   };
 }
 
@@ -333,6 +359,7 @@ export interface Stats {
   gpu?: { load: number; temp: number; mem: number; mem_total: number };
   model?: ModelHeld;
   remote?: RemoteUse[];
+  spend?: Spend;
   busy?: true;
 }
 
@@ -401,6 +428,8 @@ export function stats(raw: unknown): Stats {
     .filter((x) => word(x.provider, 64) && word(x.model, 64) && count(x.window) && Array.isArray(x.agents))
     .map((x) => ({ provider: x.provider as string, model: x.model as string, window: x.window as number, agents: (x.agents as unknown[]).filter((a): a is string => word(a, 64)) }));
   if (remote.length) out.remote = remote;
+  const spend = spendOf((raw as { spend?: unknown } | null)?.spend);
+  if (spend) out.spend = spend;
   if ((raw as { busy?: unknown } | null)?.busy === true) out.busy = true;
   return out;
 }
