@@ -16,6 +16,7 @@ const CACHE = `sha-shell-${__BUILD__}`;
 const FIXED = "New message from sha";
 const SLOW_NETWORK_MS = 3000;
 const HASHED = "/assets/";
+const DOWNLOADS = "/files/";
 const keptPages = new Set<string>();
 
 self.addEventListener("install", (e) => {
@@ -77,7 +78,7 @@ async function freshFile(e: FetchEvent): Promise<Response> {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (e.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith(DOWNLOADS)) return;
   e.respondWith(url.pathname.startsWith(HASHED) ? hashedFile(e.request) : freshFile(e));
 });
 
