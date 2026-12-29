@@ -737,7 +737,7 @@ export class Client {
     this.helloSent = false;
     this.answer(LOST);
     this.on.status({ connected: false, computer: false });
-    if (code === 4403 && !this.stopped) return this.revokeHeard ? this.revokeHeard(true) : this.on.revoked();
+    if (code === 4403 && !this.stopped) return this.revokeHeard ? void this.handled().then(() => this.revokeHeard?.(false)) : this.on.revoked();
     if (code === 4409) {
       this.stop();
       return this.on.error("other_tab");
