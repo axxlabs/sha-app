@@ -214,6 +214,7 @@ svg { flex: none; }
 .me.queued, .me.not-sent { background: transparent; color: var(--muted); outline-color: var(--faint); transition: none; }
 .me .note { display: block; font-size: calc(13px * var(--f)); font-weight: 400; color: var(--muted); margin-top: var(--s1); }
 .me .note::before, .me .note::after { content: none; }
+.me .resend { display: block; margin: 0 0 0 auto; padding: var(--s2) 0 var(--s1) var(--s4); border: 0; background: none; font-size: calc(13px * var(--f)); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .me img.photo { display: block; max-width: min(260px, 100%); border: 0; border-radius: 8px; margin-bottom: var(--s2); }
 .sha p { margin: 0 0 var(--s3); } .sha p:last-child { margin-bottom: 0; }
 .sha ul, .sha ol { margin: var(--s1) 0 var(--s3); padding-left: 24px; }

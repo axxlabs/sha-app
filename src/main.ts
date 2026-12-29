@@ -590,12 +590,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     see(n, seq) {
       void client.send({ t: "seen", topic: n, seq });
     },
-    async reply(n, text) {
-      lastSend = Date.now();
-      setTimeout(showStop, STOP_GRACE + 50);
-      const cid = await client.say(text, undefined, n, true);
-      showPending(cid, text, client.computer, undefined, n);
-    },
+    reply: (n, text) => void say(text, undefined, n, true),
+    resend: (it) => void say(String(it.text ?? ""), isImage(it.image as Photo | undefined) ? (it.image as Photo) : undefined, Number(it.topic) || 0),
     gone(n) {
       strips.delete(n);
       messageBoxes.delete(n);
@@ -778,6 +774,12 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   const COMPRESS_ASK = "sha will replace what it keeps in mind of this topic with a gist. Your text tells sha what to keep. Empty is fine: sha decides what is important.";
   let lastSend = 0;
   const showStop = () => shownMessageBox().showStop();
+
+  async function say(text: string, image: Photo | undefined, topic: number, reply = false): Promise<void> {
+    lastSend = Date.now();
+    setTimeout(showStop, STOP_GRACE + 50);
+    showPending(await client.say(text, image, topic, reply), text, client.computer, image, topic);
+  }
 
   function showPending(cid: string, text: string, sent: boolean, image?: Photo, topic = 0): void {
     const el = h("div", { class: "me pending" }, text, h("span", { class: "note" }, sent ? "Sending…" : "Waiting for your computer"));
@@ -1116,11 +1118,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       const image = photo ?? undefined;
       if (slate.isOn() && !n && client.computer) slate.sent();
       else slate.off();
-      lastSend = Date.now();
-      setTimeout(showStop, STOP_GRACE + 50);
       set("", null);
-      const cid = await client.say(text, image, n);
-      showPending(cid, text, client.computer, image, n);
+      await say(text, image, n);
     });
     return { el: h("div", { class: "composer-in" }, attachment, form), input, photo: () => photo, set, attach, showStop, uncompressed };
   }

@@ -106,6 +106,24 @@ export interface Topic {
 /** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a run's row, a thing done. */
 export const shown = (it: Item) => it.t === "msg" || it.t === "approval" || it.t === "steps" || it.t === "act" || it.t === "note";
 
+export function waitedLast(items: Item[], queued: Set<number>): Item[] {
+  const out: Item[] = [];
+  const waited: Item[] = [];
+  const stillQueued: Item[] = [];
+  let running = false;
+  for (const it of items) {
+    const mine = it.t === "msg" && it.role === "me";
+    if (mine && queued.has(it.seq)) stillQueued.push(it);
+    else if (mine && running) waited.push(it);
+    else if (it.t === "steps") {
+      running = typeof it.steps !== "number";
+      if (running) out.push(...waited.splice(0), it);
+      else out.push(it, ...waited.splice(0));
+    } else out.push(it);
+  }
+  return [...out, ...waited, ...stillQueued];
+}
+
 /** What makes a topic new for the person: sha's messages with words and its cards; never the ✓
  * lines of what it did, nor a run's row, nor what the person wrote. */
 export const isNews = (it: Item) =>

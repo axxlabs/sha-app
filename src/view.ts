@@ -4,7 +4,7 @@
 // topic open, the 30 newest topics, oldest to newest by their last message, then Needs
 // input, one line each; with a topic open, that topic alone, as a page, with the composer at its end. Each item's element is made once and kept, so a card keeps what's
 // typed in it. Everything else only changes the state and calls invalidate().
-import { type PromptMix, type Schedule, type Topic, type TopicMeta, dayLineWords, lastTime, groups, nextTime, scheduledNow, stamp, topicsOf } from "./fold";
+import { type PromptMix, type Schedule, type Topic, type TopicMeta, dayLineWords, lastTime, groups, nextTime, scheduledNow, stamp, topicsOf, waitedLast } from "./fold";
 import { ICONS, arrange as place, icon, longPress, reveal, tip, untip } from "./dom";
 import { markOnce, phraseOf, phraseRe, unmark } from "./find";
 import { bottomStick } from "./stick";
@@ -39,6 +39,7 @@ export interface ViewDeps {
   gone?(topic: number): void;
   looking?(): boolean; // the person is looking at the app (tests: always)
   reply?(topic: number, text: string): void; // a reply link tapped: sent as the person's message
+  resend?(it: Item): void;
   drawn?(): void; // drawn again: the filter's ▲ ▼ count again (find.ts)
 }
 
@@ -194,6 +195,7 @@ export function chatView(d: ViewDeps) {
   let shownTop = 0;
   const echoed = new Set<number>();
   let waitingSeqs = new Set<number>();
+  const resent = new Set<number>();
   const seenHere = new Map<number, number>(); // marks seen on this device or told by another, not in the meta yet
   const looking = d.looking ?? (() => document.visibilityState === "visible" && document.hasFocus());
   // ↓: floating at the bottom of the chat while its end (the open topic's, else the chat's) is below the screen, and
@@ -562,7 +564,7 @@ export function chatView(d: ViewDeps) {
       const usage = it.t === "steps" ? answerUsage(it.usage) : null;
       if (usage) used.set(usage.msg, usage);
     }
-    for (const it of t.items) {
+    for (const it of waitedLast(t.items, waitingSeqs)) {
       const node = elementFor(it);
       if (!node) continue;
       if (it.t === "steps") {
@@ -583,7 +585,7 @@ export function chatView(d: ViewDeps) {
           continue;
         }
       }
-      if (it.t === "msg" && it.role === "me") showHeld(node, notSent.has(it.seq) ? "not-sent" : waitingSeqs.has(it.seq) ? "queued" : null);
+      if (it.t === "msg" && it.role === "me") showHeld(node, notSent.has(it.seq) ? "not-sent" : waitingSeqs.has(it.seq) ? "queued" : null, it);
       if (it.t !== "act") endGroup();
       startDay(it.ts);
       want.push(node);
@@ -614,12 +616,24 @@ export function chatView(d: ViewDeps) {
     return el;
   }
 
-  function showHeld(node: HTMLElement, held: keyof typeof HELD_WORDS | null): void {
+  function showHeld(node: HTMLElement, held: keyof typeof HELD_WORDS | null, it: Item): void {
     for (const k of Object.keys(HELD_WORDS)) node.classList.toggle(k, k === held);
     let note = node.querySelector<HTMLElement>(":scope > .note");
-    if (!held) return note?.remove();
-    note ??= node.appendChild(Object.assign(document.createElement("span"), { className: "note" }));
-    if (note.textContent !== HELD_WORDS[held]) note.textContent = HELD_WORDS[held];
+    if (!held) note?.remove();
+    else {
+      note ??= node.appendChild(Object.assign(document.createElement("span"), { className: "note" }));
+      if (note.textContent !== HELD_WORDS[held]) note.textContent = HELD_WORDS[held];
+    }
+    const resend = node.querySelector<HTMLElement>(":scope > .resend");
+    if (held !== "not-sent" || !d.resend || resent.has(it.seq)) return resend?.remove();
+    if (resend) return;
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "resend", textContent: "Resend" });
+    button.onclick = () => {
+      resent.add(it.seq);
+      button.remove();
+      d.resend?.(it);
+    };
+    node.append(button);
   }
 
   const openParts = () => [...((open === null ? undefined : boxes.get(open))?.querySelectorAll<HTMLElement>("details[open] > summary, .task-edit .quiet") ?? [])];
