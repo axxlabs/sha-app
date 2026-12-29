@@ -123,10 +123,25 @@ export function shortFingerprint(fpB64url: string): string {
 }
 
 const proofContext = "sha-gateway-v1|";
+const helloContext = "sha-gateway-hello-v1|";
 
-/** The gateway proves it holds the pinned key by signing our nonce. */
-export function gatewayProved(pin: string, nonce: string, sig: unknown): boolean {
-  return typeof sig === "string" && c.verify(c.b64d(pin, 32), enc.encode(proofContext + nonce), c.b64d(sig));
+/** What a gateway's `hello` said besides its key. */
+export interface GatewayHello {
+  vapid: string;
+  features: string[];
+}
+
+export function helloOf(f: any): GatewayHello {
+  return { vapid: typeof f.vapid === "string" ? f.vapid : "", features: Array.isArray(f.features) ? f.features.map(String) : [] };
+}
+
+/** The gateway proves it holds the pinned key by signing our nonce, and, when it signs that too, that the
+ * `hello` we read is its own. */
+export function gatewayProved(pin: string, nonce: string, ready: any, hello: GatewayHello): boolean {
+  const key = c.b64d(pin, 32);
+  const signed = (text: string, sig: unknown) => typeof sig === "string" && c.verify(key, enc.encode(text), c.b64d(sig));
+  if (!signed(proofContext + nonce, ready.sig)) return false;
+  return ready.hello_sig === undefined || signed(`${helloContext}${nonce}|${hello.vapid}|${hello.features.join(",")}`, ready.hello_sig);
 }
 
 function certBody(cert: Cert): Uint8Array {
@@ -151,6 +166,7 @@ export function pair(data: PairData, deviceName: string): Promise<{ identity: Id
     let fin: ReturnType<typeof c.deviceFinish> | null = null;
     let keys: c.DeviceKeys | null = null;
     let proved = false;
+    let hello: GatewayHello = { vapid: "", features: [] };
     const nonce = c.b64e(c.randomBytes(32));
     const fail = (msg: string) => {
       ws.close();
@@ -168,9 +184,10 @@ export function pair(data: PairData, deviceName: string): Promise<{ identity: Id
       try {
         if (f.t === "hello") {
           if (f.gateway !== data.pin) return fail("The gateway's key doesn't match the pairing link.");
+          hello = helloOf(f);
           ws.send(JSON.stringify({ t: "pair_hello", code: data.code, nonce }));
         } else if (f.t === "ready") {
-          if (!gatewayProved(data.pin, nonce, f.sig)) return fail("The gateway couldn't prove it holds the key in the pairing link.");
+          if (!gatewayProved(data.pin, nonce, f, hello)) return fail("The gateway couldn't prove it holds the key in the pairing link.");
           proved = true;
         } else if (f.t === "notice") {
           return fail(f.code === "pair_unknown" ? "This pairing link has expired or was already used. Run `sha pair` again." : "Pairing was refused.");
@@ -679,6 +696,7 @@ export class Client {
   connected = false;
   computer = false;
   vapid = "";
+  private hello: GatewayHello = { vapid: "", features: [] };
   last = 0;
   private retry = 1000;
   private retryTimer: ReturnType<typeof setTimeout> | 0 = 0;
@@ -806,7 +824,7 @@ export class Client {
           this.ws?.close();
           return this.on.error("pin");
         }
-        this.vapid = f.vapid || "";
+        this.hello = helloOf(f);
         this.nonce = c.b64e(c.randomBytes(32));
         const sig = c.sign(c.b64d(this.identity.keys.sigPriv, 32), enc.encode(`sha-device-v1|${f.nonce}|${this.dev}`));
         this.ws?.send(JSON.stringify({ t: "dev_auth", cert: this.identity.cert, sig: c.b64e(sig), nonce: this.nonce }));
@@ -814,12 +832,13 @@ export class Client {
         break;
       }
       case "ready":
-        if (!gatewayProved(this.identity.pin, this.nonce, f.sig)) {
-          // Something answers for the gateway's name without its key: don't talk to it.
+        if (!gatewayProved(this.identity.pin, this.nonce, f, this.hello)) {
+          // Something answers for the gateway's name without its key, or changed what it said: don't talk to it.
           this.stopped = true;
           this.ws?.close();
           return this.on.error("pin");
         }
+        this.vapid = this.hello.vapid;
         this.connected = true;
         await this.setComputer(!!f.online);
         break;
