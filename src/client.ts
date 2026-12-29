@@ -341,9 +341,6 @@ export interface RemoteUse {
   model: string;
   window: number;
   agents: string[];
-  in: number;
-  cached: number;
-  out: number;
 }
 
 /** What the model server holds: its preset and how it was loaded. Sizes in MiB. */
@@ -401,8 +398,8 @@ export function stats(raw: unknown): Stats {
   const model = modelHeld(m.model);
   if (model) out.model = model;
   const remote = list((raw as { remote?: unknown } | null)?.remote)
-    .filter((x) => word(x.provider, 64) && word(x.model, 64) && count(x.window) && count(x.in) && count(x.cached) && count(x.out) && Array.isArray(x.agents))
-    .map((x) => ({ provider: x.provider as string, model: x.model as string, window: x.window as number, agents: (x.agents as unknown[]).filter((a): a is string => word(a, 64)), in: x.in as number, cached: x.cached as number, out: x.out as number }));
+    .filter((x) => word(x.provider, 64) && word(x.model, 64) && count(x.window) && Array.isArray(x.agents))
+    .map((x) => ({ provider: x.provider as string, model: x.model as string, window: x.window as number, agents: (x.agents as unknown[]).filter((a): a is string => word(a, 64)) }));
   if (remote.length) out.remote = remote;
   if ((raw as { busy?: unknown } | null)?.busy === true) out.busy = true;
   return out;

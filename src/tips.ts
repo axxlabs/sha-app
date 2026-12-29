@@ -273,9 +273,6 @@ function remoteSection(r: RemoteUse): HTMLElement {
     el("div", "tip-name", `${r.provider} · ${r.model}`),
     row("Window", `${Math.round(r.window / 1024)}k`),
     row("Agents", r.agents.join(", ")),
-    row("Tokens in", n(r.in)),
-    row("Cached", n(r.cached)),
-    row("Tokens out", n(r.out)),
   );
 }
 
