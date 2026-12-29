@@ -61,7 +61,7 @@ if [[ $channel != main ]]; then
   PICK="${SHA_PICK_RELEASE:-/usr/local/bin/sha-pick-release}"
   [[ -s $SIGNERS ]] || { echo "update.sh: no release keys at $SIGNERS; nothing built" >&2; exit 1; }
   [[ -x $PICK ]] || { echo "update.sh: no $PICK; nothing built" >&2; exit 1; }
-  published="$(readlink "$SITE/current" 2>/dev/null | sed -n 's/.*-r\([0-9]\{1,9\}\)$/\1/p' || true)"
+  published="$(readlink "$SITE/current" 2>/dev/null | sed -n 's/.*-r\([0-9]\{1,9\}\)\(\.[0-9]*\)\{0,1\}$/\1/p' || true)"
   read -r number commit_picked < <("$PICK" "$SIGNERS" sha-app "${published:-0}" "$channel" "$PROMOTION_SIGNERS" || true) || true
   [[ -n ${number:-} ]] || exit 0
   ref="$commit_picked"
@@ -77,21 +77,27 @@ commit="$(git rev-parse "$ref^{commit}")"
 # release (seen 2026-12-01: release-1 was skipped and served as hot-staging).
 short="${commit:0:12}${number:+-r$number}"
 mkdir -p "$SITE/releases"
-current="$(basename "$(readlink "$SITE/current" 2>/dev/null || echo none)")"
-if [[ $short == "$current" && $force != --force ]]; then exit 0; fi
+live="$(basename "$(readlink "$SITE/current" 2>/dev/null || echo none)")"
+if [[ $short == "${live%%.*}" && $force != --force ]]; then exit 0; fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git archive "$commit" | tar -x -C "$work"
-docker run --rm --user "$(id -u):$(id -g)" --memory 2g --pids-limit 1024 -e HOME=/tmp -e SHA_BUILD="${commit:0:7}" -e SHA_RELEASE="$number" \
-  -v "$work:/app" -w /app "$NODE_IMAGE" timeout -k 10 "$BUILD_SECONDS" sh -c "npm ci --no-audit --no-fund && npm run build"
+in_container() {
+  docker run --rm --user "$(id -u):$(id -g)" --memory 2g --pids-limit 1024 -e HOME=/tmp -e SHA_BUILD="${commit:0:7}" -e SHA_RELEASE="$number" \
+    -v "$work:/app" -w /app "$@"
+}
+in_container "$NODE_IMAGE" timeout -k 10 "$BUILD_SECONDS" npm ci --ignore-scripts --no-audit --no-fund
+in_container --network none "$NODE_IMAGE" timeout -k 10 "$BUILD_SECONDS" npm run build
 [[ -d $work/dist && ! -L $work/dist ]] || { echo "update.sh: the build made no dist folder; nothing published" >&2; exit 1; }
 if [[ -n $(find "$work/dist" ! -type f ! -type d -print -quit) ]]; then
   echo "update.sh: the build output holds a link or a special file; nothing published" >&2
   exit 1
 fi
 
-release="$SITE/releases/$short"
+name="$short"
+if [[ $name == "$live" ]]; then name="$short.$(date +%s)"; fi
+release="$SITE/releases/$name"
 rm -rf "$release.tmp"
 cp -r "$work/dist" "$release.tmp"
 {
@@ -101,7 +107,7 @@ cp -r "$work/dist" "$release.tmp"
 } > "$release.tmp/release.txt"
 rm -rf "$release"
 mv "$release.tmp" "$release"
-ln -sfn "releases/$short" "$SITE/current.tmp"
+ln -sfn "releases/$name" "$SITE/current.tmp"
 mv -T "$SITE/current.tmp" "$SITE/current"
 echo "published $short to $channel${number:+ (release $number)}"
 # keep the last five builds
