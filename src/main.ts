@@ -10,6 +10,7 @@ import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
 import { type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
+import { type CardField, cardFields } from "./card";
 import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
@@ -676,15 +677,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
 
   function approvalCard(it: Item): HTMLElement {
     const id = String(it.id);
-    const fields = (it.fields as { label: string; value: string; kind?: string }[]) ?? [];
     const buttons = (it.buttons as string[]) ?? ["Approve", "Decline"];
-    const dl = h("dl", {});
-    fields.forEach((f) => {
-      const cls = f.kind === "longtext" ? "long" : f.kind === "bool" ? "tick" : "";
-      dl.append(h("dt", cls === "tick" ? { class: "tick" } : {}, f.label));
-      // A tick reads as ✓ or —.
-      dl.append(h("dd", cls ? { class: cls } : {}, cls === "tick" ? (f.value === "true" ? "✓" : "—") : f.value));
-    });
+    const dl = cardFields((it.fields as CardField[]) ?? []);
     const stateEl = h("div", { class: "state" });
     const actions = h("div", { class: "actions" });
     // The computer sends each card's icon; a card from an older computer has none.
