@@ -857,7 +857,7 @@ export class Client {
     } catch {
       return false;
     }
-    await this.saveRatchet();
+    if (!(await this.saveRatchet())) return false;
     ws.send(JSON.stringify({ t: "e2e", box }));
     return true;
   }
@@ -874,10 +874,16 @@ export class Client {
     return confirmed;
   }
 
-  private saveRatchet(): Promise<void> {
+  private async saveRatchet(): Promise<boolean> {
     const state = this.ratchet.toJSON();
-    const write = () => this.store.put("ratchet", state);
-    return (this.ratchetSaved = this.ratchetSaved.then(write, write));
+    let held = false;
+    const write = async () => void (held = await this.store.putHeld("ratchet", state));
+    await (this.ratchetSaved = this.ratchetSaved.then(write, write));
+    if (!held && !this.stopped) {
+      this.stop();
+      this.on.error("other_tab");
+    }
+    return held;
   }
 
   async request(message: object): Promise<string> {
@@ -898,7 +904,7 @@ export class Client {
     } catch {
       return; // not from our computer, or tampered: drop it
     }
-    await this.saveRatchet();
+    if (!(await this.saveRatchet())) return;
     // This app behind the computer: nothing from it counts but the handshake's sync, and errors.
     if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error" && msg.t !== "revoked") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live

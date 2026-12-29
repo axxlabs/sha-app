@@ -132,7 +132,7 @@ function welcomeScreen(store: Store): void {
 }
 
 async function pairingScreen(store: Store): Promise<void> {
-  await sessionLock();
+  await sessionLock(store);
   let data;
   try {
     data = parsePairLink(location.hash);
@@ -227,7 +227,7 @@ function defaultName(): string {
 const HAND_OFF_MS = 5000;
 let handOff: () => Promise<void> = async () => {};
 let session: Promise<void> | null = null;
-const sessionLock = (): Promise<void> => (session ??= takeSession());
+const sessionLock = (store: Store): Promise<void> => (session ??= takeSession().then(() => store.holdSession()));
 
 function takeSession(): Promise<void> {
   return new Promise((held) => {
@@ -273,7 +273,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
-  await sessionLock();
+  await sessionLock(store);
   const state = await store.get<RatchetState>("ratchet");
   const identity = (await store.get<Identity>("identity")) ?? paired;
   if (!state || identity.keys.sigPub !== paired.keys.sigPub) return location.reload();

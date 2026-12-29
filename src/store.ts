@@ -66,10 +66,12 @@ async function storageKey(db: IDBDatabase): Promise<CryptoKey> {
   return key;
 }
 
+const SESSION_HOLDER = "session-holder";
 const briefOf = (it: Item): Item => ({ seq: it.seq, ts: it.ts, t: it.t, topic: it.topic, id: it.id });
 
 export class Store {
   private briefs: Map<number, Item> | null = null;
+  private session: string | null = null;
 
   private constructor(
     private db: IDBDatabase,
@@ -121,6 +123,27 @@ export class Store {
     const tx = this.db.transaction("meta", "readwrite");
     tx.objectStore("meta").put(sealed, name);
     await done(tx);
+  }
+
+  async holdSession(): Promise<void> {
+    this.session = crypto.randomUUID();
+    const tx = this.db.transaction("meta", "readwrite");
+    tx.objectStore("meta").put(this.session, SESSION_HOLDER);
+    await done(tx);
+  }
+
+  async putHeld(name: string, value: unknown): Promise<boolean> {
+    const sealed = await this.seal(value);
+    const tx = this.db.transaction("meta", "readwrite");
+    const meta = tx.objectStore("meta");
+    const holder = meta.get(SESSION_HOLDER);
+    let held = false;
+    holder.onsuccess = () => {
+      held = holder.result === this.session;
+      if (held) meta.put(sealed, name);
+    };
+    await done(tx);
+    return held;
   }
 
   async putItems(items: Item[]): Promise<void> {
@@ -203,6 +226,7 @@ export class Store {
   async clearPairing(): Promise<void> {
     const tx = this.db.transaction(["meta", "items", "outbox"], "readwrite");
     for (const name of ["meta", "items", "outbox"]) tx.objectStore(name).clear();
+    if (this.session) tx.objectStore("meta").put(this.session, SESSION_HOLDER);
     await done(tx);
     this.briefs?.clear();
   }
