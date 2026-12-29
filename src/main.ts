@@ -33,6 +33,13 @@ import { workingLine } from "./working";
 import { blankSlate } from "./slate";
 import { fullScreenSideways } from "./sideways";
 
+const SECURITY_NAMES: Record<string, string> = {
+  open_any: "Open websites to read without asking",
+  message_on_approval: "Message people without asking after the first approval",
+  schedule_without_card: "Create schedules without asking",
+  blacklist: "Blacklist",
+  lan: "Home network",
+};
 const NEW_TOPIC = "Ask sha something new";
 const NEW_TOPIC_LABEL = "Message to sha: starts a new topic";
 const app = document.getElementById("app") as HTMLElement;
@@ -522,7 +529,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     keysHint,
   );
 
-  const alertsOpen = new Set<string>(); // the pop-ups on screen, by id (sent again at each sync)
+  const alertsOpen = new Map<string, HTMLElement>(); // the pop-ups on screen, by id (sent again at each sync)
   let historyStart = 1; // the first message the computer still holds
   const strips = new Map<number, ScheduleStrip>();
   const wholeTopics = new Set<number>();
@@ -799,9 +806,18 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     },
     alert(a) {
       // A pop-up, never a chat item: shown once while open, gone for this device when closed.
-      if (a.kind !== "device_paired" || alertsOpen.has(a.id)) return;
-      alertsOpen.add(a.id);
-      void ask("A new device was paired. Not expected? Remove it in Devices.", "Devices", false, "OK").then((go) => {
+      const by = a.by || "A device";
+      const lines =
+        a.kind === "device_paired" ? ["A new device was paired. Not expected? Remove it in Devices."]
+        : a.kind === "device_revoked" ? [`${by} removed ${a.name || "a device"}. Not expected? Check Devices.`]
+        : a.kind === "security_changed" ? [`${by} changed Security:`, ...a.what.map(([name, value]) => `${SECURITY_NAMES[name] ?? name}: ${value}`), "Not expected? Remove it in Devices."]
+        : null;
+      if (!lines) return;
+      const text = alertsOpen.get(a.id) ?? h("span", { class: "alert-lines" });
+      text.replaceChildren(...lines.map((line) => h("span", {}, line)));
+      if (alertsOpen.has(a.id)) return;
+      alertsOpen.set(a.id, text);
+      void ask(text, "Devices", false, "OK").then((go) => {
         alertsOpen.delete(a.id);
         void client.send({ t: "alert_seen", id: a.id });
         if (go) showDevices();

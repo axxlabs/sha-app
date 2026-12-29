@@ -641,6 +641,16 @@ function reportReply(msg: { t: string; [k: string]: unknown }): ReportReply | nu
 
 const seqList = (list: unknown): number[] => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : []);
 
+/** A pop-up from the computer: `by` did it, `name` is the device removed, `what` the Security changes. */
+export interface DeviceAlert {
+  id: string;
+  kind: string;
+  ts: number;
+  by: string;
+  name: string;
+  what: [string, string][];
+}
+
 export interface Events {
   item(it: Item, live: boolean): void;
   status(s: { connected: boolean; computer: boolean }): void;
@@ -676,7 +686,7 @@ export interface Events {
   error(code: string): void;
   revoked(): void;
   removed(): void;
-  alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen`
+  alert?(a: DeviceAlert): void; // a pop-up, not a chat item: closing it sends `alert_seen`
   report(msg: ReportReply): void;
 }
 
@@ -1117,7 +1127,11 @@ export class Client {
         break;
       }
       case "alert":
-        if (typeof msg.id === "string" && msg.id && typeof msg.kind === "string") this.on.alert?.({ id: msg.id, kind: msg.kind, ts: typeof msg.ts === "number" ? msg.ts : 0 });
+        if (typeof msg.id === "string" && msg.id && typeof msg.kind === "string") {
+          const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 200) : "");
+          const what = Array.isArray(msg.what) ? msg.what.filter(Array.isArray).slice(-10).map((c): [string, string] => [text(c[0]), text(c[1])]) : [];
+          this.on.alert?.({ id: msg.id, kind: msg.kind, ts: typeof msg.ts === "number" ? msg.ts : 0, by: text(msg.by), name: text(msg.name), what });
+        }
         break;
       case "error": {
         // Wrong-version mode: the computer serves nothing and says both releases with every answer.
