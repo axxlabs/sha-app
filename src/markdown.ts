@@ -25,6 +25,10 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
 
+const CODE_SPAN_OR_REPLY_TARGET = /(`+)[^`][^]*?\1(?!`)|\]\(#reply[:\s][^)\n]*\)/g;
+md.core.ruler.before("inline", "reply_targets", (state) => {
+  for (const block of state.tokens) if (block.type === "inline") block.content = block.content.replace(CODE_SPAN_OR_REPLY_TARGET, (found) => (found.startsWith("`") ? found : "](#reply)"));
+});
 md.core.ruler.push("reply_links", (state) => {
   for (const block of state.tokens) {
     if (block.type !== "inline" || !block.children) continue;
