@@ -23,12 +23,12 @@ export interface TopicMeta {
 }
 
 /** A topic's run: who started it, what it waits for ("": it works; a card; a slot of the model; the
- * browser), the sub-task it started. The computer is its only source: the app never works it out. */
+ * browser; the remote provider's limits), the sub-task it started. The computer is its only source: the app never works it out. */
 export interface RunState {
   task: string;
   by: "user" | "schedule";
   since: number;
-  waits: "" | "card" | "model" | "browser";
+  waits: "" | "card" | "model" | "browser" | "limit";
   sub?: { name: string; of?: number };
 }
 
@@ -36,7 +36,7 @@ export interface RunState {
 export function runOf(raw: unknown): RunState | undefined {
   const r = raw as Record<string, unknown> | undefined;
   if (!r || typeof r !== "object" || typeof r.task !== "string") return undefined;
-  const waits = r.waits === "card" || r.waits === "model" || r.waits === "browser" ? r.waits : "";
+  const waits = r.waits === "card" || r.waits === "model" || r.waits === "browser" || r.waits === "limit" ? r.waits : "";
   const sub = r.sub as { name?: unknown; of?: unknown } | undefined;
   return {
     task: r.task,

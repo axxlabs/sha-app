@@ -5,7 +5,11 @@
 import { h } from "./dom";
 import { fadeIn } from "./motion";
 
-const WAITS: Record<string, string> = { model: "Waiting for a free slot…", browser: "Waiting for the browser…" };
+const WAITS: Record<string, string> = {
+  model: "Waiting for a free slot…",
+  browser: "Waiting for the browser…",
+  limit: "Waiting for the provider's limit…",
+};
 const THINKING = "Thinking…";
 
 export function workingLine(): { el: HTMLElement; words(waits: string, doing: string): void } {
