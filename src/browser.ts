@@ -69,7 +69,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const screen = h("div", { class: "browser-screen" }, img, says, ask);
   const box = h("div", { class: "browser-view" }, screen, sink);
   const tabRow = h("div", { class: "browser-tab-row", role: "radiogroup", "aria-label": "Tabs", hidden: "" });
-  const incognito = h("p", { class: "browser-incognito", hidden: "" }, icon(ICONS.incognito), "Incognito. Nothing is kept.");
+  const incognito = h("p", { class: "browser-incognito", hidden: "" }, icon(ICONS.incognito), "Incognito");
   const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, incognito, box);
 
   let state: BrowserState | null = null;
