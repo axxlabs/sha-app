@@ -602,6 +602,7 @@ export interface Events {
   browserFrame?(f: BrowserFrame): void; // an image of it: acknowledged once drawn
   error(code: string): void;
   revoked(): void;
+  removed(): void;
   alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen`
   report(msg: { t: "report_draft" | "report_sent"; id: string; text?: string; ok?: boolean; code?: string }): void;
 }
@@ -702,7 +703,7 @@ export class Client {
     this.helloSent = false;
     this.answer(LOST);
     this.on.status({ connected: false, computer: false });
-    if (code === 4403) return this.revokeHeard ? this.revokeHeard(true) : this.on.revoked();
+    if (code === 4403 && !this.stopped) return this.revokeHeard ? this.revokeHeard(true) : this.on.revoked();
     if (code === 4409) {
       this.stop();
       return this.on.error("other_tab");
@@ -860,7 +861,7 @@ export class Client {
     }
     await this.saveRatchet();
     // This app behind the computer: nothing from it counts but the handshake's sync, and errors.
-    if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error") return;
+    if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error" && msg.t !== "revoked") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live
     // as from a sync, so a new kind of item can't be dropped on one path only (seen: titles, before).
     if (isItem(msg)) {
@@ -869,6 +870,11 @@ export class Client {
       return;
     }
     switch (msg.t) {
+      case "revoked":
+        this.stop();
+        if (this.revokeHeard) this.revokeHeard(true);
+        else this.on.removed();
+        break;
       case "sync": {
         this.patience = 1;
         // The computer's release first: this app behind it takes nothing from the sync.

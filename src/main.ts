@@ -939,6 +939,9 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));
     },
+    removed() {
+      void forgetThisDevice(client, store);
+    },
     revoked() {
       client.stop();
       const remove = h("button", { class: "primary", type: "button" }, "Remove from this device");
