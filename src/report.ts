@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Axxlabs Limited
 // Feedback: the problem report, in a pane of its own from the menu. The menu shows it only
 // while the gateway takes reports: the sync says `reports`.
-import { APP_VERSION, type Client } from "./client";
-import { BUILD, ICONS, OFF_ON, action, h, icon, line, openSheet, row, words } from "./dom";
+import { APP_NAMED, type Client } from "./client";
+import { ICONS, OFF_ON, action, h, icon, line, openSheet, row, words } from "./dom";
 import { OFFLINE } from "./models";
 
 export interface ReportUi {
@@ -66,7 +66,7 @@ function reportView(client: Client) {
   for (const input of [note, count]) input.addEventListener("input", reset);
   previewBtn.onclick = async () => {
     say("");
-    const ok = await client.send({ t: "report_preview", count: Number(count.value), note: note.value, details: withDetails, app: `${APP_VERSION} (${BUILD})` });
+    const ok = await client.send({ t: "report_preview", count: Number(count.value), note: note.value, details: withDetails, app: `${APP_NAMED}` });
     if (ok) say("Asking the computer…", "wait");
     else say(`${OFFLINE} Reports are built there. Try again later.`, "bad");
   };

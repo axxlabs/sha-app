@@ -19,7 +19,8 @@ export const APP_VERSION = APP_RELEASE === null ? "hot-staging" : `release ${APP
 /** A chat item (kept, synced, drawn), not a control frame: the computer marks them. */
 export const isItem = (msg: { item?: unknown; seq?: unknown; [k: string]: unknown }): boolean => typeof msg.seq === "number" && msg.item === true;
 declare const __BUILD__: string;
-const APP_BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
+export const APP_BUILD = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
+export const APP_NAMED = `${APP_VERSION} (${APP_BUILD})`;
 const enc = new TextEncoder();
 
 export interface PairData {
@@ -138,20 +139,13 @@ export function certValid(cert: Cert, pin: string, now = Math.floor(Date.now() /
   return cert.v === 2 && cert.issued <= now + 300 && now < cert.expires && c.verify(c.b64d(pin, 32), certBody(cert), c.b64d(cert.sig));
 }
 
-function defaultDeviceName(): string {
-  const ua = navigator.userAgent;
-  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Linux";
-  const browser = /Firefox\//.test(ua) ? "Firefox" : /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "browser";
-  return `${os} · ${browser}`;
-}
-
 const PAIR_ERRORS = new Map([
   ["taken", "The computer already has this device. Run `sha pair` again."],
   ["cert", "The gateway didn't certify this device. Run `sha pair` again."],
 ]);
 
 /** Pair this device using a QR link. Resolves with the identity and the fresh ratchet. */
-export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<{ identity: Identity; ratchet: c.Ratchet }> {
+export function pair(data: PairData, deviceName: string): Promise<{ identity: Identity; ratchet: c.Ratchet }> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(data.gw);
     let fin: ReturnType<typeof c.deviceFinish> | null = null;
@@ -599,6 +593,35 @@ function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
   return sized && whole && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, tab } : null;
 }
 
+const itemList = (v: unknown): Item[] => (Array.isArray(v) ? v.filter((it): it is Item => !!it && typeof it === "object" && typeof it.seq === "number" && it.seq > 0) : []);
+const HTTPS = /^https:\/\//i;
+
+export interface Device {
+  id: string;
+  name: string;
+  created: number;
+  last_seen: number;
+  this: boolean;
+}
+
+const deviceList = (v: unknown): Device[] =>
+  list(v)
+    .filter((d) => word(d.id, 128) && typeof d.name === "string")
+    .map((d) => ({ id: d.id as string, name: (d.name as string).slice(0, 80), created: count(d.created) ? d.created : 0, last_seen: count(d.last_seen) ? d.last_seen : 0, this: d.this === true }));
+
+export interface ReportReply {
+  t: "report_draft" | "report_sent";
+  id: string;
+  text?: string;
+  ok?: boolean;
+  code?: string;
+}
+
+function reportReply(msg: { t: string; [k: string]: unknown }): ReportReply | null {
+  if ((msg.t !== "report_draft" && msg.t !== "report_sent") || !word(msg.id, 128)) return null;
+  return { t: msg.t, id: msg.id, ...(typeof msg.text === "string" ? { text: msg.text } : {}), ...(typeof msg.ok === "boolean" ? { ok: msg.ok } : {}), ...(typeof msg.code === "string" ? { code: msg.code.slice(0, 64) } : {}) };
+}
+
 const seqList = (list: unknown): number[] => (Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : []);
 
 export interface Events {
@@ -616,7 +639,7 @@ export interface Events {
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
   version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not
   waiting?(queued: number[]): void; // the user messages that wait for their topic's run
-  devices(items: { id: string; name: string; created: number; last_seen: number; this: boolean }[]): void;
+  devices(items: Device[]): void;
   browser(sites: BrowserSite[]): void;
   connections(accounts: { email: string; services: string[] }[]): void; // every connected account, what each was given
   connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not
@@ -637,7 +660,7 @@ export interface Events {
   revoked(): void;
   removed(): void;
   alert?(a: { id: string; kind: string; ts: number }): void; // a pop-up, not a chat item: closing it sends `alert_seen`
-  report(msg: { t: "report_draft" | "report_sent"; id: string; text?: string; ok?: boolean; code?: string }): void;
+  report(msg: ReportReply): void;
 }
 
 const PING_EVERY_MS = 25_000;
@@ -819,7 +842,7 @@ export class Client {
     this.outboxSent = null;
     if (!this.helloSent) {
       this.helloSent = true;
-      await this.send({ t: "hello", name: this.identity.deviceName, version: `${APP_VERSION} (${APP_BUILD})`, ...(await this.pushField()) });
+      await this.send({ t: "hello", name: this.identity.deviceName, version: APP_NAMED, ...(await this.pushField()) });
     }
     await this.send({ t: "sync_request", after: this.last, ...(this.last === 0 ? { days: cacheDays(this.settings) } : {}) });
   }
@@ -931,7 +954,7 @@ export class Client {
           break;
         }
         if (typeof msg.start === "number") await this.dropBefore(msg.start);
-        await this.accept((msg.items ?? []) as Item[], false);
+        await this.accept(itemList(msg.items), false);
         if (Array.isArray(msg.topics)) {
           // The computer's record of what the screen shows now: kept, so it holds before the next sync too.
           const snap: Snapshot = { at: typeof msg.last === "number" ? msg.last : 0, list: msg.topics.filter((m: { topic?: unknown }) => typeof m?.topic === "number") };
@@ -948,7 +971,7 @@ export class Client {
         this.on.reports?.(msg.reports === true); // Feedback in the menu
         // A new device's days come in pages: ask for the one before the oldest item until the window is full.
         if (msg.more === true) {
-          const seqs = ((msg.items ?? []) as Item[]).map((it) => it.seq).filter((s) => typeof s === "number");
+          const seqs = itemList(msg.items).map((it) => it.seq);
           if (seqs.length) await this.send({ t: "sync_request", after: 0, days: cacheDays(this.settings), before: Math.min(...seqs) });
         }
         this.outboxSent ??= new Set();
@@ -973,8 +996,8 @@ export class Client {
         break;
       }
       case "history":
-        await this.store.unqueueEchoed((msg.items ?? []) as Item[]);
-        this.on.history((msg.items ?? []) as Item[], count(msg.topic) ? msg.topic : undefined, msg.more === true);
+        await this.store.unqueueEchoed(itemList(msg.items));
+        this.on.history(itemList(msg.items), count(msg.topic) ? msg.topic : undefined, msg.more === true);
         break;
       case "rules":
         this.on.rules?.(textsOf(msg));
@@ -999,7 +1022,7 @@ export class Client {
         this.on.security?.(places(msg.items), Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")), strings(msg.blacklist), Array.isArray(msg.lan) ? strings(msg.lan) : undefined);
         break;
       case "devices":
-        this.on.devices(msg.items ?? []);
+        this.on.devices(deviceList(msg.items));
         break;
       case "browser":
         this.on.browser(browserSites(msg.sites));
@@ -1013,7 +1036,7 @@ export class Client {
         break;
       case "connect": {
         const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
-        this.on.connect?.({ url: str(msg.url), email: str(msg.email), error: str(msg.error) });
+        this.on.connect?.({ url: typeof msg.url === "string" && HTTPS.test(msg.url) ? msg.url : undefined, email: str(msg.email), error: str(msg.error) });
         break;
       }
       case "model":
@@ -1069,8 +1092,11 @@ export class Client {
         break;
       case "report_draft":
       case "report_sent":
-        this.on.report(msg as never);
+      {
+        const reply = reportReply(msg);
+        if (reply) this.on.report(reply);
         break;
+      }
       case "alert":
         if (typeof msg.id === "string" && msg.id && typeof msg.kind === "string") this.on.alert?.({ id: msg.id, kind: msg.kind, ts: typeof msg.ts === "number" ? msg.ts : 0 });
         break;
@@ -1092,7 +1118,7 @@ export class Client {
   }
 
   private async accept(items: Item[], live: boolean): Promise<void> {
-    const fresh = items.filter((it) => typeof it.seq === "number" && it.seq > 0);
+    const fresh = itemList(items);
     await this.store.putItems(fresh);
     for (const it of fresh) if (it.t === "topic" && it.state === "deleted" && typeof it.topic === "number") await this.store.dropTopic(it.topic);
     await this.store.unqueueEchoed(fresh);

@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Axxlabs Limited
 import { APPEARANCES, SIZES, applyTheme, stopFor } from "./themes";
 import { STOPS, track } from "./hue";
-import { APP_VERSION, type Client, HISTORY_CHOICES, type ModelListing, type Settings, cacheDays, shortFingerprint } from "./client";
-import { BUILD, ICONS, OFF_ON, action, ask, h, icon, line, longPress, openSheet, reveal, row, say, tell, words } from "./dom";
+import { APP_NAMED, type Client, HISTORY_CHOICES, type ModelListing, type Settings, cacheDays, shortFingerprint } from "./client";
+import { ICONS, OFF_ON, action, ask, h, icon, line, longPress, openSheet, reveal, row, say, tell, words } from "./dom";
 import { b64urlDecode } from "./crypto";
 import { type ConnectReply, SERVICES, connectView } from "./connect";
 import { OFFLINE, OFFLINE_LATER, modelsView } from "./models";
@@ -152,7 +152,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
       ...(fp ? [row("Fingerprint", h("code", { class: "fp" }, shortFingerprint(fp)))] : []),
       foot(...(fp ? ["The fingerprint matches ", h("code", {}, "sha status"), " on the computer."] : ["Pair again to see the fingerprint."])),
     ),
-    h("p", { class: "fine" }, `sha ${APP_VERSION} (${BUILD}) · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source")),
+    h("p", { class: "fine" }, `sha ${APP_NAMED} · end-to-end encrypted (SHA-PQ v1) · `, h("a", { href: "https://github.com/axxlabs/sha-app", target: "_blank", rel: "noopener noreferrer" }, "source")),
   );
   const { shut } = openSheet("Settings", content, () => {
     connect.close();
@@ -193,7 +193,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
 
   const setNotifications = async (on: boolean, push: unknown) => {
     await save({ notifications: on });
-    await client.send({ t: "hello", name: client.identity.deviceName, version: `${APP_VERSION} (${BUILD})`, push });
+    await client.send({ t: "hello", name: client.identity.deviceName, version: `${APP_NAMED}`, push });
   };
   const turnOn = async () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !client.vapid) return say(notifyNote, "Not available in this browser.");

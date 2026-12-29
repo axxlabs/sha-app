@@ -4,12 +4,12 @@
 // The sha app: your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, MAX_TEXT, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Spend, type Stats, type Thermal, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_NAMED, Client, MAX_TEXT, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Spend, type Stats, type Thermal, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
-import { BUILD, type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
+import { type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
 import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
@@ -127,7 +127,7 @@ function welcomeScreen(store: Store): void {
     link,
     go,
     msg,
-    h("p", { class: "fine" }, `Messages are end-to-end encrypted between this device and your computer. Version ${APP_VERSION} (${BUILD}).`),
+    h("p", { class: "fine" }, `Messages are end-to-end encrypted between this device and your computer. Version ${APP_NAMED}.`),
   );
 }
 
@@ -219,7 +219,7 @@ async function pairingScreen(store: Store): Promise<void> {
 
 function defaultName(): string {
   const ua = navigator.userAgent;
-  return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android phone" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows PC" : "Computer";
+  return /iPhone|iPod/.test(ua) ? "iPhone" : onIphone() ? "iPad" : /Android/.test(ua) ? "Android phone" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows PC" : "Computer";
 }
 
 // ---- the chat
@@ -406,7 +406,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   if (typeof ResizeObserver !== "undefined")
     new ResizeObserver(() => document.documentElement.style.setProperty("--composer-h", `${footer.offsetHeight}px`)).observe(footer);
   // Safari deletes a non-installed site's storage after 7 days without a visit, and the pairing with it.
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const ios = onIphone();
   const installHint = h("div", { class: "banner" }, "Safari may delete this pairing after 7 days without a visit. To keep sha on your Home Screen, add it (Share → Add to Home Screen) and pair it again there: it keeps its own data, so this pairing isn't in it.");
   installHint.hidden = !ios || installedApp();
   // The topic filter: only the topics whose content matches, each with its count. This device
