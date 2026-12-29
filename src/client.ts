@@ -145,6 +145,11 @@ function defaultDeviceName(): string {
   return `${os} · ${browser}`;
 }
 
+const PAIR_ERRORS = new Map([
+  ["taken", "The computer already has this device. Run `sha pair` again."],
+  ["cert", "The gateway didn't certify this device. Run `sha pair` again."],
+]);
+
 /** Pair this device using a QR link. Resolves with the identity and the fresh ratchet. */
 export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<{ identity: Identity; ratchet: c.Ratchet }> {
   return new Promise((resolve, reject) => {
@@ -205,7 +210,7 @@ export function pair(data: PairData, deviceName = defaultDeviceName()): Promise<
           ws.close();
           resolve({ identity, ratchet });
         } else if (f.t === "pair" && f.body?.t === "error") {
-          return fail("The computer refused the pairing (wrong or tampered link).");
+          return fail(PAIR_ERRORS.get(f.body.code) ?? "The computer refused the pairing (wrong or tampered link).");
         }
       } catch (e) {
         fail(e instanceof c.CryptoError ? "The pairing didn't verify: the link may be wrong, or someone tampered with it." : String(e));
