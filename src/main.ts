@@ -4,7 +4,7 @@
 // The sha app: your topics with your own computer, one open at a time, end-to-end encrypted.
 
 import { applyTheme } from "./themes";
-import { APP_RELEASE, APP_VERSION, Client, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Spend, type Stats, type Thermal, pair, parsePairLink } from "./client";
+import { APP_RELEASE, APP_VERSION, Client, MAX_TEXT, NOT_SENT, REFUSED, pruneCache, shortFingerprint, DEFAULT_SETTINGS, type Identity, type Settings, type Spend, type Stats, type Thermal, pair, parsePairLink } from "./client";
 import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
@@ -1015,7 +1015,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
 
   type MessageBox = ReturnType<typeof messageBox>;
   function messageBox(n: number) {
-    const input = h("textarea", { rows: "1", placeholder: n ? "Reply" : NEW_TOPIC, "aria-label": n ? "Reply" : NEW_TOPIC_LABEL, enterkeyhint: "enter", maxlength: "20000" }) as HTMLTextAreaElement;
+    const input = h("textarea", { rows: "1", placeholder: n ? "Reply" : NEW_TOPIC, "aria-label": n ? "Reply" : NEW_TOPIC_LABEL, enterkeyhint: "enter", maxlength: String(MAX_TEXT) }) as HTMLTextAreaElement;
     input.value = drafts[n] ?? "";
     const sendBtn = h("button", { class: "send", type: "submit", "aria-label": "Send", hidden: "" }, icon(ICONS.send));
     const photoBtn = h("button", { class: "attach", type: "button", "aria-label": "Add a photo" }, icon(ICONS.photo));
@@ -1161,7 +1161,10 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     const text = data.getData("text/plain");
     if (!text) return;
     const at = input.selectionStart ?? input.value.length;
-    input.setRangeText(text, at, input.selectionEnd ?? at, "end");
+    const to = input.selectionEnd ?? at;
+    const room = Math.max(0, MAX_TEXT - (input.value.length - (to - at)));
+    input.setRangeText(text.slice(0, room), at, to, "end");
+    if (text.length > room) void tell("That was too long for one message. Only its start was pasted.");
     input.dispatchEvent(new Event("input"));
   });
 

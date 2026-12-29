@@ -645,6 +645,7 @@ const PONG_WAIT_MS = 5_000;
 const CONNECT_WAIT_MS = 15_000;
 const MAX_PATIENCE = 16;
 const REVOKE_WAIT_MS = 10_000;
+export const MAX_TEXT = 20_000;
 export const NOT_SENT = "Your computer is offline.";
 export const REFUSED = "Your computer didn't accept that.";
 export const LOST = "The connection dropped. Try again.";
@@ -826,7 +827,7 @@ export class Client {
   private sendOutbox(): Promise<void> {
     const sendUnsent = async () => {
       for (const { ts: _ts, ...m } of this.outboxSent ? await this.store.outbox() : []) {
-        if (!this.outboxSent?.has(m.cid) && (await this.send({ t: "say", ...m }))) this.outboxSent?.add(m.cid);
+        if (!this.outboxSent?.has(m.cid) && (await this.send({ t: "say", ...m, text: m.text.slice(0, MAX_TEXT) }))) this.outboxSent?.add(m.cid);
       }
     };
     return (this.outboxSending = this.outboxSending.then(sendUnsent, sendUnsent));
@@ -850,7 +851,12 @@ export class Client {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN || !this.connected) return false;
     if (this.mismatch && !sendsInMode(this.mismatch, String((message as { t?: unknown }).t))) return false;
-    const box = c.encryptJson(this.ratchet, message);
+    let box: string;
+    try {
+      box = c.encryptJson(this.ratchet, message);
+    } catch {
+      return false;
+    }
     await this.saveRatchet();
     ws.send(JSON.stringify({ t: "e2e", box }));
     return true;

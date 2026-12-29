@@ -369,12 +369,14 @@ export class Ratchet {
 
   encrypt(plaintext: Uint8Array): Uint8Array {
     if (!this.cks || !this.sendKemCt) throw new CryptoError("no sending chain yet");
+    const padded = pad(plaintext);
+    if (HEADER_LEN + padded.length + 16 > MAX_BOX) throw new CryptoError("too large");
     const [ck, mk] = kdfCk(this.cks);
     this.cks = ck;
     const header = encodeHeader({ dh: this.dhsPub, pn: this.pn, n: this.ns, kemCt: this.sendKemCt });
     this.ns += 1;
     const [key, nonce] = messageKeyMaterial(mk);
-    return concat(header, seal(key, nonce, pad(plaintext), concat(this.ad, header)));
+    return concat(header, seal(key, nonce, padded, concat(this.ad, header)));
   }
 
   /** All or nothing: the state changes only if the message decrypts. */
