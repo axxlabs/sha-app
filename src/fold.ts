@@ -106,19 +106,30 @@ export interface Topic {
 /** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a run's row, a thing done. */
 export const shown = (it: Item) => it.t === "msg" || it.t === "approval" || it.t === "steps" || it.t === "act" || it.t === "note";
 
+const mine = (it: Item) => it.t === "msg" && it.role === "me";
+
+function lastRead(run: Item): number {
+  const reads = Array.isArray(run.reads) ? run.reads.filter((n): n is number => Number.isInteger(n)) : [];
+  return reads.length ? Math.max(...reads) : Infinity;
+}
+
 export function waitedLast(items: Item[], queued: Set<number>): Item[] {
-  const out: Item[] = [];
+  let out: Item[] = [];
   const waited: Item[] = [];
   const stillQueued: Item[] = [];
   let running = false;
   for (const it of items) {
-    const mine = it.t === "msg" && it.role === "me";
-    if (mine && queued.has(it.seq)) stillQueued.push(it);
-    else if (mine && running) waited.push(it);
+    if (mine(it) && queued.has(it.seq)) stillQueued.push(it);
+    else if (mine(it) && running) waited.push(it);
     else if (it.t === "steps") {
       running = typeof it.steps !== "number";
-      if (running) out.push(...waited.splice(0), it);
-      else out.push(it, ...waited.splice(0));
+      if (running) {
+        const read = lastRead(it);
+        const unread = (o: Item) => mine(o) && o.seq > read;
+        out.push(...waited.splice(0));
+        waited.push(...out.filter(unread));
+        out = [...out.filter((o) => !unread(o)), it];
+      } else out.push(it, ...waited.splice(0));
     } else out.push(it);
   }
   return [...out, ...waited, ...stillQueued];
