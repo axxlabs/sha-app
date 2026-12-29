@@ -47,7 +47,6 @@ const fill = (pick: HTMLSelectElement, options: [value: string, label: string][]
   if (pick.value !== value) pick.value = value;
   if (pick.disabled !== disabled) pick.disabled = disabled;
 };
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => String(from + i)).map((n): [string, string] => [n, n]);
 const cacheChoices = (max: number, chosen: number) =>
   [...new Set([...Array.from({ length: Math.floor(max / 1024) + 1 }, (_, n) => n * 1024), chosen])].sort((a, b) => a - b).map((mib): [string, string] => [String(mib), ramGb(mib)]);
 
@@ -79,17 +78,24 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const cacheWaits = small(IDLE_WAITS, "wait");
   const cacheShort = line("bad");
   const cache = row("Prompt cache", cachePick, small("Larger: fewer long waits before a reply. Too large: the model stops."), cacheShort, cacheWaits, noteLine("cache"));
-  const counts = h("select", { "aria-label": "Requests at once" }) as HTMLSelectElement;
+  const counts = h("input", { type: "number", inputmode: "numeric", enterkeyhint: "done", min: "1", step: "1", "aria-label": "Requests at once" }) as HTMLInputElement;
   const slotsWaits = small(IDLE_WAITS, "wait");
   const slots = row("Requests at once", counts, small("Each takes VRAM for its own context."), slotsWaits, noteLine("slots"));
-  for (const [pick, key, frame] of [
-    [cachePick, "cache", () => ({ t: "model_cache", cache: Number(cachePick.value) })],
-    [counts, "slots", () => ({ t: "model_slots", slots: counts.value })],
-  ] as const)
-    pick.onchange = () => {
-      pick.disabled = true;
-      void go(key, frame());
-    };
+  slots.classList.add("key");
+  cachePick.onchange = () => {
+    cachePick.disabled = true;
+    void go("cache", { t: "model_cache", cache: Number(cachePick.value) });
+  };
+  counts.onchange = () => {
+    const m = last?.slots;
+    if (!m) return;
+    const chosen = m.want ?? m.value;
+    const typed = counts.value === "" ? chosen : String(Math.min(Math.max(Math.round(Number(counts.value)), 1), m.max));
+    counts.value = typed;
+    if (typed === chosen) return;
+    counts.disabled = true;
+    void go("slots", { t: "model_slots", slots: typed });
+  };
 
   const capPicks = (["day", "month"] as const).map((period) => {
     const pick = h("select", { "aria-label": CAP_LABELS[period] }) as HTMLSelectElement;
@@ -177,7 +183,9 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     }
     slots.hidden = !m.slots;
     if (m.slots) {
-      fill(counts, range(1, m.slots.max), m.slots.want ?? m.slots.value, false);
+      counts.max = String(m.slots.max);
+      if (counts.disabled || document.activeElement !== counts) counts.value = m.slots.want ?? m.slots.value;
+      counts.disabled = false;
       slotsWaits.hidden = m.slots.want === undefined || m.slots.want === m.slots.value;
     }
     for (const [key, line] of lines) say(line, notes.get(key) ?? "");

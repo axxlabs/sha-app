@@ -680,7 +680,7 @@ a.do:not([href]) { opacity: .45; cursor: progress; }
 .do.go, .opts button[aria-checked="true"] { font-weight: 600; }
 .cut:hover, .cut:focus-visible { color: var(--warn); }
 @media (hover: hover) { .do:hover, .opts button:hover { color: var(--ink); } }
-:is(.do, .cut, .opts button, .sheet-in select):disabled { opacity: .45; cursor: default; }
+:is(.do, .cut, .opts button, .sheet-in select, .row.key input):disabled { opacity: .45; cursor: default; }
 .cut[hidden], .do[hidden] { display: none; }
 .opts { flex: none; display: flex; margin-inline-end: calc(-1 * var(--s2)); }
 .opts button { padding: 0 var(--s2); border-radius: 6px; }
@@ -748,7 +748,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 .row .bar { position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--fill); }
 .row .bar i { display: block; height: 100%; background: var(--accent); transition: width var(--m-slow) var(--m-ease); }
 .row.key input { width: 148px; min-width: 0; min-height: var(--ctl); padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font-size: 16px; }
-.row.key input[type="number"] { width: 64px; }
+.row.key input[type="number"] { width: 64px; text-align: end; }
 /* Settings → Accounts: the address cut short so Disconnect stays on screen; a long press shows it all. */
 .row.account .address { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row.account .address.reveal { text-overflow: clip; }
