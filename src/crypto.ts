@@ -16,6 +16,7 @@ export const VERSION = 1;
 const enc = new TextEncoder();
 const PROTOCOL = enc.encode("SHA-PQ-v1");
 const INFO_PAIR = enc.encode("SHA-PQ-v1 pair");
+const PAIR_SIG = enc.encode("SHA-PQ-v1 pair sig");
 const INFO_RATCHET = enc.encode("SHA-PQ-v1 ratchet");
 const INFO_MSG = enc.encode("SHA-PQ-v1 msg");
 const AD_PUSH = enc.encode("SHA-PQ-v1 push");
@@ -227,6 +228,7 @@ export function deviceFinish(bundle: Bundle, fp: Uint8Array, psk: Uint8Array, ke
     ekd: b64e(ekPub),
     ct: b64e(ct),
     mac: b64e(deviceMac(pk)),
+    sig: b64e(sign(keys.sigPriv, concat(PAIR_SIG, th))),
   };
   return { message, pk, ikc, kemc, ekc };
 }
