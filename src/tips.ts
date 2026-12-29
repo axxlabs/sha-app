@@ -72,8 +72,8 @@ function stepChart(steps: [StepPoint, number][]): HTMLElement {
   const y = (v: number) => CHART_H - (v * CHART_H) / 100;
   const chart = svg("svg", { viewBox: `0 -2 ${CHART_W} ${CHART_H + 4}`, class: "step-chart", "aria-hidden": "true" });
   for (const v of [0, 50, 100]) chart.append(svg("line", { x1: 0, x2: CHART_W, y1: y(v), y2: y(v), class: "grid" }));
-  steps.forEach(([, run], i) => {
-    if (i && run !== steps[i - 1][1]) chart.append(svg("line", { x1: x(i - 0.5), x2: x(i - 0.5), y1: y(0), y2: y(100), class: "run-start" }));
+  steps.forEach(([p, run], i) => {
+    if (i && (p[5] || run !== steps[i - 1][1])) chart.append(svg("line", { x1: x(i - 0.5), x2: x(i - 0.5), y1: y(0), y2: y(100), class: "run-start" }));
   });
   const at = (i: number, series: 0 | 1) => `${x(i).toFixed(1)} ${y(points[i][series]!).toFixed(1)}`;
   for (const [series, n] of [["fill", 0], ["hit", 1]] as const) {
@@ -239,7 +239,7 @@ export function barTip(topic: number, size: number, parts: [string, number][], c
         c.sub ? row("Sub-task", c.sub.of === 1 ? "running" : `${c.sub.n} of ${c.sub.of}`) : null,
       )
     : null;
-  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? "", false, "assistant"] as StepPoint];
+  const points = c?.history ?? stored?.history ?? [[Math.min(100, Math.round(used * 100)), hit, c?.model ?? "", false, "assistant", false] as StepPoint];
   const spent = [tokenSection("Topic tokens", usage ?? []), spentSection(usage ?? [])].filter((x): x is HTMLElement => !!x);
   return el("div", "tip-rich", head, fill, stepCharts(points), ...(run && run.childElementCount > 1 ? [run] : []), ...spent);
 }
