@@ -591,7 +591,8 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 .browser-tab-row button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
 .browser-tab-row button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-tab-row small { font-size: 11px; font-weight: 400; }
-.browser-watch[hidden], .browser-done[hidden], .browser-bar [hidden], .browser-screen [hidden] { display: none; }
+.browser-incognito { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--s2); margin: 0; font-size: 13px; color: var(--muted); }
+.browser-watch[hidden], .browser-done[hidden], .browser-incognito[hidden], .browser-bar [hidden], .browser-screen [hidden] { display: none; }
 /* The page as a phone's screen: as large as the space allows, never enlarged; the hairline a shadow, outside the hit area. */
 .browser-view { flex: 1; min-height: 0; position: relative; container-type: size; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .browser-screen { position: relative; flex: none; overflow: hidden; border-radius: 16px; background: var(--bg);

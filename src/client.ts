@@ -550,6 +550,7 @@ export interface BrowserState {
   control: boolean; // the person's input goes to the page
   handover: string; // the open hand-over card's id, or ""
   tabs: number; // the browser's open pages
+  incognito: boolean; // the page in view is of a context with nothing of the profile, and nothing of it is kept
   list?: BrowserTab[];
   tab?: number;
   dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
@@ -587,7 +588,7 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
   const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
   const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
-  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, ...inView, ...(dialog ? { dialog } : {}) };
+  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, incognito: msg.incognito === true, ...inView, ...(dialog ? { dialog } : {}) };
 }
 
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {

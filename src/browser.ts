@@ -69,7 +69,8 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const screen = h("div", { class: "browser-screen" }, img, says, ask);
   const box = h("div", { class: "browser-view" }, screen, sink);
   const tabRow = h("div", { class: "browser-tab-row", role: "radiogroup", "aria-label": "Tabs", hidden: "" });
-  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, box);
+  const incognito = h("p", { class: "browser-incognito", hidden: "" }, icon(ICONS.incognito), "Incognito. Nothing is kept.");
+  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, incognito, box);
 
   let state: BrowserState | null = null;
   let online = client.computer;
@@ -317,6 +318,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     says.hidden = !says.textContent;
     img.hidden = !live() || !shown;
     watching.hidden = !live() || state?.control !== false;
+    incognito.hidden = !live() || !state?.incognito;
     const can = control();
     // Not while the person types in it: a state from the stream would take their text
     if (document.activeElement !== address) address.value = live() ? (state?.url ?? "") : "";

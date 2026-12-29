@@ -120,6 +120,7 @@ export const ICONS = {
   prompt: '<path d="M5 7l5 5-5 5M13 17h6"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"/>',
+  incognito: '<path d="M3 11h18M7 11l1.5-6h7L17 11M10 16.5h4"/><circle cx="7.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
 };
 
 // A photo for sha: at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
