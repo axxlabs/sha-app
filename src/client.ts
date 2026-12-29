@@ -310,6 +310,7 @@ export function modelChoices(raw: unknown): ModelListing {
 }
 
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => !!x && typeof x === "object") : []);
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is string => typeof a === "string") : []);
 
 function remoteListing(raw: unknown): RemoteListing | undefined {
   const r = (raw ?? null) as { providers?: unknown; spend?: unknown } | null;
@@ -610,7 +611,7 @@ export interface Events {
   prompt?(agents: Agent[]): void; // the Prompt pane's view of what each agent's model receives
   rules?(texts: Texts): void; // the person's texts as the computer keeps them: on asking, and after a save on any of their devices
   search?(id: number, topics: { topic: number; count: number }[]): void; // the topic filter's answer
-  security?(items: Place[], switches: Switches, blacklist: string[]): void; // Security: where cards went, the most trusted then most asked first
+  security?(items: Place[], switches: Switches, blacklist: string[], lan?: string[]): void; // Security: where cards went, the most trusted then most asked first
   topics(list: TopicMeta[], at: number): void; // every topic's record, with each sync, made at item `at`
   reports?(on: boolean): void; // with each sync: whether the gateway takes problem reports (absent: no)
   version?(state: VersionState): void; // with each sync and `wrong_version`: version-mismatch mode or not
@@ -983,7 +984,7 @@ export class Client {
         }
         break;
       case "security":
-        this.on.security?.(places(msg.items), Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")), Array.isArray(msg.blacklist) ? (msg.blacklist as unknown[]).filter((a): a is string => typeof a === "string") : []);
+        this.on.security?.(places(msg.items), Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")), strings(msg.blacklist), Array.isArray(msg.lan) ? strings(msg.lan) : undefined);
         break;
       case "devices":
         this.on.devices(msg.items ?? []);

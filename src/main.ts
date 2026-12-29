@@ -20,7 +20,7 @@ import { MODEL_ERRORS, modelError, wholeMoney } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
-import { type SecurityUi, openSecurity } from "./security";
+import { LAN_ERRORS, type SecurityUi, openSecurity } from "./security";
 import { type Snapshot, stamp } from "./fold";
 import { type ScheduleStrip, scheduleStrip } from "./topics";
 import { render, tagAccounts } from "./markdown";
@@ -871,8 +871,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       if (id !== searchId || !filterBox.value.trim()) return; // an answer to what was typed before
       view.filter(new Map(found.map((x) => [x.topic, x.count])), filterBox.value);
     },
-    security(items, switches, blacklist) {
-      securityUi?.show(items, switches, blacklist);
+    security(items, switches, blacklist, lan) {
+      securityUi?.show(items, switches, blacklist, lan);
     },
     topics(list, at) {
       view.topics(list, at);
@@ -948,6 +948,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       if (MODEL_ERRORS.includes(code)) settingsUi?.modelNote(modelError(code));
       if (code === "bad_address") securityUi?.blacklistNote("That isn't a web address.");
       if (code === "blacklist_full") securityUi?.blacklistNote("The blacklist is full.");
+      if (code in LAN_ERRORS) securityUi?.lanNote(LAN_ERRORS[code]);
       if (code === "bad_site") securityUi?.browserNote("That isn't a web site's name. Type it like waitrose.com.");
       if (code === "other_tab") screen(mark(), h("h1", {}, "sha is open somewhere else"), h("p", {}, "This device connected again from another tab or window."));
       if (code === "pin") screen(mark(), h("h1", {}, "Gateway key changed"), h("p", { class: "error" }, "The gateway's key no longer matches the one from pairing, so sha won't connect. Pair this device again."));
