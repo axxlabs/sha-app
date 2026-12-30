@@ -856,7 +856,7 @@ export function chatView(d: ViewDeps) {
     }
     else if (sent) toBottom();
     else stick.check();
-    if (shownPage !== null && (shownPage !== !!page || (page && shownTopic !== page.n))) settle(d.col, SLOW_MS, 8);
+    if (shownPage !== null && (shownPage !== !!page || (page && shownTopic !== page.n))) settle(d.scroller, SLOW_MS, 8);
     else if (listTops) glideList(listTops);
     else if (page && pageBox && boxHad) arrive(page, pageBox, boxHad);
     shownPage = !!page;
