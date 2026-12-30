@@ -425,16 +425,16 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   if (desktop) tip(filterBox, "Enter or ↓ next match, Shift+Enter or ↑ previous; Ctrl+G, Ctrl+Shift+G anywhere; Esc clears");
   // Shown from the menu (Filter), Ctrl+F or Alt+F, and while it holds a phrase.
   const filterRow = h("div", { class: "filter-row" }, filterBox, find.el);
-  const spendLine = h("div", { class: "spend-line", hidden: "" });
+  const spendLines = h("div", { class: "spend-lines", hidden: "" });
   let spend: Spend | undefined;
   const showSpend = () => {
     const part = (label: string, p: Spend["day"], currency: string) => `${label} ${money(p.spent, currency)}${p.cap === undefined ? "" : ` of ${wholeMoney(p.cap, currency)}`}`;
     const month = new Date().toLocaleString(undefined, { month: "long" });
-    const text = spend && (spend.day.spent > 0 || spend.month.spent > 0) ? `${part("Today", spend.day, spend.currency)} · ${part(month, spend.month, spend.currency)}` : "";
-    spendLine.textContent = text;
-    spendLine.hidden = !text || view.opened() !== null;
+    const lines = spend && (spend.day.spent > 0 || spend.month.spent > 0) ? [part("Today", spend.day, spend.currency), part(month, spend.month, spend.currency)] : [];
+    spendLines.replaceChildren(...lines.map((text) => h("div", {}, text)));
+    spendLines.hidden = !lines.length || view.opened() !== null;
   };
-  const pulled = h("div", { class: "pulled" }, spendLine, filterRow);
+  const pulled = h("div", { class: "pulled" }, filterRow, spendLines);
   const filterBar = h("div", { class: "filter-bar", hidden: "" }, pulled);
   const showFilter = () => {
     slate.off();
