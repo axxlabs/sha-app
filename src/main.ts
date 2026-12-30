@@ -675,6 +675,19 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     return null; // not shown
   }
 
+  let messagesOnApproval = false;
+  let askedSwitches = false;
+  function askSwitches(): void {
+    if (askedSwitches || !link.computer) return;
+    askedSwitches = true;
+    void client.send({ t: "security_request" });
+  }
+  function showMessagesOnApproval(on: boolean): void {
+    messagesOnApproval = on;
+    document.body.classList.toggle("messages-on-approval", on);
+    if (on) for (const box of [...view.elements()].flatMap((el) => [...el.querySelectorAll<HTMLInputElement>(".card.messages .always input:enabled")])) box.checked = false;
+  }
+
   function approvalCard(it: Item): HTMLElement {
     const id = String(it.id);
     const buttons = (it.buttons as string[]) ?? ["Approve", "Decline"];
@@ -731,9 +744,14 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       return card;
     }
     const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
+    const messages = !!always && (it.kind === "browser" || it.kind === "email") && ((it.fields as CardField[]) ?? []).some((f) => (f.label === "To" || f.label === "Cc") && String(f.value ?? "").trim());
+    if (messages) {
+      card.classList.add("messages");
+      askSwitches();
+    }
     // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
-    actions.append(approve, decline, ...(it.kind === "browser" ? [browserLink("Open browser")] : []), ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []));
-    approve.onclick = () => void reply({ decision: "approve", ...(always?.checked ? { always: true } : {}) });
+    actions.append(approve, decline, ...(it.kind === "browser" ? [browserLink("Open browser")] : []), ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []), ...(messages ? [h("p", { class: "messages-after" }, "After this, sha messages them without asking. Security has the switch.")] : []));
+    approve.onclick = () => void reply({ decision: "approve", ...(always?.checked && !(messages && messagesOnApproval) ? { always: true } : {}) });
     return card;
   }
 
@@ -844,6 +862,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
         askingTopics.clear();
         askTopic(view.opened());
       }
+      askedSwitches &&= s.computer;
+      if ([...view.elements()].some((el) => el.matches(".card.messages") || el.querySelector(".card.messages"))) askSwitches();
       if (s.computer && !askedAccounts) {
         askedAccounts = true;
         void client.send({ t: "connections_request" });
@@ -884,6 +904,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       view.filter(new Map(found.map((x) => [x.topic, x.count])), filterBox.value);
     },
     security(items, switches, blacklist, lan) {
+      showMessagesOnApproval(switches.message_on_approval === true);
       securityUi?.show(items, switches, blacklist, lan);
     },
     topics(list, at) {

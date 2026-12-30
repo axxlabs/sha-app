@@ -328,6 +328,9 @@ svg { flex: none; }
 .card .actions button { transition: opacity var(--m-calm) var(--m-ease); }
 .card .actions button:disabled { opacity: .5; cursor: default; }
 .card .actions button.link { padding: 0; margin-right: var(--s4); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } /* the way to the Browser panel */
+.card .messages-after { display: none; margin: 0 0 0 auto; font-size: calc(15px * var(--f)); color: var(--muted); }
+.messages-on-approval .card.messages .always:has(input:enabled) { display: none; }
+.messages-on-approval .card.messages .always:has(input:enabled) + .messages-after { display: block; }
 .card .always { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: var(--ctl); font-size: calc(15px * var(--f)); color: var(--muted); cursor: pointer; }
 .card .state { font-size: calc(13px * var(--f)); font-weight: 600; color: var(--muted); }
 .card .state:empty { display: none; }
@@ -338,6 +341,7 @@ svg { flex: none; }
   /* Always allow first, then Approve across, then Decline. */
   .card .actions { gap: 0; }
   .card .always { order: -1; flex-basis: 100%; margin: 0 0 var(--s2); min-height: 28px; }
+  .card .messages-after { order: -1; flex-basis: 100%; margin: 0 0 var(--s2); }
   .card .actions button { flex: 1; }
   .card .actions button.primary { flex-basis: 100%; min-height: calc(var(--ctl) + 4px); border-radius: 24px; margin: 0 0 var(--s1); font-size: var(--base); }
 }
