@@ -161,10 +161,11 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
   } else if (e.kind === "tool") {
     const named = toolTitle(String(e.name ?? ""), e.args);
     // A failed call as the chat's line has it: ✗ and "didn't work". `opened`: the address opened, when it isn't
-    // the one the call gave (a link's ref, a bare address of a page shown with its query).
+    // the one the call gave (a link's ref, a bare address of a page shown with its query). `evidence`: what the
+    // tool compared when a check of its own failed.
     title = `${e.error ? "\u2717 " : ""}${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · didn't work" : ""}`;
     const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
-    parts.push(named ? null : block("Arguments", e.args, false), opened, resultBlock(e, fulls));
+    parts.push(named ? null : block("Arguments", e.args, false), opened, resultBlock(e, fulls), block("Evidence", e.evidence));
   } else if (e.kind === "check") {
     title = "Check";
     meta = `Sent the draft back: ${CHECKS[String(e.name)] ?? String(e.name)}`;
