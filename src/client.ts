@@ -566,6 +566,7 @@ export interface BrowserState {
   list?: BrowserTab[];
   tab?: number;
   dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
+  box?: boolean; // a box of the browser itself is open over the page: the images are of the browser's window
 }
 
 export interface BrowserTab {
@@ -600,7 +601,7 @@ function browserState(msg: Record<string, unknown>): BrowserState | null {
   const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
   const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
   const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
-  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, incognito: msg.incognito === true, ...inView, ...(dialog ? { dialog } : {}) };
+  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, incognito: msg.incognito === true, ...inView, ...(dialog ? { dialog } : {}), ...(msg.box === true ? { box: true } : {}) };
 }
 
 function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {

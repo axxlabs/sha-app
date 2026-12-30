@@ -603,6 +603,9 @@ dialog.sheet:has(> .browser) { height: 88vh; }
 .browser-tab-row button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .browser-tab-row small { font-size: 11px; font-weight: 400; }
 .browser-incognito { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--s2); margin: 0; font-size: 13px; color: var(--muted); }
+.browser-box { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--s3); margin: 0; font-size: 13px; color: var(--muted); }
+.browser-box button { min-height: calc(var(--ctl) - 8px); padding: 0 var(--s4); border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.browser-box[hidden], .browser-box [hidden],
 .browser-watch[hidden], .browser-done[hidden], .browser-incognito[hidden], .browser-bar [hidden], .browser-screen [hidden] { display: none; }
 /* The page as a phone's screen: as large as the space allows, never enlarged; the hairline a shadow, outside the hit area. */
 .browser-view { flex: 1; min-height: 0; position: relative; container-type: size; display: flex; align-items: center; justify-content: center; touch-action: none; }

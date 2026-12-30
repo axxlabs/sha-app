@@ -6,6 +6,8 @@
 // While the computer says `control` (a hand-over, or no run in the account) the person's pointer and keys go to
 // the page as `browser_input` events; otherwise the panel is view only, and the computer drops events anyway.
 // The address field follows the same rule: editable with control, read-only otherwise.
+// A box of the browser itself over the page (a sign-in, a permission, "Open …?") is in no image of the page: while
+// the computer says `box`, the images are of the browser's window, the same events work it, and Close it closes it.
 import type { BrowserFrame, BrowserState, Client } from "./client";
 import { ICONS, h, icon, openSheet } from "./dom";
 
@@ -70,7 +72,9 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const box = h("div", { class: "browser-view" }, screen, sink);
   const tabRow = h("div", { class: "browser-tab-row", role: "radiogroup", "aria-label": "Tabs", hidden: "" });
   const incognito = h("p", { class: "browser-incognito", hidden: "" }, icon(ICONS.incognito), "Incognito");
-  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, incognito, box);
+  const closeBox = h("button", { type: "button" }, "Close it");
+  const asks = h("p", { class: "browser-box", role: "status", hidden: "" }, "The browser asks.", closeBox);
+  const content = h("div", { class: "sheet-in browser" }, h("header", {}, h("h2", {}, "Browser"), watching, done, close), h("div", { class: "browser-bar" }, back, forward, address, tabs, keyboard), tabRow, incognito, asks, box);
 
   let state: BrowserState | null = null;
   let online = client.computer;
@@ -283,6 +287,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   });
   keyboard.onclick = () => (document.activeElement === sink ? sink.blur() : sink.focus());
 
+  closeBox.onclick = () => send(["x"]);
   back.onclick = () => send(["b"]);
   forward.onclick = () => send(["f"]);
   address.addEventListener("keydown", (e) => {
@@ -320,6 +325,8 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
     watching.hidden = !live() || state?.control !== false;
     incognito.hidden = !live() || !state?.incognito;
     const can = control();
+    asks.hidden = !live() || !shown || !state?.box;
+    closeBox.hidden = !can;
     // Not while the person types in it: a state from the stream would take their text
     if (document.activeElement !== address) address.value = live() ? (state?.url ?? "") : "";
     address.classList.toggle("insecure", live() && !!state?.site && !state?.secure);
