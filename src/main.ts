@@ -9,8 +9,8 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
-import { type Closer, ICONS, ask, h, icon, holdHistory, infoPopup, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
-import { type CardField, cardFields } from "./card";
+import { type Closer, ICONS, ask, h, icon, holdHistory, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
+import { type CardHost, type Security, approvalCardOf, closeCard } from "./card";
 import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
 import { modelLines, statsChips } from "./stats";
@@ -675,83 +675,37 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     return null; // not shown
   }
 
-  let messagesOnApproval = false;
-  let askedSwitches = false;
-  function askSwitches(): void {
-    if (askedSwitches || !link.computer) return;
-    askedSwitches = true;
+  // Security as the computer last sent it: an open card's row "Trust" and its answers follow it.
+  let security: Security | null = null;
+  const governed = new Map<string, () => void>(); // open cards with Security items, by id: each draws itself again
+  let askedSecurity = false;
+  function askSecurity(): void {
+    if (askedSecurity || !link.computer) return;
+    askedSecurity = true;
     void client.send({ t: "security_request" });
   }
-  function showMessagesOnApproval(on: boolean): void {
-    messagesOnApproval = on;
-    document.body.classList.toggle("messages-on-approval", on);
-    if (on) for (const box of [...view.elements()].flatMap((el) => [...el.querySelectorAll<HTMLInputElement>(".card.messages .always input:enabled")])) box.checked = false;
-  }
+
+  const cardHost: CardHost = {
+    security: () => security,
+    names: SECURITY_NAMES,
+    send: (msg) => client.send(msg),
+    async reply(id, decision) {
+      const why = await client.request({ t: "approval_reply", id, decision });
+      return [...view.items.values()].some((x) => x.t === "approval_state" && String(x.id) === id) ? "" : why || REFUSED;
+    },
+    browserLink,
+    picture(image) {
+      const img = image as { mime?: string; b64?: string } | undefined;
+      return isImage(img) ? picture(img, "Photo") : null;
+    },
+  };
 
   function approvalCard(it: Item): HTMLElement {
-    const id = String(it.id);
-    const buttons = (it.buttons as string[]) ?? ["Approve", "Decline"];
-    const dl = cardFields((it.fields as CardField[]) ?? []);
-    const stateEl = h("div", { class: "state" });
-    const actions = h("div", { class: "actions" });
-    // The computer sends each card's icon; a card from an older computer has none.
-    const icon = typeof it.icon === "string" && it.icon.length <= 8 ? it.icon : "✋";
-    // No frame: a line above and a line below. Its question as a small heading, "Why sha asks" beside it.
-    const head = h("div", { class: "card-head" }, h("h3", {}, `${icon} ${String(it.title)}`));
-    const card = h("article", { class: `card card-${String(it.kind ?? "action")}` }, head);
-    // Why this card is shown, as the computer's code decided it: the button's tip (dom.ts tip),
-    // shown on hover and kept open by a click or tap (phones have no hover); a second tap, a tap elsewhere or Escape
-    // closes it.
-    const why = typeof it.why === "string" ? it.why.trim() : "";
-    if (why) head.append(infoPopup(why, "Why sha asks"));
-    card.append(actions, stateEl);
-    const decline = h("button", { type: "button" }, buttons[buttons.length - 1] ?? "Decline");
-    const waits = (on: boolean, text: string) => {
-      for (const b of actions.querySelectorAll("button")) b.disabled = on;
-      stateEl.textContent = text;
-    };
-    const reply = async (answer: object) => {
-      waits(true, "Sending…");
-      const why = await client.request({ t: "approval_reply", id, ...answer });
-      const answered = [...view.items.values()].some((x) => x.t === "approval_state" && String(x.id) === id);
-      if (!answered) waits(false, why || REFUSED);
-    };
-    decline.onclick = () => void reply({ decision: "decline" });
-    // A hand-over: one item; the page is in the Browser panel. Its first button opens the panel and
-    // sends nothing, Done there approves it, its last declines.
-    if (it.kind === "handover") {
-      actions.append(browserLink(buttons[0] ?? "Open browser"), decline);
-      return card;
+    const { card, draw, governed: items } = approvalCardOf(it, cardHost);
+    if (items) {
+      governed.set(String(it.id), draw);
+      askSecurity();
     }
-    const img = it.image as { mime?: string; b64?: string } | undefined;
-    if (isImage(img) && it.kind !== "action" && it.kind !== "browser") actions.before(picture(img, "Photo"));
-    // "Always allow for this topic": on every action card; ticked, the same action isn't asked
-    // again in this topic, its wakeups included, until it's done.
-    const always = it.always === true ? (h("input", { type: "checkbox" }) as HTMLInputElement) : null;
-    // `always_for`: what it covers, named on it (an open card's site: every address on it).
-    const covers = typeof it.always_for === "string" && it.always_for ? ` for ${it.always_for}` : "";
-    actions.before(dl);
-    // A card has two answers, approve or decline.
-    const choices = Array.isArray(it.choices) ? (it.choices as unknown[]).filter((c): c is string => typeof c === "string") : [];
-    if (choices.length) {
-      actions.append(
-        ...choices.map((choice, i) => {
-          const b = h("button", { type: "button" }, buttons[i] ?? choice);
-          b.onclick = () => void reply({ decision: choice });
-          return b;
-        }),
-      );
-      return card;
-    }
-    const approve = h("button", { class: "primary", type: "button" }, buttons[0] ?? "Approve");
-    const messages = !!always && (it.kind === "browser" || it.kind === "email") && ((it.fields as CardField[]) ?? []).some((f) => (f.label === "To" || f.label === "Cc") && String(f.value ?? "").trim());
-    if (messages) {
-      card.classList.add("messages");
-      askSwitches();
-    }
-    // One row on a desktop, Always allow at its end; on a phone, Always allow first, then Approve (style.css).
-    actions.append(approve, decline, ...(it.kind === "browser" ? [browserLink("Open browser")] : []), ...(always ? [h("label", { class: "always" }, always, h("span", {}, `Always allow for this topic${covers}`))] : []), ...(messages ? [h("p", { class: "messages-after" }, "After this, sha messages them without asking. Security has the switch.")] : []));
-    approve.onclick = () => void reply({ decision: "approve", ...(always?.checked && !(messages && messagesOnApproval) ? { always: true } : {}) });
     return card;
   }
 
@@ -763,13 +717,9 @@ async function chat(store: Store, paired: Identity): Promise<void> {
 
   /** A card's answer, on the card (the view calls it once per card). */
   function applyState(card: HTMLElement, st: string): void {
-    for (const b of card.querySelectorAll("button")) b.setAttribute("disabled", "");
-    for (const i of card.querySelectorAll("input")) i.setAttribute("disabled", "");
-    const label: Record<string, string> = { approved: "✓ Approved", declined: "Declined", cancelled: "Cancelled", expired: "Expired", stopped: "Stopped", blacklisted_page: "Page blacklisted", blacklisted_site: "Site blacklisted", ignored: "Nothing done" };
-    const el = card.querySelector(".state");
-    if (!el) return;
-    el.textContent = label[st] ?? st;
-    if (card.isConnected) settle(el);
+    governed.delete(card.dataset.card ?? "");
+    const el = closeCard(card, st);
+    if (el && card.isConnected) settle(el);
   }
 
   function setStatus(connected: boolean, computer: boolean): void {
@@ -862,8 +812,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
         askingTopics.clear();
         askTopic(view.opened());
       }
-      askedSwitches &&= s.computer;
-      if ([...view.elements()].some((el) => el.matches(".card.messages") || el.querySelector(".card.messages"))) askSwitches();
+      askedSecurity &&= s.computer;
+      if (governed.size) askSecurity();
       if (s.computer && !askedAccounts) {
         askedAccounts = true;
         void client.send({ t: "connections_request" });
@@ -904,7 +854,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       view.filter(new Map(found.map((x) => [x.topic, x.count])), filterBox.value);
     },
     security(items, switches, blacklist, lan) {
-      showMessagesOnApproval(switches.message_on_approval === true);
+      security = { places: items, switches };
+      for (const draw of governed.values()) draw();
       securityUi?.show(items, switches, blacklist, lan);
     },
     topics(list, at) {
