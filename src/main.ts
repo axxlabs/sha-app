@@ -30,6 +30,7 @@ import { externalUrl, platform, installedApp } from "./links";
 import { type Item, type Photo, Store, readLook } from "./store";
 import { versionPane } from "./version";
 import { keysHint as keysHintBox } from "./keys";
+import { session } from "./session";
 import { workingLine } from "./working";
 import { blankSlate } from "./slate";
 import { fullScreenSideways } from "./sideways";
@@ -140,7 +141,7 @@ function welcomeScreen(store: Store): void {
 }
 
 async function pairingScreen(store: Store): Promise<void> {
-  await sessionLock(store);
+  await tabs.lock(store);
   let data;
   try {
     data = parsePairLink(location.hash);
@@ -232,48 +233,14 @@ function defaultName(): string {
 
 // ---- the chat
 
-const HAND_OFF_MS = 5000;
-let handOff: () => Promise<void> = async () => {};
-let session: Promise<void> | null = null;
-const sessionLock = (store: Store): Promise<void> => (session ??= takeSession().then(() => store.holdSession()));
-
-function takeSession(): Promise<void> {
-  return new Promise((held) => {
-    const handOffs = new BroadcastChannel("sha-session");
-    let mine = false;
-    const hold = (options: LockOptions): void => {
-      void navigator.locks
-        .request("sha-session", options, (lock) => {
-          if (!lock) return waitForOtherTab();
-          mine = true;
-          held();
-          return new Promise<void>((release) => {
-            handOffs.onmessage = () => void handOff().finally(() => {
-              release();
-              location.reload();
-            });
-          });
-        })
-        .catch(() => mine && location.reload());
-    };
-    const waitForOtherTab = (): void => {
-      const queued = new AbortController();
-      const useHere = h("button", { class: "primary", type: "button" }, "Use here");
-      useHere.onclick = () => {
-        useHere.setAttribute("disabled", "");
-        handOffs.postMessage("hand-off");
-        setTimeout(() => {
-          if (mine) return;
-          queued.abort();
-          hold({ steal: true });
-        }, HAND_OFF_MS);
-      };
-      screen(mark(), h("h1", {}, "sha is open in another tab"), h("p", {}, "Use that tab, or use sha here."), useHere);
-      hold({ signal: queued.signal });
-    };
-    hold({ ifAvailable: true });
-  });
-}
+const tabs = session((useHere) => {
+  const button = h("button", { class: "primary", type: "button" }, "Use here");
+  button.onclick = () => {
+    button.setAttribute("disabled", "");
+    useHere();
+  };
+  screen(mark(), h("h1", {}, "sha is open in another tab"), h("p", {}, "Use that tab, or use sha here."), button);
+});
 
 async function chat(store: Store, paired: Identity): Promise<void> {
   if (!(await store.get<RatchetState>("ratchet"))) return welcomeScreen(store);
@@ -281,7 +248,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
-  await sessionLock(store);
+  await tabs.lock(store);
   const state = await store.get<RatchetState>("ratchet");
   const identity = (await store.get<Identity>("identity")) ?? paired;
   if (!state || identity.keys.sigPub !== paired.keys.sigPub) return location.reload();
@@ -952,7 +919,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       screen(mark(), h("h1", {}, "This device may have been removed."), h("p", {}, "The gateway says the computer no longer lists it. Its keys stay here until removed."), remove, again);
     },
   });
-  handOff = () => client.halt();
+  tabs.handOff = () => client.halt();
   records = runRecords(client, () => closePanes());
   // In wrong-version mode nothing is pushed: ask again, for how the update stands, and to see it end (a sync).
   window.setInterval(() => {

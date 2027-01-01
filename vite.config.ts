@@ -45,7 +45,7 @@ export default defineConfig({
   plugins: [csp, ...(lan ? [basicSsl()] : [])],
   // SHA_RELEASE: the release number, set by deploy/update.sh when it builds a release-N tag.
   define: { __BUILD__: JSON.stringify(build()), __RELEASE__: JSON.stringify(process.env.SHA_RELEASE ?? "") },
-  build: { target: "es2022", sourcemap: false, assetsInlineLimit: 0, modulePreload: { polyfill: false } },
+  build: { target: "es2022", sourcemap: false, assetsInlineLimit: 0, modulePreload: { polyfill: false }, rollupOptions: { input: ["index.html", "voice.html"] } },
   server: {
     port: 5173,
     strictPort: true,

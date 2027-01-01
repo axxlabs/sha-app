@@ -4,7 +4,8 @@
 // newest by their last activity, the 30 newest drawn, today's under a heading; the topics waiting on the person come
 // last, under Needs input, right above the composer. One topic is open at a time; the rest are one line each.
 import { formatDate, shortDay } from "./markdown";
-import type { Item } from "./store";
+import { type Item, shown } from "./store";
+export { shown } from "./store";
 
 /** A topic as the computer describes it (`topic` items and the sync's list). */
 export interface TopicMeta {
@@ -103,8 +104,6 @@ export interface Topic {
   marked: boolean;
 }
 
-/** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a run's row, a thing done. */
-export const shown = (it: Item) => it.t === "msg" || it.t === "approval" || it.t === "steps" || it.t === "act" || it.t === "note";
 
 const mine = (it: Item) => it.t === "msg" && it.role === "me";
 

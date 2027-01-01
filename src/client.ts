@@ -5,6 +5,8 @@
 // the end-to-end ratchet with the computer, the outbox and sync. The gateway only ever sees ciphertext.
 
 import * as c from "./crypto";
+import { type Cert, type GatewayHello, type Identity, Link, type Message, certValid, gatewayProved, helloOf } from "./link";
+export { type Cert, type GatewayHello, type Identity, certValid, gatewayProved, helloOf } from "./link";
 import { type Snapshot, type StepPoint, stepHistory, type TopicMeta } from "./fold";
 import type { Item, Photo, Store } from "./store";
 import { type Place, type Switches, places } from "./security";
@@ -32,29 +34,6 @@ export interface PairData {
   psk: string;
   name: string;
   home: string;
-}
-
-export interface Cert {
-  v: 2;
-  device: string;
-  instance: string;
-  tag: string;
-  issued: number;
-  expires: number;
-  sig: string;
-}
-
-export interface Identity {
-  v: 1;
-  gw: string;
-  pin: string;
-  home: string;
-  name: string;
-  deviceName: string;
-  keys: Record<"ikPriv" | "ikPub" | "kemSeed" | "kemPub" | "sigPriv" | "sigPub", string>;
-  pushKey: string;
-  cert: Cert;
-  fp?: string; // the computer's fingerprint (base64url SHA-256 of IKc ‖ KEMc), from the pairing link
 }
 
 export interface Settings {
@@ -120,38 +99,6 @@ export function shortFingerprint(fpB64url: string): string {
     if (out.length >= 16) break;
   }
   return out.match(/.{4}/g)!.join(" ");
-}
-
-const proofContext = "sha-gateway-v1|";
-const helloContext = "sha-gateway-hello-v1|";
-
-/** What a gateway's `hello` said besides its key. */
-export interface GatewayHello {
-  vapid: string;
-  features: string[];
-}
-
-export function helloOf(f: any): GatewayHello {
-  return { vapid: typeof f.vapid === "string" ? f.vapid : "", features: Array.isArray(f.features) ? f.features.map(String) : [] };
-}
-
-/** The gateway proves it holds the pinned key by signing our nonce, and, when it signs that too, that the
- * `hello` we read is its own. */
-export function gatewayProved(pin: string, nonce: string, ready: any, hello: GatewayHello): boolean {
-  const key = c.b64d(pin, 32);
-  const signed = (text: string, sig: unknown) => typeof sig === "string" && c.verify(key, enc.encode(text), c.b64d(sig));
-  if (!signed(proofContext + nonce, ready.sig)) return false;
-  return ready.hello_sig === undefined || signed(`${helloContext}${nonce}|${hello.vapid}|${hello.features.join(",")}`, ready.hello_sig);
-}
-
-function certBody(cert: Cert): Uint8Array {
-  // Same bytes as certs.cert_body() in Python: sorted keys, compact JSON.
-  const fields = { device: cert.device, expires: cert.expires, instance: cert.instance, issued: cert.issued, tag: cert.tag, v: cert.v };
-  return enc.encode("sha-cert-v2|" + JSON.stringify(fields));
-}
-
-export function certValid(cert: Cert, pin: string, now = Math.floor(Date.now() / 1000)): boolean {
-  return cert.v === 2 && cert.issued <= now + 300 && now < cert.expires && c.verify(c.b64d(pin, 32), certBody(cert), c.b64d(cert.sig));
 }
 
 const PAIR_ERRORS = new Map([
@@ -695,183 +642,78 @@ export interface Events {
   report(msg: ReportReply): void;
 }
 
-const PING_EVERY_MS = 25_000;
-const PONG_WAIT_MS = 5_000;
-const CONNECT_WAIT_MS = 15_000;
-const MAX_PATIENCE = 16;
 const REVOKE_WAIT_MS = 10_000;
 export const MAX_TEXT = 20_000;
 export const NOT_SENT = "Your computer is offline.";
 export const REFUSED = "Your computer didn't accept that.";
 export const LOST = "The connection dropped. Try again.";
 
-/** The authenticated connection and the end-to-end session with the computer. */
+/** The chat over the link to the computer: what each of its messages means, the cache and the outbox. */
 export class Client {
-  ws: WebSocket | null = null;
-  connected = false;
-  computer = false;
-  vapid = "";
-  private hello: GatewayHello = { vapid: "", features: [] };
   last = 0;
-  private retry = 1000;
-  private retryTimer: ReturnType<typeof setTimeout> | 0 = 0;
-  private silenceTimer: ReturnType<typeof setTimeout> | 0 = 0;
-  private patience = 1;
-  private stopped = false;
+  private link: Link;
   private helloSent = false;
-  private nonce = "";
-  private received: Promise<void> = Promise.resolve();
   private mismatch: Mismatch | null = null; // version-mismatch mode: only the handshake goes on
   private asked: ((why: string) => void)[] = [];
-  private ratchetSaved: Promise<void> = Promise.resolve();
   private outboxSent: Set<string> | null = null;
   private outboxSending: Promise<void> = Promise.resolve();
   private revokeHeard: ((heard: boolean) => void) | null = null;
 
   constructor(
     private store: Store,
-    public identity: Identity,
-    private ratchet: c.Ratchet,
+    identity: Identity,
+    ratchet: c.Ratchet,
     public settings: Settings,
     private on: Events,
     private release: number | null = APP_RELEASE, // this app's release, against the computer's (null: unnumbered)
-  ) {}
+  ) {
+    this.link = new Link(store, identity, ratchet, {
+      status: (s) => this.on.status(s),
+      computer: (online) => this.setComputer(online),
+      message: (msg) => this.receive(msg),
+      closed: () => {
+        this.helloSent = false;
+        this.answer(LOST);
+      },
+      removed: () => (this.revokeHeard ? void this.link.handled().then(() => this.revokeHeard?.(false)) : this.on.revoked()),
+      error: (code) => this.on.error(code),
+    });
+  }
 
-  async handled(): Promise<void> {
-    for (let at = this.received; ; at = this.received) {
-      await at;
-      if (at === this.received) return;
-    }
+  get identity(): Identity {
+    return this.link.identity;
+  }
+
+  get computer(): boolean {
+    return this.link.computer;
+  }
+
+  get vapid(): string {
+    return this.link.vapid;
   }
 
   get dev(): string {
-    return this.identity.keys.sigPub;
+    return this.link.dev;
+  }
+
+  handled(): Promise<void> {
+    return this.link.handled();
   }
 
   async start(): Promise<void> {
     this.last = (await this.store.get<number>("last")) ?? 0;
-    this.connect();
-    addEventListener("online", () => this.wake());
-    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && this.wake());
-    setInterval(() => this.ping(), PING_EVERY_MS);
+    this.link.start();
   }
 
   stop(): void {
-    this.stopped = true;
-    clearTimeout(this.retryTimer);
-    clearTimeout(this.silenceTimer);
-    this.ws?.close();
+    this.link.stop();
   }
 
-  async halt(): Promise<void> {
-    this.stop();
-    await this.handled();
-    await this.ratchetSaved;
-  }
-
-  private connect(): void {
-    if (this.stopped) return;
-    const ws = new WebSocket(this.identity.gw);
-    this.ws = ws;
-    this.expectFrame(CONNECT_WAIT_MS);
-    ws.onopen = () => (this.retry = 1000);
-    ws.onclose = (ev) => this.closed(ws, ev.code);
-    ws.onmessage = (ev) => {
-      if (ws !== this.ws) return;
-      clearTimeout(this.silenceTimer);
-      this.silenceTimer = 0;
-      void this.frame(ev.data as string);
-    };
-  }
-
-  private closed(ws: WebSocket, code: number): void {
-    if (ws !== this.ws) return;
-    this.ws = null;
-    clearTimeout(this.silenceTimer);
-    this.silenceTimer = 0;
-    this.connected = this.computer = false;
-    this.helloSent = false;
-    this.answer(LOST);
-    this.on.status({ connected: false, computer: false });
-    if (code === 4403 && !this.stopped) return this.revokeHeard ? void this.handled().then(() => this.revokeHeard?.(false)) : this.on.revoked();
-    if (code === 4409) {
-      this.stop();
-      return this.on.error("other_tab");
-    }
-    if (!this.stopped) this.retryTimer = setTimeout(() => this.connect(), this.retry * (0.8 + Math.random() * 0.4));
-    this.retry = Math.min(this.retry * 2, 60_000);
-  }
-
-  private expectFrame(ms: number): void {
-    const ws = this.ws;
-    this.silenceTimer ||= setTimeout(() => {
-      this.patience = Math.min(this.patience * 2, MAX_PATIENCE);
-      ws?.close();
-      if (ws) this.closed(ws, 1006);
-    }, ms * this.patience);
-  }
-
-  private ping(): void {
-    if (!this.connected || this.ws?.readyState !== WebSocket.OPEN) return;
-    this.ws.send(JSON.stringify({ t: "ping" }));
-    this.expectFrame(PONG_WAIT_MS);
-  }
-
-  private wake(): void {
-    if (this.stopped) return;
-    if (this.ws) return this.ping();
-    clearTimeout(this.retryTimer);
-    this.retry = 1000;
-    this.connect();
-  }
-
-  private async frame(raw: string): Promise<void> {
-    let f: any;
-    try {
-      f = JSON.parse(raw);
-    } catch {
-      return;
-    }
-    switch (f.t) {
-      case "hello": {
-        if (f.gateway !== this.identity.pin) {
-          this.stopped = true;
-          this.ws?.close();
-          return this.on.error("pin");
-        }
-        this.hello = helloOf(f);
-        this.nonce = c.b64e(c.randomBytes(32));
-        const sig = c.sign(c.b64d(this.identity.keys.sigPriv, 32), enc.encode(`sha-device-v1|${f.nonce}|${this.dev}`));
-        this.ws?.send(JSON.stringify({ t: "dev_auth", cert: this.identity.cert, sig: c.b64e(sig), nonce: this.nonce }));
-        this.expectFrame(CONNECT_WAIT_MS);
-        break;
-      }
-      case "ready":
-        if (!gatewayProved(this.identity.pin, this.nonce, f, this.hello)) {
-          // Something answers for the gateway's name without its key, or changed what it said: don't talk to it.
-          this.stopped = true;
-          this.ws?.close();
-          return this.on.error("pin");
-        }
-        this.vapid = this.hello.vapid;
-        this.connected = true;
-        await this.setComputer(!!f.online);
-        break;
-      case "computer":
-        await this.setComputer(!!f.online);
-        break;
-      case "e2e":
-        this.received = this.received.then(() => this.receive(f.box)).catch((e) => console.error(e));
-        break;
-      case "ping":
-        this.ws?.send(JSON.stringify({ t: "pong" }));
-        break;
-    }
+  halt(): Promise<void> {
+    return this.link.halt();
   }
 
   private async setComputer(online: boolean): Promise<void> {
-    this.computer = online;
-    this.on.status({ connected: this.connected, computer: online });
     if (!online) return this.answer(LOST);
     this.outboxSent = null;
     if (!this.helloSent) {
@@ -903,20 +745,9 @@ export class Client {
     return sub ? { push: sub.toJSON() } : {};
   }
 
-  /** Encrypt and send one message; the ratchet is saved before the box leaves. */
   async send(message: object): Promise<boolean> {
-    const ws = this.ws;
-    if (!ws || ws.readyState !== WebSocket.OPEN || !this.connected) return false;
     if (this.mismatch && !sendsInMode(this.mismatch, String((message as { t?: unknown }).t))) return false;
-    let box: string;
-    try {
-      box = c.encryptJson(this.ratchet, message);
-    } catch {
-      return false;
-    }
-    if (!(await this.saveRatchet())) return false;
-    ws.send(JSON.stringify({ t: "e2e", box }));
-    return true;
+    return this.link.send(message);
   }
 
   async revokeThisDevice(waitMs = REVOKE_WAIT_MS): Promise<boolean> {
@@ -931,18 +762,6 @@ export class Client {
     return confirmed;
   }
 
-  private async saveRatchet(): Promise<boolean> {
-    const state = this.ratchet.toJSON();
-    let held = false;
-    const write = async () => void (held = await this.store.putHeld("ratchet", state));
-    await (this.ratchetSaved = this.ratchetSaved.then(write, write));
-    if (!held && !this.stopped) {
-      this.stop();
-      this.on.error("other_tab");
-    }
-    return held;
-  }
-
   async request(message: object): Promise<string> {
     if (!(await this.send(message))) return NOT_SENT;
     const answer = new Promise<string>((resolve) => this.asked.push(resolve));
@@ -954,14 +773,7 @@ export class Client {
     for (const resolve of this.asked.splice(0)) resolve(why);
   }
 
-  private async receive(box: string): Promise<void> {
-    let msg: { t: string; [k: string]: any };
-    try {
-      msg = c.decryptJson(this.ratchet, box);
-    } catch {
-      return; // not from our computer, or tampered: drop it
-    }
-    if (!(await this.saveRatchet())) return;
+  private async receive(msg: Message): Promise<void> {
     // This app behind the computer: nothing from it counts but the handshake's sync, and errors.
     if (this.mismatch?.behind === "app" && msg.t !== "sync" && msg.t !== "error" && msg.t !== "revoked") return;
     // Anything the computer numbered for the chat is an item, whatever its type: kept and drawn the same way live
@@ -978,7 +790,7 @@ export class Client {
         else this.on.removed();
         break;
       case "sync": {
-        this.patience = 1;
+        this.link.patience = 1;
         // The computer's release first: this app behind it takes nothing from the sync.
         const computer = typeof msg.release === "number" && Number.isInteger(msg.release) ? msg.release : null;
         const state = servingState(this.release, computer);
@@ -1120,7 +932,7 @@ export class Client {
         break;
       case "cert":
         if (msg.cert && certValid(msg.cert, this.identity.pin) && msg.cert.device === this.dev) {
-          this.identity = { ...this.identity, cert: msg.cert };
+          this.link.identity = { ...this.identity, cert: msg.cert };
           await this.store.put("identity", this.identity);
         }
         break;

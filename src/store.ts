@@ -6,7 +6,6 @@
 // never leaves the browser's key store. The device is a cache, never the record: the computer keeps the
 // transcript.
 
-import { shown } from "./fold";
 import type { Band } from "./hue";
 
 const DB_NAME = "sha";
@@ -68,6 +67,9 @@ async function storageKey(db: IDBDatabase): Promise<CryptoKey> {
 
 const SESSION_HOLDER = "session-holder";
 const briefOf = (it: Item): Item => ({ seq: it.seq, ts: it.ts, t: it.t, topic: it.topic, id: it.id });
+
+/** An item the chat shows, as sha_local/titles.py SHOWN: a message, a card, a run's row, a thing done. */
+export const shown = (it: Item) => it.t === "msg" || it.t === "approval" || it.t === "steps" || it.t === "act" || it.t === "note";
 
 export class Store {
   private briefs: Map<number, Item> | null = null;
