@@ -201,6 +201,8 @@ const STATES: Record<string, string> = {
   blacklisted_page: "Page blacklisted",
   blacklisted_site: "Site blacklisted",
   ignored: "Nothing done",
+  attack: "Attack: sha never gets it",
+  not_attack: "Not an attack: sha reads it next time",
 };
 
 /** A card's answer, on the card: its buttons off, its Security items gone (they were for the open card). Returns where
