@@ -127,6 +127,7 @@ async function main(): Promise<void> {
   const speaker = new Speaker();
   let ready = false;
   let topic = 0;
+  let voiceTopic = 0;
   let topics: { topic: number; title: string; last: number }[] = [];
   let oldest = ALL;
   let older = false;
@@ -237,6 +238,7 @@ async function main(): Promise<void> {
     past.replaceChildren();
     said.textContent = "";
     title.textContent = topics.find((t) => t.topic === n)?.title || "Voice";
+    if (n === voiceTopic) title.append(el("small", "", " (alpha)"));
     void link.send({ t: "history_request", topic: n, before: ALL, limit: PAGE });
   }
 
@@ -330,7 +332,8 @@ async function main(): Promise<void> {
       if (msg.t === "voice") {
         ready = msg.ready === true;
         if (Array.isArray(msg.topics)) topics = msg.topics.filter((t: { topic?: unknown }) => typeof t?.topic === "number");
-        if (typeof msg.topic === "number" && !topic) open(msg.topic);
+        if (typeof msg.topic === "number") voiceTopic = msg.topic;
+        if (!topic && voiceTopic) open(voiceTopic);
         if (state === "connecting" || state === "off" || (state === "idle" && !ready)) rest();
       } else if (msg.t === "history") history(msg);
       else if (msg.t === "heard") heard(msg);
