@@ -2,14 +2,14 @@
 // Copyright (C) 2026 Axxlabs Limited
 import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
 import { type Identity, Link, type Message } from "../link";
-import { render } from "../markdown";
+import { render, voiceParts } from "../markdown";
 import { session } from "../session";
 import { Store } from "../store";
 import { type Mic, openMic } from "./mic";
 import { Speaker } from "./speaker";
 
 type State = "connecting" | "off" | "idle" | "listening" | "transcribing" | "waiting" | "speaking" | "card" | "error";
-type Shows = "earlier" | "rows" | "card" | "topics";
+type Shows = "earlier" | "rows" | "card";
 type Words = [word: string, hint?: string];
 
 const root = document.getElementById("voice") as HTMLElement;
@@ -27,9 +27,6 @@ const shown = find(".shown");
 const cardBox = find(".cards");
 const earlier = find(".earlier");
 const past = find(".past");
-const title = find<HTMLButtonElement>(".title");
-const name = find(".name");
-const topicList = find(".topics");
 const menu = find(".menu");
 const stop = find<HTMLButtonElement>(".stop");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -56,7 +53,7 @@ const ERRORS: Record<string, Words> = {
   microphone: ["The microphone is blocked for this page."],
   offline: ["Computer offline."],
 };
-const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196] };
+const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196], shown: [1175] };
 const ALL = Number.MAX_SAFE_INTEGER;
 const PAGE = 50;
 const NEAR = 400;
@@ -130,27 +127,22 @@ function paceMenu(): () => number {
   return () => silence;
 }
 
-function when(seconds: number): string {
-  const then = new Date(seconds * 1000);
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(then).setHours(0, 0, 0, 0)) / 86400000);
-  if (!seconds) return "";
-  if (days <= 0) return then.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  if (days === 1) return "Yesterday";
-  return then.toLocaleDateString([], days < 7 ? { weekday: "short" } : { day: "numeric", month: "short" });
+function pills(block: HTMLElement): HTMLElement {
+  for (const choice of block.querySelectorAll(".reply-link")) {
+    const pill = el("button", "pill", choice.textContent ?? "") as HTMLButtonElement;
+    pill.type = "button";
+    pill.dataset.say = pill.textContent ?? "";
+    choice.replaceWith(pill);
+  }
+  return block;
 }
 
-function partsOf(text: string): { spoken: DocumentFragment; blocks: HTMLElement[] } {
-  const spoken = Object.assign(document.createElement("template"), { innerHTML: render(text) }).content;
-  const blocks = ([...spoken.children] as HTMLElement[]).filter((block) => block.matches("ul, ol, table"));
-  for (const block of blocks) block.remove();
-  return { spoken, blocks };
-}
-
-function rowsOf(blocks: HTMLElement[]): HTMLElement[] {
+function textPart(shown: string): HTMLElement[] {
   let n = 0;
+  const blocks = [...Object.assign(document.createElement("template"), { innerHTML: render(shown) }).content.children] as HTMLElement[];
   return blocks.map((block) => {
-    const items = [...(block instanceof HTMLTableElement ? block.tBodies[0]?.rows ?? [] : block.children)] as HTMLElement[];
-    if (!items.some((item) => item.querySelector(".reply-link"))) return block;
+    const items = [...(block instanceof HTMLTableElement ? block.tBodies[0]?.rows ?? [] : block.matches("ul, ol") ? block.children : [])] as HTMLElement[];
+    if (!items.some((item) => item.querySelector(".reply-link"))) return pills(block);
     const rows = el("ol", "rows");
     for (const item of items) {
       const choice = item.querySelector(".reply-link");
@@ -201,8 +193,6 @@ async function main(): Promise<void> {
   loud.speaking = () => speaker.level();
   let ready = false;
   let topic = 0;
-  let voiceTopic = 0;
-  let topics: { topic: number; title: string; last: number }[] = [];
   let oldest = ALL;
   let older = false;
   let asked = false;
@@ -210,8 +200,7 @@ async function main(): Promise<void> {
   let mic: Promise<Mic> | null = null;
   let spoken = 0;
   let lookingBack = false;
-  let listing = false;
-  const messages = new Map<number, { mine: boolean; text: string }>();
+  const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
   const cards = new Map<string, HTMLElement>();
   const answered = new Set<string>();
 
@@ -227,14 +216,13 @@ async function main(): Promise<void> {
   const away = () => earlier.scrollHeight - earlier.scrollTop - earlier.clientHeight > earlier.clientHeight / 2;
 
   function lay(): void {
-    const shows: Shows = listing ? "topics" : lookingBack ? "earlier" : cards.size ? "card" : shown.childElementCount ? "rows" : "earlier";
+    const shows: Shows = lookingBack ? "earlier" : cards.size ? "card" : shown.childElementCount ? "rows" : "earlier";
     const back = shows === "earlier" && (lookingBack || away());
     screen.dataset.shows = shows;
     root.classList.toggle("alone", shows === "earlier" && !past.querySelector(":scope > :not(.present)"));
-    what.textContent = { topics: "Topics", earlier: "Earlier", card: "", rows: shown.querySelector("button") ? "Tap one" : "" }[shows];
+    what.textContent = { earlier: "Earlier", card: "", rows: shown.querySelector("button") ? "Tap one" : "" }[shows];
     turn.textContent = back ? "Back to now ↓" : shows === "rows" || shows === "card" ? "Earlier ↑" : "";
     turn.hidden = !turn.textContent;
-    title.setAttribute("aria-expanded", String(listing));
     if (shows === "earlier" && !back) toEnd();
     if (shows === "earlier") older_();
   }
@@ -243,17 +231,16 @@ async function main(): Promise<void> {
     const last = Math.max(0, ...messages.keys());
     const answer = messages.get(last);
     const question = Math.max(0, ...[...messages.keys()].filter((seq) => seq < last && messages.get(seq)!.mine));
-    const { spoken, blocks } = partsOf(answer && !answer.mine ? answer.text : "");
     for (const node of past.querySelectorAll(".present")) node.classList.remove("present");
     for (const seq of answer?.mine ? [last] : [last, question]) past.querySelector(`[data-seq="${seq}"]`)?.classList.add("present");
-    you.textContent = answer?.mine ? "" : (messages.get(question)?.text ?? "");
+    you.textContent = answer?.mine ? "" : (messages.get(question)?.say ?? "");
     now.classList.toggle("mine", answer?.mine === true);
-    const length = (answer?.mine ? answer.text : (spoken.textContent ?? "")).length;
+    const length = answer?.say.length ?? 0;
     now.classList.toggle("long", length > 140);
     now.classList.toggle("longer", length > 320);
-    if (answer?.mine) now.textContent = answer.text;
-    else now.replaceChildren(spoken);
-    shown.replaceChildren(...rowsOf(blocks));
+    if (answer?.mine) now.textContent = answer.say;
+    else now.innerHTML = render(answer?.say ?? "");
+    shown.replaceChildren(...textPart(answer?.mine ? "" : (answer?.shown ?? "")));
     lay();
   }
 
@@ -304,12 +291,14 @@ async function main(): Promise<void> {
       const node = el("div", it.role === "me" ? "me" : "sha");
       if (it.role === "me") node.textContent = it.text;
       else node.innerHTML = render(it.text);
-      messages.set(it.seq, { mine: it.role === "me", text: it.text });
+      const parts = voiceParts(it);
+      messages.set(it.seq, { mine: it.role === "me", ...parts });
       place(past, it.seq, node);
       if (it.role === "me" && it.voice === true) said.textContent = "";
       if (live && it.role === "sha" && state !== "listening" && state !== "transcribing" && !cards.size) {
-        spoken = it.seq;
-        void link.send({ t: "speak", seq: it.seq });
+        spoken = parts.say ? it.seq : 0;
+        if (parts.say) void link.send({ t: "speak", seq: it.seq });
+        else speaker.chime(CHIMES.shown);
         rest();
       }
     } else return;
@@ -350,30 +339,8 @@ async function main(): Promise<void> {
     past.replaceChildren();
     cardBox.replaceChildren();
     said.textContent = "";
-    name.textContent = topics.find((t) => t.topic === n)?.title || "Voice";
-    if (n === voiceTopic) name.append(el("small", "", " (alpha)"));
     present();
     void link.send({ t: "history_request", topic: n, before: ALL, limit: PAGE });
-  }
-
-  function listTopics(): void {
-    topicList.replaceChildren(
-      ...[...topics]
-        .sort((a, b) => b.last - a.last)
-        .map((t) => {
-          const row = el("button", t.topic === topic ? "here" : "") as HTMLButtonElement;
-          row.type = "button";
-          row.setAttribute("role", "option");
-          row.setAttribute("aria-selected", String(t.topic === topic));
-          row.append(el("i", ""), el("span", "", t.title || "No title"), el("time", "", when(t.last)));
-          row.onclick = () => {
-            listing = false;
-            if (t.topic !== topic) open(t.topic);
-            else lay();
-          };
-          return row;
-        }),
-    );
   }
 
   async function closeMic(): Promise<void> {
@@ -397,7 +364,7 @@ async function main(): Promise<void> {
     lookingBack = false;
     show("listening");
     lay();
-    if (!(await link.send({ t: "listen", id, silence: silence(), topic }))) return fail(ERRORS.offline);
+    if (!(await link.send({ t: "listen", id, silence: silence() }))) return fail(ERRORS.offline);
     speaker.chime(CHIMES.listening);
     const opening = (mic = openMic((pcm) => void (utterance === id && link.send({ t: "audio", id, n: n++, pcm: b64e(pcm) }))));
     try {
@@ -469,10 +436,7 @@ async function main(): Promise<void> {
       if (msg.item === true && typeof msg.seq === "number") return add(msg, true);
       if (msg.t === "voice") {
         ready = msg.ready === true;
-        if (Array.isArray(msg.topics)) topics = msg.topics.filter((t: { topic?: unknown }) => typeof t?.topic === "number");
-        if (typeof msg.topic === "number") voiceTopic = msg.topic;
-        if (!topic && voiceTopic) open(voiceTopic);
-        if (listing) listTopics();
+        if (!topic && typeof msg.topic === "number") open(msg.topic);
         if (state === "connecting" || state === "off" || (state === "idle" && !ready)) rest();
       } else if (msg.t === "history") history(msg);
       else if (msg.t === "heard") heard(msg);
@@ -501,14 +465,6 @@ async function main(): Promise<void> {
       .then(() => link.halt())
       .then(() => location.assign("/"));
   };
-  title.onclick = () => {
-    listing = !listing;
-    if (listing) {
-      void link.send({ t: "voice_request" });
-      listTopics();
-    }
-    lay();
-  };
   stop.onclick = () => void link.send({ t: "stop", topic });
   turn.onclick = () => {
     lookingBack = screen.dataset.shows !== "earlier";
@@ -526,8 +482,6 @@ async function main(): Promise<void> {
   find(".voice").onclick = (e) => {
     if ((e.target as Element).closest("header, .menu, .stop")) return;
     menu.hidden = true;
-    listing = false;
-    lay();
     if (state === "listening") void send();
     else if (state === "idle" || state === "waiting" || state === "speaking" || state === "card" || (state === "error" && link.computer && ready)) void listen();
   };

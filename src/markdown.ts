@@ -168,6 +168,12 @@ export function render(text: string): string {
   return md.render(text);
 }
 
+/** A message of sha in the voice topic: what sha says, and what it puts on the screen. One that has no `say` is all said. */
+export function voiceParts(it: Record<string, unknown>): { say: string; shown: string } {
+  const text = String(it.text ?? "");
+  return typeof it.say === "string" ? { say: it.say, shown: text.slice(it.say.length).trim() } : { say: text, shown: "" };
+}
+
 export function tagAccounts(el: HTMLElement, accounts: string[]): void {
   const mine = new Set(accounts.map((a) => a.toLowerCase()));
   for (const label of el.querySelectorAll<HTMLElement>(".label")) {

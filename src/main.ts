@@ -288,10 +288,14 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   const topMenu = makeTopMenu();
   const voiceBtn = h("button", { class: "menu-btn", type: "button", "aria-label": "Voice", hidden: "" }, icon(ICONS.voice));
   tip(voiceBtn, "Talk with sha, hands-free.", { press: true });
-  voiceBtn.onclick = () => {
+  const toVoice = () => {
     localStorage.setItem("sha-voice", JSON.stringify({ ...JSON.parse(localStorage.getItem("sha-voice") ?? "{}"), mode: true }));
     void client.halt().then(() => location.assign("/voice.html"));
   };
+  voiceBtn.onclick = toVoice;
+  const voiceWayBtn = h("button", { class: "link", type: "button" }, "Open voice mode");
+  voiceWayBtn.onclick = toVoice;
+  const voiceWay = h("p", { class: "voice-way" }, "You talk in this topic. ", voiceWayBtn);
   const { filter: filterItem, browser: browserBtn, security: securityBtn, prompt: promptBtn, memory: memoryBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
   // The open topic's title is the page's title: a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
@@ -524,6 +528,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     // A run that waits for a slot of the model or for the browser says so.
     workingWords: (waits, doing) => workingBox.words(waits, doing),
     messageBox: (n) => messageBoxOf(n).el,
+    voiceWay,
     footer,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
     node,

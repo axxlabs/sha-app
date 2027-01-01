@@ -21,6 +21,7 @@ export interface TopicMeta {
   open_card: string | null; // the card waiting on the person
   run?: RunState; // what runs in it now, as the computer says
   marked?: boolean;
+  voice?: boolean;
 }
 
 /** A topic's run: who started it, what it waits for ("": it works; a card; a slot of the model; the
@@ -102,6 +103,7 @@ export interface Topic {
   run?: RunState; // what runs in it now
   unseen: number[]; // what it has that the person hasn't seen yet: sha's messages and cards, never ✓ lines
   marked: boolean;
+  voice: boolean; // the person's voice topic: they talk in it on the voice page, and type nothing
 }
 
 
@@ -221,6 +223,7 @@ export function topicsOf(all: Item[], synced: Map<number, TopicMeta>, seen = new
       run: runOf(m?.run),
       unseen,
       marked: m?.marked === true,
+      voice: m?.voice === true,
     });
   }
   return out.sort((a, b) => a.last - b.last || a.n - b.n);

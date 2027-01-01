@@ -20,6 +20,7 @@ export interface ViewDeps {
   working: HTMLElement; // the working line ("Thinking…", working.ts), in the topic that has a run working
   workingWords?(waits: string, doing: string): void; // its words: working, what the run waits for, or its running line
   messageBox(n: number): HTMLElement;
+  voiceWay?: HTMLElement; // in the voice topic, in place of the message box: the way into the voice page
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   runRow?(it: Item, group: number): HTMLElement | null;
@@ -605,11 +606,11 @@ export function chatView(d: ViewDeps) {
     const working = works(t);
     if (working) d.workingWords?.(t.run?.waits ?? "", doing);
     const latest = [...t.items].reverse().find((it) => it.t === "msg" || it.t === "approval");
-    liven(sent.length || working || t.needsInput || latest?.t !== "msg" || latest.role !== "sha" ? undefined : els.get(latest.seq), t.n);
+    liven(t.voice || sent.length || working || t.needsInput || latest?.t !== "msg" || latest.role !== "sha" ? undefined : els.get(latest.seq), t.n);
     want.push(...sent.map((p) => p.el));
     if (working) want.push(d.working);
     if (strip) want.push(strip);
-    want.push(d.messageBox(t.n));
+    want.push((t.voice && d.voiceWay) || d.messageBox(t.n));
     const bar = promptBar(t);
     if (bar) want.push(bar);
     place(el, foldActs(want));

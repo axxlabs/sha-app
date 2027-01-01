@@ -833,3 +833,5 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 
 .me > .spoken { display: inline-flex; vertical-align: -0.12em; margin-right: var(--s1); color: var(--muted); }
 .me > .spoken svg { width: 0.95em; height: 0.95em; stroke-width: 1.7; }
+.voice-way { width: 100%; max-width: var(--col); margin: 0 auto; border-top: 1px solid var(--line); padding-top: var(--s3); color: var(--muted); }
+.voice-way .link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
