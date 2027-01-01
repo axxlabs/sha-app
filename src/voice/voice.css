@@ -3,18 +3,25 @@
   --paper: #ffffff;
   --ink: #1c1c1e;
   --muted: #6e6e73;
+  --hears: #0a84ff;
+  --hears-2: #bf5af2;
+  --speaks: #30a46c;
+  --bad: #c2410c;
+  --edge: 10px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
     --paper: #1c1c1e;
     --ink: #f2f2f7;
     --muted: #98989f;
+    --bad: #ff9f0a;
   }
 }
 :root[data-mode="dark"] {
   --paper: #1c1c1e;
   --ink: #f2f2f7;
   --muted: #98989f;
+  --bad: #ff9f0a;
 }
 html,
 body {
@@ -25,31 +32,167 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 400 clamp(28px, 5vw, 56px) / 1.25 system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
 #voice {
   box-sizing: border-box;
-  min-height: 100%;
-  display: grid;
-  place-items: center;
-  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: max(var(--edge), env(safe-area-inset-top)) 28px max(28px, env(safe-area-inset-bottom));
+  cursor: pointer;
+  user-select: none;
 }
-.state {
-  margin: 0;
-  max-width: 24ch;
-  text-align: center;
-  color: var(--muted);
-}
-#voice[data-state="ready"] .state {
-  color: var(--ink);
-}
-.close {
+#voice::after {
+  content: "";
   position: fixed;
-  top: max(8px, env(safe-area-inset-top));
-  left: 8px;
-  width: 64px;
+  inset: 0;
+  pointer-events: none;
+  border: 0 solid transparent;
+  transition: border-width 0.2s;
+}
+#voice[data-state="listening"]::after,
+#voice[data-state="transcribing"]::after {
+  border-width: var(--edge);
+  border-image: conic-gradient(from var(--turn, 0deg), var(--hears), var(--hears-2), var(--hears)) 1;
+}
+#voice[data-state="listening"]::after {
+  animation: turn 3s linear infinite;
+}
+#voice[data-state="transcribing"]::after {
+  opacity: 0.55;
+}
+#voice[data-state="waiting"]::after {
+  border-width: 3px;
+  border-color: var(--muted);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+#voice[data-state="speaking"]::after {
+  border-width: var(--edge);
+  border-color: var(--speaks);
+}
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes turn {
+  to {
+    --turn: 360deg;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #voice::after {
+    animation: none !important;
+  }
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  margin: 0 -20px;
+}
+.close,
+.pace {
+  min-width: 64px;
   height: 64px;
   display: grid;
   place-items: center;
   color: var(--muted);
   text-decoration: none;
+  font: inherit;
+  font-size: 28px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pace {
+  font-size: 18px;
+  padding: 0 20px;
+}
+.pace-menu {
+  position: absolute;
+  right: 16px;
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 64px);
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  font-size: 18px;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 14px;
+  cursor: default;
+}
+.pace-menu[hidden] {
+  display: none;
+}
+.pace-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 28px;
+}
+.pace-row button {
+  width: 64px;
+  height: 64px;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.pace-row button:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+}
+.talk {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.6em;
+}
+.talk p {
+  margin: 0;
+  max-width: 24ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.said {
+  color: var(--muted);
+}
+.said:empty,
+.answer:empty {
+  display: none;
+}
+#voice[data-state="listening"] .answer,
+#voice[data-state="transcribing"] .answer {
+  display: none;
+}
+#voice[data-state="listening"] .said {
+  color: var(--ink);
+}
+.state {
+  flex: none;
+  margin: 0.8em 0 0;
+  font-size: 0.5em;
+  min-height: 1.25em;
+  color: var(--muted);
+}
+#voice[data-state="error"] .state,
+#voice[data-state="off"] .state {
+  color: var(--bad);
 }

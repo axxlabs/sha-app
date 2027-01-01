@@ -13,7 +13,12 @@
 <link rel="icon" href="/sha-s.svg" type="image/svg+xml">
 </head>
 <body>
-<main id="voice" data-state="connecting"><a class="close" href="/" aria-label="Close">×</a><p class="state" role="status">Connecting…</p></main>
+<main id="voice" data-state="connecting">
+<header><a class="close" href="/" aria-label="Close">×</a><button class="pace" type="button" aria-label="Silence before sending" aria-expanded="false"></button></header>
+<div class="pace-menu" hidden><span>Silence before sending</span><span class="pace-row"><button type="button" class="less" aria-label="Less">−</button><output></output><button type="button" class="more" aria-label="More">+</button></span></div>
+<div class="talk"><p class="said"></p><p class="answer"></p></div>
+<p class="state" role="status">Connecting…</p>
+</main>
 <script type="module" src="/src/voice/main.ts"></script>
 </body>
 </html>
