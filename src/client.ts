@@ -385,6 +385,8 @@ export interface RemoteUse {
 /** What the model server holds: its preset and how it was loaded. Sizes in MiB. */
 export interface ModelHeld {
   id: string; // the preset
+  name?: string;
+  version?: number;
   state: string; // loaded, loading, sleeping, unloaded
   device: "gpu" | "cpu";
   slots?: number;
@@ -407,6 +409,8 @@ function modelHeld(raw: unknown): ModelHeld | undefined {
   const m = (raw ?? {}) as Record<string, unknown>;
   if (!word(m.id, 80) || typeof m.state !== "string" || (m.device !== "gpu" && m.device !== "cpu")) return undefined;
   const out: ModelHeld = { id: m.id, state: m.state.slice(0, 20), device: m.device };
+  if (word(m.name, 80)) out.name = m.name;
+  if (Number.isInteger(m.version) && (m.version as number) > 0) out.version = m.version as number;
   for (const k of ["slots", "ngram"] as const) {
     const v = m[k];
     if (num(v) && v >= 0) out[k] = v;

@@ -50,7 +50,9 @@ export function modelRows(m: ModelHeld, vram?: number): ModelRow[] {
   ];
 }
 
-export const modelName = (m: ModelHeld) => (m.state === "loaded" ? m.id : `${m.id} · ${m.state}`);
+const modelLabel = (m: ModelHeld) => (m.name === undefined ? m.id : m.version === undefined ? m.name : `${m.name} v${m.version}`);
+
+export const modelName = (m: ModelHeld) => (m.state === "loaded" ? modelLabel(m) : `${modelLabel(m)} · ${m.state}`);
 
 export function modelLines(m: ModelHeld, vram?: number): string[] {
   return [`Model ${modelName(m)}`, ...modelRows(m, vram).map((r) => `${r.label} · ${r.value}`)];
