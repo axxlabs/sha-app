@@ -80,7 +80,8 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
   const cache = row("Prompt cache", cachePick, small("Larger: fewer long waits before a reply. Too large: the model stops."), cacheShort, cacheWaits, noteLine("cache"));
   const counts = h("input", { type: "number", inputmode: "numeric", enterkeyhint: "done", min: "1", step: "1", "aria-label": "Requests at once" }) as HTMLInputElement;
   const slotsWaits = small(IDLE_WAITS, "wait");
-  const slots = row("Requests at once", counts, small("Each takes VRAM for its own context."), slotsWaits, noteLine("slots"));
+  const slotsMost = small("");
+  const slots = row("Requests at once", counts, slotsMost, slotsWaits, noteLine("slots"));
   slots.classList.add("key");
   cachePick.onchange = () => {
     cachePick.disabled = true;
@@ -184,6 +185,7 @@ export function modelsView(send: (m: Record<string, unknown>) => Promise<boolean
     slots.hidden = !m.slots;
     if (m.slots) {
       counts.max = String(m.slots.max);
+      slotsMost.textContent = `Up to ${m.slots.max}. Each takes VRAM for its own context.`;
       if (counts.disabled || document.activeElement !== counts) counts.value = m.slots.want ?? m.slots.value;
       counts.disabled = false;
       slotsWaits.hidden = m.slots.want === undefined || m.slots.want === m.slots.value;
