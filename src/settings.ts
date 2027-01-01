@@ -121,7 +121,7 @@ export function openSettings(store: Store, client: Client, onClose: () => void):
   const waiting = section("On the computer", h("p", { class: "fine" }, client.computer ? "Loading…" : `${OFFLINE} History, accounts, model and devices need it.`));
   const history = section("History", row("Keep history", keep, keepNote), row(clearHistory, null, clearNote), keptFoot);
   const accounts = section("Accounts", connections, connect.el);
-  const model = h("section", {}, models.el);
+  const model = h("section", {}, models.el, models.extra);
   const devicesSection = section("Devices", devices);
   for (const s of [history, accounts, model, devicesSection]) s.hidden = true;
   const arrived = (s: HTMLElement) => {

@@ -235,16 +235,51 @@ function spendOf(raw: unknown): Spend | undefined {
   return s && typeof s.currency === "string" && /^[A-Z]{3}$/.test(s.currency) && day && month ? { currency: s.currency, day, month } : undefined;
 }
 
+export const EXTRA_STATES = ["off", "downloading", "starting", "ready", "stopping", "failed"] as const;
+
+export interface ExtraModel {
+  id: string;
+  name: string;
+  on: boolean;
+  want?: boolean;
+  state: (typeof EXTRA_STATES)[number];
+  size: number;
+  slots: number;
+  done?: number;
+  total?: number;
+  why?: string;
+}
+
+function extraModels(raw: unknown): ExtraModel[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const state = (v: unknown): v is ExtraModel["state"] => EXTRA_STATES.includes(v as ExtraModel["state"]);
+  const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+  return list(raw)
+    .filter((e) => word(e.id, 32) && word(e.name, 64) && state(e.state) && whole(e.size) && whole(e.slots))
+    .map((e) => ({
+      id: e.id as string,
+      name: e.name as string,
+      on: e.on === true,
+      state: e.state as ExtraModel["state"],
+      size: e.size as number,
+      slots: e.slots as number,
+      ...(typeof e.want === "boolean" ? { want: e.want } : {}),
+      ...(whole(e.done) && whole(e.total) ? { done: e.done, total: e.total } : {}),
+      ...(word(e.why, 32) ? { why: e.why as string } : {}),
+    }));
+}
+
 export interface ModelListing {
   remote?: RemoteListing;
   load?: ModelLoad;
   cache?: ModelCache;
   slots?: ModelSlots;
+  extra?: ExtraModel[];
 }
 
 /** The computer's `model` message, keeping only well-formed entries. */
 export function modelChoices(raw: unknown): ModelListing {
-  const m = (raw ?? {}) as { load?: unknown; cache?: unknown; slots?: unknown; remote?: unknown };
+  const m = (raw ?? {}) as { load?: unknown; cache?: unknown; slots?: unknown; remote?: unknown; extra?: unknown };
   const out: ModelListing = {};
   const l = (m.load ?? null) as Record<string, unknown> | null;
   if (l && typeof l.model === "string" && l.state === "failed") out.load = { model: l.model, state: l.state };
@@ -264,6 +299,8 @@ export function modelChoices(raw: unknown): ModelListing {
   }
   const remote = remoteListing(m.remote);
   if (remote) out.remote = remote;
+  const extra = extraModels(m.extra);
+  if (extra) out.extra = extra;
   return out;
 }
 

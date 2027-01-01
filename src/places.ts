@@ -32,10 +32,10 @@ export const PLACES: Record<string, string[]> = {
   "settings/device/notifications": ["settings", "This device", "Notifications"],
   "settings/devices": ["settings", "Devices"],
   "settings/history": ["settings", "History"],
-  "settings/model": ["settings", "Model"],
-  "settings/model/cache": ["settings", "Model", "Prompt cache"],
-  "settings/model/remote/key": ["settings", "Model", "Privatemode key"],
-  "settings/model/requests": ["settings", "Model", "Requests at once"],
+  "settings/model": ["settings", "Main Models"],
+  "settings/model/cache": ["settings", "Main Models", "Prompt cache"],
+  "settings/model/remote/key": ["settings", "Main Models", "Privatemode key"],
+  "settings/model/requests": ["settings", "Main Models", "Requests at once"],
 };
 
 export const PLACE_PREFIX = "#sha/";
