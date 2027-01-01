@@ -131,36 +131,18 @@ const AUTO = "";
 const NAMES = new Intl.DisplayNames(["en"], { type: "language" });
 const named = (language: string) => NAMES.of(language) ?? language;
 
-function languageMenu(): { offer: (languages: unknown) => void; locked: () => string | undefined } {
+function languageMenu(): { offer: (hears: unknown) => void; locked: () => string | undefined } {
   const setting = find(".spoken");
-  const picks = find(".picks");
-  const note = setting.querySelector("small") as HTMLElement;
-  let offered: string[] = [];
-  const locked = () => offered.find((language) => language === kept().language);
-  const draw = () => {
-    const now = locked() ?? AUTO;
-    note.hidden = now === AUTO;
-    for (const pick of picks.children) pick.setAttribute("aria-pressed", String((pick as HTMLElement).dataset.language === now));
-  };
-  picks.onclick = (e) => {
-    const pick = (e.target as Element).closest<HTMLElement>(".pick");
-    if (!pick) return;
-    keep({ language: pick.dataset.language });
-    draw();
-  };
+  const pick = find<HTMLSelectElement>(".pick");
+  let heard: string[] = [];
+  const locked = () => heard.find((language) => language === kept().language);
+  pick.onchange = () => keep({ language: pick.value });
   return {
-    offer: (languages) => {
-      offered = Array.isArray(languages) ? languages.filter((language) => typeof language === "string" && language) : [];
-      setting.hidden = !offered.length;
-      picks.replaceChildren(
-        ...[AUTO, ...offered].map((language) => {
-          const pick = el("button", "pick", language === AUTO ? "Auto" : named(language)) as HTMLButtonElement;
-          pick.type = "button";
-          pick.dataset.language = language;
-          return pick;
-        }),
-      );
-      draw();
+    offer: (hears) => {
+      heard = Array.isArray(hears) ? hears.filter((language) => typeof language === "string" && language) : [];
+      setting.hidden = !heard.length;
+      pick.replaceChildren(...[AUTO, ...heard].map((language) => new Option(language === AUTO ? "Auto" : named(language), language)));
+      pick.value = locked() ?? AUTO;
     },
     locked,
   };
@@ -435,7 +417,7 @@ async function main(): Promise<void> {
       if (msg.item === true && typeof msg.seq === "number") return add(msg, true);
       if (msg.t === "voice") {
         ready = msg.ready === true;
-        if ("languages" in msg) language.offer(msg.languages);
+        if ("hears" in msg) language.offer(msg.hears);
         if (!topic && typeof msg.topic === "number") open(msg.topic);
         if (state === "connecting" || state === "off" || (state === "idle" && !ready)) rest();
       } else if (msg.t === "history") history(msg);

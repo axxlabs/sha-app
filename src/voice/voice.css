@@ -10,14 +10,16 @@
 :root {
   --t-now: clamp(30px, min(5.4vw, 9vh), 72px); --t-show: clamp(20px, min(2.5vw, 6vh), 32px); --t-past: clamp(19px, min(2vw, 5vh), 26px);
   --t-state: clamp(20px, min(2.6vw, 6vh), 34px); --t-small: clamp(15px, 1.4vw, 18px); --pad: clamp(24px, 3.4vw, 48px);
-  --m-calm: 420ms;
+  --m-calm: 420ms; --room: var(--soft);
 }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { --room: color-mix(in srgb, var(--soft) 35%, var(--bg)); } }
+:root[data-mode="dark"] { --room: color-mix(in srgb, var(--soft) 35%, var(--bg)); }
 @media (orientation: portrait) {
   :root { --t-now: clamp(30px, 8.5vw, 72px); --t-show: clamp(20px, 3.4vw, 32px); --t-past: clamp(19px, 2.8vw, 26px);
     --t-state: clamp(20px, 3.6vw, 34px); --t-small: clamp(15px, 2vw, 18px); }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overscroll-behavior: none; background: var(--soft); color: var(--ink);
+html, body { margin: 0; height: 100%; overscroll-behavior: none; background: var(--room); color: var(--ink);
   font: 18px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   letter-spacing: -0.01em; -webkit-text-size-adjust: 100%; }
 button { font: inherit; color: inherit; letter-spacing: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
@@ -26,7 +28,7 @@ svg { flex: none; display: block; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-#voice { position: relative; height: 100%; display: grid; grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr); background: var(--soft); transition: background .3s var(--m-ease); }
+#voice { position: relative; height: 100%; display: grid; grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr); background: var(--room); transition: background .3s var(--m-ease); }
 #voice[data-state="listening"], #voice[data-state="transcribing"] { background: var(--accent-soft); }
 #voice.alone { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 #voice.alone .screen { display: none; }
@@ -43,14 +45,16 @@ header { flex: none; display: flex; align-items: center; height: 60px; margin: 0
 
 .menu { position: absolute; z-index: 1; top: calc(env(safe-area-inset-top) + 58px); right: calc(var(--pad) - 8px); max-width: calc(100% - 2 * (var(--pad) - 8px));
   max-height: calc(100% - env(safe-area-inset-top) - 66px); overflow-y: auto; padding: 0 12px 0 16px; border-radius: 20px; background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, .12); font-size: 16px; cursor: auto; }
+  box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 100vmax rgba(0, 0, 0, .4); font-size: 16px; cursor: auto; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; white-space: nowrap; }
 .setting + .setting { border-top: 1px solid var(--line); }
 .type { width: 100%; min-height: 68px; font-weight: 600; }
-.picks { display: flex; flex-wrap: wrap; gap: 6px; }
-.pick { height: 48px; padding: 0 18px; border-radius: 24px; background: var(--fill); font-weight: 600; }
-.pick[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.setting small { flex-basis: 100%; font-size: 14px; color: var(--muted); letter-spacing: 0; white-space: normal; }
+.pick { appearance: none; -webkit-appearance: none; height: 48px; max-width: 100%; padding: 0 40px 0 18px; border: 0; border-radius: 24px; font: inherit; font-weight: 600;
+  letter-spacing: inherit; color: inherit; cursor: pointer; background: var(--fill); }
+.choice { position: relative; display: inline-flex; max-width: 100%; }
+.choice::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.pick option { background: var(--bg); color: var(--ink); font-weight: 400; }
 .pace { display: flex; align-items: center; gap: 4px; }
 .pace output { min-width: 2.6em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pace button { width: 48px; height: 48px; border-radius: 50%; background: var(--fill); text-align: center; font-size: 22px; line-height: 1; }
