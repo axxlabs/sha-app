@@ -660,6 +660,7 @@ export interface Events {
   connections(accounts: { email: string; services: string[] }[]): void; // every connected account, what each was given
   connect?(r: { url?: string; email?: string; error?: string }): void; // Connect's sign-in link, the address connected, or why not
   model(m: ModelListing): void;
+  voice?(ready: boolean): void; // sha can hear and speak now: the way into the voice page shows
   trace(seq: number, events: TraceEvent[]): void;
   step(task: string, event: TraceEvent): void; // a request's record as it happens
   fullResult?(part: FullResultPart): void;
@@ -924,6 +925,9 @@ export class Client {
       }
       case "model":
         this.on.model(modelChoices(msg));
+        break;
+      case "voice":
+        this.on.voice?.(msg.ready === true);
         break;
       case "seen":
         if (typeof msg.topic === "number" && typeof msg.seq === "number") this.on.seen?.(msg.topic, msg.seq);

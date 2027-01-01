@@ -107,6 +107,8 @@ export const ICONS = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-4-8 8"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
+  voice: '<path d="M4 10v4"/><path d="M8 6v12"/><path d="M12 3v18"/><path d="M16 7v10"/><path d="M20 10v4"/>',
   back: '<path d="M15 6l-6 6 6 6"/>', // the page's title: back to the list; the Browser panel's Back
   forward: '<path d="M9 6l6 6-6 6"/>',
   unlinked: '<path d="M18.8 12.3l1.7-1.7a5 5 0 00-7.1-7.1l-1.7 1.7M5.2 11.7l-1.7 1.7a5 5 0 007.1 7.1l1.7-1.7M8 2v3M2 8h3M16 19v3M19 16h3"/>',

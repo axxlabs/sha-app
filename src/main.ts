@@ -286,6 +286,12 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   // One menu button, top right at each width: Filter, Browser, Security, Prompt, Memory, Feedback, Settings.
   // Feedback only while the gateway takes problem reports, which each sync says.
   const topMenu = makeTopMenu();
+  const voiceBtn = h("button", { class: "menu-btn", type: "button", "aria-label": "Voice", hidden: "" }, icon(ICONS.voice));
+  tip(voiceBtn, "Talk with sha, hands-free.", { press: true });
+  voiceBtn.onclick = () => {
+    localStorage.setItem("sha-voice", JSON.stringify({ ...JSON.parse(localStorage.getItem("sha-voice") ?? "{}"), mode: true }));
+    void client.halt().then(() => location.assign("/voice.html"));
+  };
   const { filter: filterItem, browser: browserBtn, security: securityBtn, prompt: promptBtn, memory: memoryBtn, feedback: feedbackBtn, settings: settingsBtn } = topMenu;
   // The open topic's title is the page's title: a press goes back to the list. A dot on it while a
   // different topic needs input or has something new.
@@ -488,7 +494,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   let searchId = 0; // only the answer to what's typed now counts
   let searchTimer = 0;
   app.replaceChildren(
-    h("header", { class: "top" }, statusBox, pageHead, h("div", { class: "right" }, topMenu.button), topMenu.list),
+    h("header", { class: "top" }, statusBox, pageHead, h("div", { class: "right" }, voiceBtn, topMenu.button), topMenu.list),
     filterBar,
     installHint,
     banner,
@@ -611,6 +617,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   function node(it: Item): HTMLElement | null {
     if (it.t === "msg" && it.role === "me") {
       const el = h("div", { class: "me" }, String(it.text ?? ""));
+      if (it.voice === true) el.prepend(h("span", { class: "spoken", role: "img", "aria-label": "Spoken" }, icon(ICONS.mic)));
       const img = it.image as { mime?: string; b64?: string } | undefined;
       if (isImage(img)) el.prepend(h("img", { class: "photo", alt: "Your photo", src: `data:${img.mime};base64,${img.b64}` }));
       return el;
@@ -846,6 +853,9 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     },
     model(m) {
       settingsUi?.showModel(m);
+    },
+    voice(ready) {
+      voiceBtn.hidden = !ready;
     },
     trace(seq, events) {
       records?.trace(seq, events);

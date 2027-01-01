@@ -14,10 +14,11 @@
 </head>
 <body>
 <main id="voice" data-state="connecting">
-<header><a class="close" href="/" aria-label="Close">×</a><button class="pace" type="button" aria-label="Silence before sending" aria-expanded="false"></button></header>
+<header><a class="close" href="/" aria-label="Close">×</a><button class="title" type="button" aria-haspopup="listbox" aria-expanded="false"></button><button class="pace" type="button" aria-label="Silence before sending" aria-expanded="false"></button></header>
 <div class="pace-menu" hidden><span>Silence before sending</span><span class="pace-row"><button type="button" class="less" aria-label="Less">−</button><output></output><button type="button" class="more" aria-label="More">+</button></span></div>
-<div class="talk"><p class="said"></p><p class="answer"></p></div>
-<p class="state" role="status">Connecting…</p>
+<div class="topics" role="listbox" aria-label="Topics" hidden></div>
+<div class="talk"><div class="past"></div><p class="said"></p></div>
+<footer><p class="state" role="status">Connecting…</p><button class="stop" type="button" hidden>Stop</button></footer>
 </main>
 <script type="module" src="/src/voice/main.ts"></script>
 </body>

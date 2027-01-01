@@ -1,4 +1,7 @@
 try {
+  if (JSON.parse(localStorage.getItem("sha-voice") ?? "{}").mode === true && /^\/(index\.html)?$/.test(location.pathname) && !location.hash.startsWith("#pair=")) location.replace("/voice.html");
+} catch {}
+try {
   const look = JSON.parse(localStorage.getItem("sha-look") ?? "{}");
   const root = document.documentElement;
   if (look.appearance === "light" || look.appearance === "dark") root.dataset.mode = look.appearance;

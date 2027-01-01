@@ -33,6 +33,23 @@ export class Speaker {
     source.start(start);
   }
 
+  chime(notes: number[]): void {
+    const audio = this.audio;
+    if (!audio) return;
+    notes.forEach((pitch, i) => {
+      const tone = audio.createOscillator();
+      const level = audio.createGain();
+      const start = audio.currentTime + i * 0.12;
+      tone.frequency.value = pitch;
+      level.gain.setValueAtTime(0.0001, start);
+      level.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+      level.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+      tone.connect(level).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.12);
+    });
+  }
+
   private quiet(): void {
     const told = this.whenQuiet;
     this.whenQuiet = null;

@@ -99,7 +99,8 @@ header {
   margin: 0 -20px;
 }
 .close,
-.pace {
+.pace,
+.title {
   min-width: 64px;
   height: 64px;
   display: grid;
@@ -112,26 +113,41 @@ header {
   border: 0;
   cursor: pointer;
 }
-.pace {
+.pace,
+.title {
   font-size: 18px;
   padding: 0 20px;
 }
-.pace-menu {
+.title {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 22px;
+}
+.pace-menu,
+.topics {
   position: absolute;
-  right: 16px;
   top: calc(max(var(--edge), env(safe-area-inset-top)) + 64px);
   z-index: 1;
-  display: grid;
-  gap: 8px;
-  padding: 16px 20px;
-  font-size: 18px;
-  color: var(--muted);
   background: var(--paper);
   border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
   border-radius: 14px;
   cursor: default;
 }
-.pace-menu[hidden] {
+.pace-menu {
+  right: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  font-size: 18px;
+  color: var(--muted);
+}
+.pace-menu[hidden],
+.topics[hidden] {
   display: none;
 }
 .pace-row {
@@ -156,41 +172,182 @@ header {
   color: var(--muted);
   opacity: 0.4;
 }
+.topics {
+  left: 16px;
+  right: 16px;
+  bottom: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+}
+.topics button {
+  flex: none;
+  min-height: 64px;
+  padding: 8px 24px;
+  text-align: left;
+  font: inherit;
+  font-size: 0.8em;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.topics button.here {
+  color: var(--ink);
+  font-weight: 600;
+}
 .talk {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 0.6em;
 }
-.talk p {
+.past {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  margin-top: auto;
+}
+.past > div,
+.said {
   margin: 0;
   max-width: 24ch;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
+.me,
 .said {
   color: var(--muted);
+  white-space: pre-wrap;
 }
-.said:empty,
-.answer:empty {
+.said:empty {
   display: none;
 }
-#voice[data-state="listening"] .answer,
-#voice[data-state="transcribing"] .answer {
-  display: none;
+.sha > :first-child {
+  margin-top: 0;
+}
+.sha > :last-child {
+  margin-bottom: 0;
+}
+.sha p,
+.sha ul,
+.sha ol {
+  margin: 0.4em 0;
+}
+.sha ul,
+.sha ol {
+  padding-left: 1.1em;
+}
+.sha table {
+  font-size: 0.6em;
+  border-collapse: collapse;
+}
+.sha td,
+.sha th {
+  padding: 0.2em 0.5em;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  text-align: left;
+}
+.sha code,
+.sha pre {
+  font-size: 0.7em;
+  white-space: pre-wrap;
+}
+.sha a {
+  color: inherit;
 }
 #voice[data-state="listening"] .said {
   color: var(--ink);
 }
-.state {
-  flex: none;
-  margin: 0.8em 0 0;
-  font-size: 0.5em;
-  min-height: 1.25em;
+.card {
+  margin: 0;
+  padding: 0.7em 0.8em;
+  border: 3px solid var(--bad);
+  border-radius: 18px;
+  cursor: default;
+}
+.card h2 {
+  margin: 0 0 0.3em;
+  font-size: 1em;
+  font-weight: 600;
+}
+.card .why {
+  margin: 0 0 0.5em;
+  font-size: 0.6em;
   color: var(--muted);
+}
+.card dl {
+  margin: 0 0 0.7em;
+  font-size: 0.7em;
+}
+.card dt {
+  font-size: 0.75em;
+  color: var(--muted);
+}
+.card dd {
+  margin: 0 0 0.4em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.answers button {
+  flex: 1 1 auto;
+  min-height: 72px;
+  padding: 0 24px;
+  font: inherit;
+  font-size: 0.8em;
+  color: var(--ink);
+  background: none;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.answers button.first {
+  color: var(--paper);
+  background: var(--ink);
+}
+.answers button:disabled {
+  opacity: 0.4;
+}
+#voice[data-state="card"]::after {
+  border-width: var(--edge);
+  border-color: var(--bad);
+}
+footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  margin-top: 0.4em;
+}
+.state {
+  margin: 0;
+  font-size: 0.5em;
+  color: var(--muted);
+}
+.stop {
+  flex: none;
+  min-width: 96px;
+  height: 64px;
+  font: inherit;
+  font-size: 20px;
+  color: var(--ink);
+  background: none;
+  border: 2px solid var(--muted);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.stop[hidden] {
+  display: none;
 }
 #voice[data-state="error"] .state,
 #voice[data-state="off"] .state {
