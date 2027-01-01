@@ -26,6 +26,8 @@ const shown = find(".shown");
 const cardBox = find(".cards");
 const menu = find(".menu");
 const stop = find<HTMLButtonElement>(".stop");
+const typing = find<HTMLFormElement>(".typing");
+const field = find<HTMLInputElement>(".typing input");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const WORDS: Record<State, Words> = {
@@ -48,6 +50,7 @@ const ERRORS: Record<string, Words> = {
   empty: ["Nothing heard.", "Tap to talk"],
   failed: ["That didn't work.", "Tap to talk again."],
   microphone: ["The microphone is blocked for this page."],
+  voice_topic: ["Typing needs a newer sha."],
   offline: ["Computer offline."],
 };
 const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196], shown: [1175] };
@@ -85,6 +88,7 @@ const KEPT = "sha-voice";
 interface Kept {
   mode?: boolean;
   silence?: number;
+  language?: string;
 }
 
 function kept(): Kept {
@@ -121,6 +125,45 @@ function paceMenu(): () => number {
   };
   draw();
   return () => silence;
+}
+
+const AUTO = "";
+const NAMES = new Intl.DisplayNames(["en"], { type: "language" });
+const named = (language: string) => NAMES.of(language) ?? language;
+
+function languageMenu(): { offer: (languages: unknown) => void; locked: () => string | undefined } {
+  const setting = find(".spoken");
+  const picks = find(".picks");
+  const note = setting.querySelector("small") as HTMLElement;
+  let offered: string[] = [];
+  const locked = () => offered.find((language) => language === kept().language);
+  const draw = () => {
+    const now = locked() ?? AUTO;
+    note.hidden = now === AUTO;
+    for (const pick of picks.children) pick.setAttribute("aria-pressed", String((pick as HTMLElement).dataset.language === now));
+  };
+  picks.onclick = (e) => {
+    const pick = (e.target as Element).closest<HTMLElement>(".pick");
+    if (!pick) return;
+    keep({ language: pick.dataset.language });
+    draw();
+  };
+  return {
+    offer: (languages) => {
+      offered = Array.isArray(languages) ? languages.filter((language) => typeof language === "string" && language) : [];
+      setting.hidden = !offered.length;
+      picks.replaceChildren(
+        ...[AUTO, ...offered].map((language) => {
+          const pick = el("button", "pick", language === AUTO ? "Auto" : named(language)) as HTMLButtonElement;
+          pick.type = "button";
+          pick.dataset.language = language;
+          return pick;
+        }),
+      );
+      draw();
+    },
+    locked,
+  };
 }
 
 function pills(block: HTMLElement): HTMLElement {
@@ -185,6 +228,7 @@ async function main(): Promise<void> {
   stayAwake();
 
   const silence = paceMenu();
+  const language = languageMenu();
   const speaker = new Speaker();
   loud.speaking = () => speaker.level();
   let ready = false;
@@ -274,7 +318,7 @@ async function main(): Promise<void> {
       if (it.role === "me" && it.voice === true) said.textContent = "";
       if (live && it.role === "sha" && state !== "listening" && state !== "transcribing" && !cards.size) {
         spoken = parts.say ? it.seq : 0;
-        if (parts.say) void link.send({ t: "speak", seq: it.seq });
+        if (parts.say) void link.send({ t: "speak", seq: it.seq, language: language.locked() });
         else speaker.chime(CHIMES.shown);
         rest();
       }
@@ -313,7 +357,7 @@ async function main(): Promise<void> {
     let n = 0;
     said.textContent = "";
     show("listening");
-    if (!(await link.send({ t: "listen", id, silence: silence() }))) return fail(ERRORS.offline);
+    if (!(await link.send({ t: "listen", id, silence: silence(), language: language.locked() }))) return fail(ERRORS.offline);
     speaker.chime(CHIMES.listening);
     const opening = (mic = openMic((pcm) => void (utterance === id && link.send({ t: "audio", id, n: n++, pcm: b64e(pcm) }))));
     try {
@@ -335,15 +379,21 @@ async function main(): Promise<void> {
     void link.send({ t: "listen_end", id });
   }
 
-  async function pick(text: string): Promise<void> {
-    for (const row of shown.querySelectorAll("button")) row.disabled = true;
-    quiet();
+  function drop(): void {
     if (utterance) void link.send({ t: "listen_cancel", id: utterance });
     utterance = said.textContent = "";
     void closeMic();
-    if (!(await link.send({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, reply: true }))) return fail(ERRORS.offline);
-    speaker.chime(CHIMES.sent);
-    show("waiting");
+  }
+
+  async function post(text: string, how: { reply: true } | { typed: true }): Promise<boolean> {
+    for (const row of shown.querySelectorAll("button")) row.disabled = true;
+    quiet();
+    drop();
+    const sent = await link.send({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, ...how });
+    if (!sent) fail(ERRORS.offline);
+    else speaker.chime(CHIMES.sent);
+    if (sent) show("waiting");
+    return sent;
   }
 
   function heard(msg: Message): void {
@@ -369,7 +419,7 @@ async function main(): Promise<void> {
     }
     if (msg.last !== true) return;
     if (msg.why === "no_voice") speaker.chime(CHIMES.error);
-    if (msg.why === "no_voice") return show("idle", [`No voice for ${new Intl.DisplayNames(["en"], { type: "language" }).of(String(msg.lang)) ?? msg.lang}.`, "Tap to talk"]);
+    if (msg.why === "no_voice") return show("idle", [`No voice for ${named(String(msg.lang))}.`, "Tap to talk"]);
     speaker.ended(() => state === "speaking" && rest());
     if (state !== "speaking") rest();
   }
@@ -385,6 +435,7 @@ async function main(): Promise<void> {
       if (msg.item === true && typeof msg.seq === "number") return add(msg, true);
       if (msg.t === "voice") {
         ready = msg.ready === true;
+        if ("languages" in msg) language.offer(msg.languages);
         if (!topic && typeof msg.topic === "number") open(msg.topic);
         if (state === "connecting" || state === "off" || (state === "idle" && !ready)) rest();
       } else if (msg.t === "history") history(msg);
@@ -417,11 +468,31 @@ async function main(): Promise<void> {
   stop.onclick = () => void link.send({ t: "stop", topic });
   shown.onclick = (e) => {
     const row = (e.target as Element).closest<HTMLButtonElement>("button[data-say]");
-    if (row) void pick(row.dataset.say ?? "");
+    if (row) void post(row.dataset.say ?? "", { reply: true });
+  };
+  find<HTMLButtonElement>(".type").onclick = () => {
+    find<HTMLButtonElement>("header .more").click();
+    typing.hidden = false;
+    field.focus();
+  };
+  find<HTMLButtonElement>(".shut").onclick = () => (typing.hidden = true);
+  field.onkeydown = (e) => {
+    if (e.key === "Escape") typing.hidden = true;
+  };
+  field.onfocus = () => {
+    if (state !== "listening") return;
+    drop();
+    rest();
+  };
+  typing.onsubmit = async (e) => {
+    e.preventDefault();
+    const text = field.value.trim();
+    if (text && topic && (await post(text, { typed: true }))) field.value = "";
   };
   find(".voice").onclick = (e) => {
-    if ((e.target as Element).closest("header, .menu, .stop")) return;
+    if ((e.target as Element).closest("header, .menu, .foot > *")) return;
     menu.hidden = true;
+    field.blur();
     if (state === "listening") void send();
     else if (state === "idle" || state === "waiting" || state === "speaking" || state === "card" || (state === "error" && link.computer && ready)) void listen();
   };
