@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 Axxlabs Limited */
 @import "../look.css";
 /* Two rooms. The voice side holds the state and the words of the present turn, and is the place to tap. The screen
-   side holds what is read or touched: the rows of the newest answer, the card, the earlier messages, the topics.
+   side holds what is touched: the text part of the newest answer, or the card. With neither, the voice side is alone.
    Side by side on a page wider than tall; on a page taller than wide the voice side is above, where the state is
    read from far, and the screen side below, where the thumbs are. One bar at the edge of the voice side moves with
    the state: whole and as thick as the voice is loud while listening, a part that travels while working, a part as
@@ -81,8 +81,8 @@ header { flex: none; display: flex; align-items: center; height: 60px; margin: 0
 @keyframes along { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
 @keyframes down { from { transform: translateY(-100%); } to { transform: translateY(334%); } }
 
-.words { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+.words { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 10px;
+  -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); }
 .words::before, .words::after { content: ""; flex: 1 0 18px; }
 .words::-webkit-scrollbar { display: none; }
 .you { font-size: var(--t-past); line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
@@ -94,7 +94,10 @@ header { flex: none; display: flex; align-items: center; height: 60px; margin: 0
 .now > * { margin: 0; font-size: inherit; font-weight: inherit; }
 .now > * + * { margin-top: .5em; }
 .now a { color: inherit; text-underline-offset: 3px; }
-.now pre, .now code { font-size: .6em; white-space: pre-wrap; }
+.now pre, .now code { font-size: max(.6em, var(--t-small)); font-weight: 400; white-space: pre-wrap; }
+.now :is(ul, ol) { padding-left: 1.2em; }
+.now li > p { margin: 0; }
+.now table { font-weight: 400; letter-spacing: -0.01em; text-wrap: wrap; }
 .you:empty, .now:empty, .said:empty, .words:has(.said:not(:empty)) > :not(.said),
 #voice:is([data-state="listening"], [data-state="transcribing"]) .words > :not(.said) { display: none; }
 #voice[data-state="listening"] .said { display: block; color: var(--ink); }
@@ -105,14 +108,12 @@ header { flex: none; display: flex; align-items: center; height: 60px; margin: 0
 .voice:has(.stop:not([hidden])) .words { margin-bottom: 60px; }
 
 /* ---- The screen side */
-.screen { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg);
+.screen { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg);
   padding: 14px var(--pad) max(20px, env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
-.label { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 28px; margin-bottom: 6px;
-  font-size: var(--t-small); font-weight: 600; color: var(--muted); }
-.turn { margin: -10px 0 -10px auto; padding: 10px 0 10px 16px; font-weight: 600; white-space: nowrap; }
-@media (hover: hover) { .turn:hover { color: var(--ink); } }
+.label { flex: none; margin-bottom: 6px; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+.label:empty { display: none; }
 .screen > div { display: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; animation: rise var(--m-calm) var(--m-ease); }
-.screen[data-shows="rows"] .shown, .screen[data-shows="card"] .cards, .screen[data-shows="earlier"] .earlier { display: block; }
+.screen[data-shows="rows"] .shown, .screen[data-shows="card"] .cards { display: block; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
 .rows { list-style: none; }
@@ -142,11 +143,11 @@ button.row:disabled { opacity: .5; cursor: default; }
 .shown > :is(ul, ol):not(.rows) > li + li { border-top: 1px solid var(--line); }
 .shown li :is(ul, ol) { padding-left: 1.2em; font-size: var(--t-past); color: var(--muted); }
 .shown li > p { margin: 0; }
-.shown table, .past table { width: 100%; border-collapse: collapse; font-size: var(--t-past); line-height: 1.3; overflow-wrap: normal; }
-.shown :is(th, td):last-child, .past :is(th, td):last-child { padding-right: 0; }
-.shown th, .past th { text-align: left; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
-.shown :is(th, td), .past :is(th, td) { padding: .55em 1em .55em 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.shown tr:last-child td, .past tr:last-child td { border-bottom: 0; }
+.shown table, .now table { width: 100%; border-collapse: collapse; font-size: var(--t-past); line-height: 1.3; overflow-wrap: normal; }
+.shown :is(th, td):last-child, .now :is(th, td):last-child { padding-right: 0; }
+.shown th, .now th { text-align: left; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+.shown :is(th, td), .now :is(th, td) { padding: .55em 1em .55em 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.shown tr:last-child td, .now tr:last-child td { border-bottom: 0; }
 
 .card + .card { margin-top: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
 .card h2 { font-size: calc(var(--t-now) * .74); line-height: 1.16; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -160,17 +161,7 @@ button.row:disabled { opacity: .5; cursor: default; }
 .answers .first { background: var(--accent); color: var(--on-accent); }
 .answers button:disabled { opacity: .5; cursor: default; }
 
-.screen .earlier { flex: 1; }
-.earlier { -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
-.past { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-.past > * { font-size: var(--t-past); line-height: 1.3; overflow-wrap: anywhere; }
-.past .me { margin-top: 12px; color: var(--muted); }
-.past .present { display: none; }
-.past .sha > * { margin: 0; font-size: inherit; }
-.past .sha > * + * { margin-top: .4em; }
-.past :is(ul, ol) { padding-left: 1.3em; }
-.past pre, .past code { font-size: .8em; white-space: pre-wrap; }
-.past a, .shown a { color: inherit; text-underline-offset: 3px; }
+.shown a { color: inherit; text-underline-offset: 3px; }
 
 @media (orientation: landscape) {
   #voice { grid-template: minmax(0, 1fr) / minmax(0, 44fr) minmax(0, 56fr); }
@@ -182,8 +173,7 @@ button.row:disabled { opacity: .5; cursor: default; }
   #voice[data-state="speaking"] .voice::before { width: 8px; height: 100%; transform: scaleY(calc(.1 + .9 * var(--level, .4))); }
   .state { margin-top: clamp(0px, 3vh, 24px); }
   .stop { bottom: clamp(16px, 4.5vh, 36px); }
-  .screen { box-shadow: -1px 0 0 var(--line); padding: clamp(56px, 9.5vh, 76px) var(--pad) clamp(16px, 4.5vh, 36px); }
-  .label { position: absolute; top: clamp(14px, 3vh, 24px); left: var(--pad); right: var(--pad); }
+  .screen { box-shadow: -1px 0 0 var(--line); padding: clamp(16px, 4.5vh, 36px) var(--pad); }
   .card { max-width: 560px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {

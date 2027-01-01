@@ -9,7 +9,6 @@ import { type Mic, openMic } from "./mic";
 import { Speaker } from "./speaker";
 
 type State = "connecting" | "off" | "idle" | "listening" | "transcribing" | "waiting" | "speaking" | "card" | "error";
-type Shows = "earlier" | "rows" | "card";
 type Words = [word: string, hint?: string];
 
 const root = document.getElementById("voice") as HTMLElement;
@@ -21,12 +20,10 @@ const you = find(".you");
 const now = find(".now");
 const said = find(".said");
 const screen = find(".screen");
-const what = find(".what");
-const turn = find<HTMLButtonElement>(".turn");
+const words = find(".words");
+const label = find(".label");
 const shown = find(".shown");
 const cardBox = find(".cards");
-const earlier = find(".earlier");
-const past = find(".past");
 const menu = find(".menu");
 const stop = find<HTMLButtonElement>(".stop");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -55,8 +52,7 @@ const ERRORS: Record<string, Words> = {
 };
 const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196], shown: [1175] };
 const ALL = Number.MAX_SAFE_INTEGER;
-const PAGE = 50;
-const NEAR = 400;
+const NEWEST = 50;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
 
 let state: State = "connecting";
@@ -193,13 +189,9 @@ async function main(): Promise<void> {
   loud.speaking = () => speaker.level();
   let ready = false;
   let topic = 0;
-  let oldest = ALL;
-  let older = false;
-  let asked = false;
   let utterance = "";
   let mic: Promise<Mic> | null = null;
   let spoken = 0;
-  let lookingBack = false;
   const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
   const cards = new Map<string, HTMLElement>();
   const answered = new Set<string>();
@@ -212,27 +204,19 @@ async function main(): Promise<void> {
     speaker.chime(CHIMES.error);
     show("error", words);
   };
-  const toEnd = () => (earlier.scrollTop = earlier.scrollHeight);
-  const away = () => earlier.scrollHeight - earlier.scrollTop - earlier.clientHeight > earlier.clientHeight / 2;
 
   function lay(): void {
-    const shows: Shows = lookingBack ? "earlier" : cards.size ? "card" : shown.childElementCount ? "rows" : "earlier";
-    const back = shows === "earlier" && (lookingBack || away());
+    const shows = cards.size ? "card" : shown.childElementCount ? "rows" : "";
     screen.dataset.shows = shows;
-    root.classList.toggle("alone", shows === "earlier" && !past.querySelector(":scope > :not(.present)"));
-    what.textContent = { earlier: "Earlier", card: "", rows: shown.querySelector("button") ? "Tap one" : "" }[shows];
-    turn.textContent = back ? "Back to now ↓" : shows === "rows" || shows === "card" ? "Earlier ↑" : "";
-    turn.hidden = !turn.textContent;
-    if (shows === "earlier" && !back) toEnd();
-    if (shows === "earlier") older_();
+    root.classList.toggle("alone", !shows);
+    label.textContent = shows === "rows" && shown.querySelector("button") ? "Tap one" : "";
   }
 
   function present(): void {
     const last = Math.max(0, ...messages.keys());
     const answer = messages.get(last);
     const question = Math.max(0, ...[...messages.keys()].filter((seq) => seq < last && messages.get(seq)!.mine));
-    for (const node of past.querySelectorAll(".present")) node.classList.remove("present");
-    for (const seq of answer?.mine ? [last] : [last, question]) past.querySelector(`[data-seq="${seq}"]`)?.classList.add("present");
+    for (const seq of messages.keys()) if (seq < question) messages.delete(seq);
     you.textContent = answer?.mine ? "" : (messages.get(question)?.say ?? "");
     now.classList.toggle("mine", answer?.mine === true);
     const length = answer?.say.length ?? 0;
@@ -241,6 +225,7 @@ async function main(): Promise<void> {
     if (answer?.mine) now.textContent = answer.say;
     else now.innerHTML = render(answer?.say ?? "");
     shown.replaceChildren(...textPart(answer?.mine ? "" : (answer?.shown ?? "")));
+    words.scrollTop = shown.scrollTop = 0;
     lay();
   }
 
@@ -263,11 +248,6 @@ async function main(): Promise<void> {
     return box;
   }
 
-  function place(box: HTMLElement, seq: number, node: HTMLElement): void {
-    node.dataset.seq = String(seq);
-    box.insertBefore(node, ([...box.children] as HTMLElement[]).find((other) => Number(other.dataset.seq) > seq) ?? null);
-  }
-
   function add(it: Message, live: boolean): void {
     if (it.topic !== topic || typeof it.seq !== "number") return;
     if (it.t === "approval_state") {
@@ -281,19 +261,16 @@ async function main(): Promise<void> {
     if (it.t === "approval") {
       const node = card(it);
       cards.set(String(it.id), node);
-      place(cardBox, it.seq, node);
+      node.dataset.seq = String(it.seq);
+      cardBox.insertBefore(node, ([...cardBox.children] as HTMLElement[]).find((other) => Number(other.dataset.seq) > it.seq) ?? null);
       if (live && state !== "listening" && state !== "transcribing") {
         speaker.stop();
         speaker.chime(CHIMES.card);
         show("card");
       }
     } else if (it.t === "msg" && typeof it.text === "string" && it.text.trim()) {
-      const node = el("div", it.role === "me" ? "me" : "sha");
-      if (it.role === "me") node.textContent = it.text;
-      else node.innerHTML = render(it.text);
       const parts = voiceParts(it);
       messages.set(it.seq, { mine: it.role === "me", ...parts });
-      place(past, it.seq, node);
       if (it.role === "me" && it.voice === true) said.textContent = "";
       if (live && it.role === "sha" && state !== "listening" && state !== "transcribing" && !cards.size) {
         spoken = parts.say ? it.seq : 0;
@@ -302,45 +279,19 @@ async function main(): Promise<void> {
         rest();
       }
     } else return;
-    if (!live) return;
-    lookingBack = false;
-    present();
+    if (live) present();
   }
 
   function history(msg: Message): void {
     if (msg.topic !== topic || !Array.isArray(msg.items)) return;
-    const first = oldest === ALL;
-    const height = earlier.scrollHeight;
-    for (const it of msg.items) {
-      add(it, false);
-      if (typeof it.seq === "number") oldest = Math.min(oldest, it.seq);
-    }
-    older = msg.more === true;
-    asked = false;
+    for (const it of msg.items) add(it, false);
     present();
-    if (first) toEnd();
-    else earlier.scrollTop += earlier.scrollHeight - height;
-    if (first && state === "idle" && cards.size) rest();
-  }
-
-  function older_(): void {
-    if (!older || asked || earlier.scrollTop > NEAR) return;
-    asked = true;
-    void link.send({ t: "history_request", topic, before: oldest, limit: PAGE });
+    if (state === "idle" && cards.size) rest();
   }
 
   function open(n: number): void {
     topic = n;
-    oldest = ALL;
-    older = asked = lookingBack = false;
-    messages.clear();
-    cards.clear();
-    answered.clear();
-    past.replaceChildren();
-    cardBox.replaceChildren();
-    said.textContent = "";
-    present();
-    void link.send({ t: "history_request", topic: n, before: ALL, limit: PAGE });
+    void link.send({ t: "history_request", topic: n, before: ALL, limit: NEWEST });
   }
 
   async function closeMic(): Promise<void> {
@@ -361,9 +312,7 @@ async function main(): Promise<void> {
     const id = (utterance = b64e(randomBytes(9)).replace(/[+/=]/g, "x"));
     let n = 0;
     said.textContent = "";
-    lookingBack = false;
     show("listening");
-    lay();
     if (!(await link.send({ t: "listen", id, silence: silence() }))) return fail(ERRORS.offline);
     speaker.chime(CHIMES.listening);
     const opening = (mic = openMic((pcm) => void (utterance === id && link.send({ t: "audio", id, n: n++, pcm: b64e(pcm) }))));
@@ -466,15 +415,6 @@ async function main(): Promise<void> {
       .then(() => location.assign("/"));
   };
   stop.onclick = () => void link.send({ t: "stop", topic });
-  turn.onclick = () => {
-    lookingBack = screen.dataset.shows !== "earlier";
-    lay();
-    toEnd();
-  };
-  earlier.onscroll = () => {
-    older_();
-    if (turn.hidden === away()) lay();
-  };
   shown.onclick = (e) => {
     const row = (e.target as Element).closest<HTMLButtonElement>("button[data-say]");
     if (row) void pick(row.dataset.say ?? "");
