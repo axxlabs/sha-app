@@ -197,7 +197,7 @@ async function main(): Promise<void> {
       else node.innerHTML = render(it.text);
       place(it.seq, node);
       if (it.role === "me" && it.voice === true) said.textContent = "";
-      if (live && it.role === "sha" && state !== "listening" && state !== "transcribing") {
+      if (live && it.role === "sha" && state !== "listening" && state !== "transcribing" && !cards.size) {
         spoken = it.seq;
         void link.send({ t: "speak", seq: it.seq });
         rest();
