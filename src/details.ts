@@ -94,10 +94,11 @@ function fullRef(raw: unknown): FullRef | null {
   return { topic: f.topic, id: f.id, chars: f.chars };
 }
 
-function resultBlock(e: TraceEvent, fulls: FullResults): HTMLElement | null {
-  const ref = fullRef(e.full);
+/** What the tool gave, with its download when it was cut. */
+function resultBlock(text: unknown, full: unknown, fulls: FullResults): HTMLElement | null {
+  const ref = fullRef(full);
   const kept = ref ? fulls.kept(ref) : undefined;
-  const d = block("Result", kept ?? e.result, false);
+  const d = block("Result", kept ?? text, false);
   if (!d || !ref || kept !== undefined) return d;
   const pre = d.querySelector("pre")!;
   const words = `Download content · ${ref.chars.toLocaleString()} characters`;
@@ -122,8 +123,33 @@ function resultBlock(e: TraceEvent, fulls: FullResults): HTMLElement | null {
   return d;
 }
 
-/** One record, drawn: its time and what it was, then what it said. */
-function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
+function modelMeta(e: TraceEvent): string {
+  const t = (e.timings ?? {}) as Record<string, number>;
+  return [
+    seconds(e.ms),
+    `${Number(e.prompt_tokens ?? 0).toLocaleString()} prompt tokens (${Number(e.cached_tokens ?? 0).toLocaleString()} cached)`,
+    t.prompt_ms !== undefined ? `read ${Number(t.prompt_n ?? 0).toLocaleString()} in ${seconds(t.prompt_ms)}` : "",
+    t.predicted_ms !== undefined ? `wrote ${Number(t.predicted_n ?? 0).toLocaleString()} in ${seconds(t.predicted_ms)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** A reader call: its model, its piece of the result when there are several, and the lines the computer left out. */
+function readerTitle(e: TraceEvent): string {
+  const of = Number(e.of ?? 1);
+  const left = Number(e.off_piece ?? 0);
+  return ["Reader", String(e.model ?? ""), of > 1 ? `${Number(e.piece ?? 1)} of ${of}` : "", left ? `${plural(left, "line")} left out` : ""].filter(Boolean).join(" · ");
+}
+
+/** A reader call below its tool call: what the reader wrote from the result. */
+function readerBlock(e: TraceEvent): HTMLElement {
+  const label = [readerTitle(e), seconds(e.ms)].filter(Boolean).join(" · ");
+  return block(label, e.text, false) ?? h("small", {}, `${label} · wrote nothing`);
+}
+
+/** One record, drawn: its time and what it was, then what it said. `readers`: the reader calls of a tool call. */
+function traceRow(e: TraceEvent, fulls: FullResults, readers: TraceEvent[] = []): HTMLElement {
   const at = traceTime(e.ts);
   const time = Number.isNaN(at) ? e.ts : new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const parts: (HTMLElement | null)[] = [];
@@ -132,20 +158,16 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
   if (e.kind === "model") {
     // `side`: a question of the computer's own at the end of the prompt (what to keep before a cut)
     title = `Model · ${String(e.model ?? "")}${e.side === "notes" ? " · asked what to keep" : ""}`;
-    const t = (e.timings ?? {}) as Record<string, number>;
-    meta = [
-      seconds(e.ms),
-      `${Number(e.prompt_tokens ?? 0).toLocaleString()} prompt tokens (${Number(e.cached_tokens ?? 0).toLocaleString()} cached)`,
-      t.prompt_ms !== undefined ? `read ${Number(t.prompt_n ?? 0).toLocaleString()} in ${seconds(t.prompt_ms)}` : "",
-      t.predicted_ms !== undefined ? `wrote ${Number(t.predicted_n ?? 0).toLocaleString()} in ${seconds(t.predicted_ms)}` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    meta = modelMeta(e);
     parts.push(block("Thinking", e.reasoning, false), block("Wrote", e.text));
     for (const c of Array.isArray(e.calls) ? (e.calls as { name?: string; args?: string }[]) : []) {
       const words = callWords(String(c.name ?? ""), c.args);
       parts.push(words ? block(words.label, words.text) : block(`Called ${String(c.name ?? "")}`, c.args || "{}"));
     }
+  } else if (e.kind === "reader") {
+    title = readerTitle(e);
+    meta = modelMeta(e);
+    parts.push(block("Wrote", e.text, false));
   } else if (e.kind === "prompt") {
     // What the model was given at the request's start: each part labelled, all collapsed, so
     // what was in view and what was cut can be seen.
@@ -162,10 +184,13 @@ function traceRow(e: TraceEvent, fulls: FullResults): HTMLElement {
     const named = toolTitle(String(e.name ?? ""), e.args);
     // A failed call as the chat's line has it: ✗ and "didn't work". `opened`: the address opened, when it isn't
     // the one the call gave (a link's ref, a bare address of a page shown with its query). `evidence`: what the
-    // tool compared when a check of its own failed.
+    // tool compared when a check of its own failed. `read`: a reading tool's own result, which the reader's calls
+    // turned into the report that the model got (`result`).
     title = `${e.error ? "\u2717 " : ""}${named ?? `Tool · ${String(e.name ?? "")}`}${e.error ? " · didn't work" : ""}`;
     const opened = typeof e.opened === "string" && e.opened ? block("Opened", e.opened) : null;
-    parts.push(named ? null : block("Arguments", e.args, false), opened, resultBlock(e, fulls), block("Evidence", e.evidence));
+    const report = typeof e.read === "string";
+    parts.push(named ? null : block("Arguments", e.args, false), opened, resultBlock(report ? e.read : e.result, e.full, fulls));
+    parts.push(...readers.map(readerBlock), report ? block("Report", e.result, false) : null, block("Evidence", e.evidence));
   } else if (e.kind === "check") {
     title = "Check";
     meta = `Sent the draft back: ${CHECKS[String(e.name)] ?? String(e.name)}`;
@@ -233,7 +258,14 @@ export function recordBody(fulls: FullResults): { el: HTMLElement; show(events: 
       const children = new Map<HTMLElement, HTMLElement[]>([[el, []]]);
       const own = new Map<HTMLElement, TraceEvent[]>();
       const counted = new Map<string, number>();
+      const readers = new Map<unknown, TraceEvent[]>();
+      for (const e of events) if (e.kind === "tool" && e.call) readers.set(e.call, []);
       for (const e of events) {
+        const ofCall = e.kind === "reader" ? readers.get(e.call) : undefined;
+        if (ofCall) {
+          ofCall.push(e);
+          continue;
+        }
         let where: HTMLElement = el;
         for (let item = itemOf(e); item; item = subOf(item.sub)) {
           const list = children.get(where)!;
@@ -253,7 +285,8 @@ export function recordBody(fulls: FullResults): { el: HTMLElement; show(events: 
           if (summary.textContent !== title) summary.textContent = title;
           where = group;
         }
-        children.get(where)!.push(made(rows, counted, JSON.stringify([e.ts, e.kind, e.name, e.text]), () => traceRow(e, fulls)));
+        const below = (e.kind === "tool" && readers.get(e.call)) || [];
+        children.get(where)!.push(made(rows, counted, JSON.stringify([e.ts, e.kind, e.name, e.text, e.call, e.piece]), () => traceRow(e, fulls, below)));
       }
       empty.textContent = loading ? "Loading…" : "Nothing kept for this run.";
       for (const [parent, list] of children) arrange(parent, parent === el ? (list.length ? list : [empty]) : [parent.firstElementChild!, ...list]);
@@ -277,7 +310,7 @@ function countWords(c: Counts): string {
   return [c.steps ? plural(c.steps, "step") : "", c.calls ? plural(c.calls, "call") : ""].filter(Boolean).join(" · ");
 }
 
-const same = (a: TraceEvent, b: TraceEvent) => a.ts === b.ts && a.kind === b.kind && a.name === b.name && a.text === b.text;
+const same = (a: TraceEvent, b: TraceEvent) => a.ts === b.ts && a.kind === b.kind && a.name === b.name && a.text === b.text && a.call === b.call && a.piece === b.piece;
 
 /** A run's row: "Full record", then the run's own steps and calls (an item's are under its call). */
 export function rowWords(c: Counts): string {
