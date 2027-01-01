@@ -1,31 +1,23 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* Copyright (C) 2026 Axxlabs Limited */
+@import "./look.css";
 /* Direction F, "Quiet page" (2026-12-07): one topic at a time, as a page of text with no boxes. Hierarchy from
    weight and whitespace only. Four type sizes: 13, 15, the base (18 desktop, 17 phone) and the title (20, 28 for
    the phone's list). An 8 px unit; 44 px controls; 48 px rows; 1 px hairlines; one pill radius, on the one filled
    button. The accent is a fill only, never the colour of text. */
 :root {
-  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --faint: #8E8E93;
-  --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
-  /* The colour (themes.ts, from the slider): the accent and the tinted neutrals, light (--l-…) and dark (--d-…). */
-  --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
-  --soft: var(--l-soft, #F5F5F7); --float: var(--l-float, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
   --unread: var(--accent);
   --col: 600px;
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236E6E73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   /* The width a pane takes from the page: 0 without one. */
   --pane: 0px;
-  --m-ease: cubic-bezier(0.33, 1, 0.68, 1); --m-calm: 420ms; --m-slow: 480ms; --m-breath: 4s; --m-rise: 6px;
-  color-scheme: light dark;
+  --m-calm: 420ms; --m-slow: 480ms; --m-breath: 4s; --m-rise: 6px;
 }
 :root[data-band="grey"] { --unread: var(--hot); }
 :root[data-band="grey"] .fold .bookmark:not(.unread) { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { :root { --m-calm: 80ms; --m-slow: 80ms; --m-rise: 0px; } }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6;
-    --faint: #7C7C80; --ok: #5FBF6C; --warn: #F79009; --hot: #F97066;
-    --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
-    --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
+  :root:not([data-mode="light"]) {
     --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 }
 /* Text size (Settings): three steps for the text, two for the spacing. --step: the
@@ -836,12 +828,7 @@ code.fp { font: calc(13px * var(--f)) ui-monospace, SFMono-Regular, Menlo, monos
 .connect input[type="url"] { display: block; width: 100%; min-height: var(--ctl); font-size: 16px; border: 0; border-bottom: 1px solid var(--line);
   padding: 0; background: none; color: inherit; }
 
-/* Appearance: Light forces the light palette; Dark forces the dark one whatever the system says. */
-:root[data-mode="light"] { color-scheme: light; }
-:root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --faint: #7C7C80;
-  --ok: #5FBF6C; --warn: #F79009; --hot: #F97066; color-scheme: dark;
-  --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
-  --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D);
+:root[data-mode="dark"] {
   --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 
 .me > .spoken { display: inline-flex; vertical-align: -0.12em; margin-right: var(--s1); color: var(--muted); }

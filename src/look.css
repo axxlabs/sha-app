@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright (C) 2026 Axxlabs Limited */
+/* The colours of every page. The accent and the tinted neutrals come from the slider (themes.ts), light (--l-…) and
+   dark (--d-…). Appearance: Light forces the light palette; Dark forces the dark one whatever the system says. */
+:root {
+  --bg: #FFFFFF; --ink: #1D1D1F; --muted: #6E6E73; --faint: #8E8E93;
+  --ok: #2E7D3A; --warn: #B54708; --hot: #D92D20;
+  --accent: var(--l-accent, #D98B00); --on-accent: var(--l-on-accent, #111111); --accent-soft: var(--l-accent-soft, #FBEBD0);
+  --soft: var(--l-soft, #F5F5F7); --float: var(--l-float, #F5F5F7); --fill: var(--l-fill, #EFEFF2); --line: var(--l-line, #E3E3E6);
+  --m-ease: cubic-bezier(0.33, 1, 0.68, 1);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6;
+    --faint: #7C7C80; --ok: #5FBF6C; --warn: #F79009; --hot: #F97066;
+    --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
+    --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D); }
+}
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { --bg: #1C1C1E; --ink: #F5F5F7; --muted: #A1A1A6; --faint: #7C7C80;
+  --ok: #5FBF6C; --warn: #F79009; --hot: #F97066; color-scheme: dark;
+  --accent: var(--d-accent, #E8A33D); --on-accent: var(--d-on-accent, #111111); --accent-soft: var(--d-accent-soft, #3A2C17);
+  --soft: var(--d-soft, #2C2C2E); --float: var(--d-float, #2C2C2E); --fill: var(--d-fill, #2E2E31); --line: var(--d-line, #3A3A3D); }

@@ -14,11 +14,20 @@
 </head>
 <body>
 <main id="voice" data-state="connecting">
-<header><a class="close" href="/" aria-label="Close">×</a><button class="title" type="button" aria-haspopup="listbox" aria-expanded="false"></button><button class="pace" type="button" aria-label="Silence before sending" aria-expanded="false"></button></header>
-<div class="pace-menu" hidden><span>Silence before sending</span><span class="pace-row"><button type="button" class="less" aria-label="Less">−</button><output></output><button type="button" class="more" aria-label="More">+</button></span></div>
-<div class="topics" role="listbox" aria-label="Topics" hidden></div>
-<div class="talk"><div class="past"></div><p class="said"></p></div>
-<footer><p class="state" role="status">Connecting…</p><button class="stop" type="button" hidden>Stop</button></footer>
+<section class="voice">
+<header><a class="ctl close" href="/" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a><button class="title" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="name"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><button class="ctl more" type="button" aria-label="Menu" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></header>
+<div class="menu" hidden><span>Silence before sending</span><span class="pace"><button type="button" class="less" aria-label="Less">−</button><output></output><button type="button" class="more" aria-label="More">+</button></span></div>
+<p class="state" role="status"><i class="glyph" aria-hidden="true"><svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span class="dots"><i></i><i></i><i></i></span><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></i><b>Connecting…</b><span class="hint"></span></p>
+<div class="words"><p class="you"></p><div class="now"></div><p class="said"></p></div>
+<button class="stop" type="button" hidden>Stop</button>
+</section>
+<section class="screen" data-shows="earlier">
+<p class="label"><span class="what"></span><button class="turn" type="button"></button></p>
+<div class="shown"></div>
+<div class="cards"></div>
+<div class="earlier"><div class="past"></div></div>
+<div class="topics" role="listbox" aria-label="Topics"></div>
+</section>
 </main>
 <script type="module" src="/src/voice/main.ts"></script>
 </body>
