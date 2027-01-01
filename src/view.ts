@@ -331,13 +331,13 @@ export function chatView(d: ViewDeps) {
   const hiddenLine = document.createElement("div");
   hiddenLine.className = "hidden-topics";
   hiddenLine.append(hiddenWords, hiddenButton);
-  function showHidden(n: number): HTMLElement {
+  function showHidden(n: number): void {
+    hiddenLine.hidden = !n;
     const topics = n === 1 ? "topic" : "topics";
     hiddenWords.textContent = showAll ? `${n} older ${topics}` : `${n} ${topics} hidden`;
     hiddenButton.textContent = showAll ? "Hide" : "Show";
     hiddenButton.setAttribute("aria-expanded", String(showAll));
     hiddenButton.setAttribute("aria-label", `${showAll ? "Hide" : "Show"} ${n} older ${topics}`);
-    return hiddenLine;
   }
 
   let folded: Topic[] | null = null;
@@ -795,7 +795,6 @@ export function chatView(d: ViewDeps) {
     const kept = (t: Topic) => t.needsInput || t.unseen.length > 0;
     const plain = every.filter((t) => !kept(t));
     const newest = new Set(plain.slice(-MAX_LISTED));
-    let hidden = matches ? 0 : plain.length - newest.size;
     const list = every.filter((x) => (matches ? matches.has(x.n) || x.n === open : showAll || kept(x) || newest.has(x)));
     if (open !== null && !every.some((x) => x.n === open) && ![...pending.values()].some((p) => p.topic === open)) {
       open = null; // its history was cleared
@@ -806,6 +805,7 @@ export function chatView(d: ViewDeps) {
     order = shownGroups.flatMap((g) => g.topics.map((x) => x.n)).filter((n) => n > 0);
     // One topic open: it alone, as a page; the list does not show.
     const page = open === null ? undefined : every.find((x) => x.n === open);
+    showHidden(matches || page ? 0 : plain.length - newest.size);
     const listTops = shownPage === false && !page ? new Map([...d.col.children].map((el) => [el, el.getBoundingClientRect().top])) : null;
     const pageBox = page && shownTopic === page.n ? boxes.get(page.n) : undefined;
     const boxHad = pageBox ? new Set(pageBox.children) : null;
@@ -816,10 +816,6 @@ export function chatView(d: ViewDeps) {
         if (g.label) want.push(head(g.label));
         for (const topic of g.topics) {
           const el = line(topic);
-          if (hidden && newest.has(topic)) {
-            want.splice(g.label && want[want.length - 1] === heads.get(g.label) ? want.length - 1 : want.length, 0, showHidden(hidden));
-            hidden = 0;
-          }
           const fade = kept(topic) ? 0 : Math.min(4, Math.max(0, Math.floor(--fromEnd / 2) - 1));
           if (fade && !works(topic)) el.dataset.fade = String(fade);
           else delete el.dataset.fade;
@@ -987,6 +983,7 @@ export function chatView(d: ViewDeps) {
       waitingSeqs = new Set(seqs);
       invalidate();
     },
+    hiddenLine,
     pendingEntries: () => [...pending.entries()].map(([cid, p]) => [cid, p.el] as [string, HTMLElement]),
     elements: () => els.values(),
     oldest: (n?: number) => Math.min(...[...items.values()].filter((it) => n === undefined || it.topic === n).map((it) => it.seq)),

@@ -443,8 +443,9 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     filterBox.select();
   };
   filterItem.onclick = showFilter;
-  filterBox.addEventListener("blur", () => {
-    if (!filterBox.value) filterBar.hidden = true;
+  const filterInUse = (focus = document.activeElement) => !!filterBox.value || pulled.contains(focus);
+  pulled.addEventListener("focusout", (e) => {
+    if (!filterInUse(e.relatedTarget as Element | null)) filterBar.hidden = true;
   });
   const FILTER_PULL_PX = 48;
   const FILTER_DRAG_FULL_PX = 120;
@@ -460,7 +461,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     filterPull = Math.sign(delta) === Math.sign(filterPull) ? filterPull + delta : delta;
     if (filterPull > 0 && Math.max(filterTop, scroller.scrollTop) > 0) filterPull = 0;
     if (reveal && filterPull >= FILTER_PULL_PX) filterBar.hidden = false;
-    if (filterPull <= -FILTER_PULL_PX && !filterBox.value && document.activeElement !== filterBox) filterBar.hidden = true;
+    if (filterPull <= -FILTER_PULL_PX && !filterInUse()) filterBar.hidden = true;
   };
   const sizeFilter = (px: number | null) => {
     filterBar.style.height = px === null ? "" : `${px}px`;
@@ -479,7 +480,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     const from = filterBar.offsetHeight;
     dragBy = 0;
     const settle = () => {
-      if (!open && !filterBox.value && document.activeElement !== filterBox) filterBar.hidden = true;
+      if (!open && !filterInUse()) filterBar.hidden = true;
       sizeFilter(null);
     };
     if (reducedMotion() || typeof filterBar.animate !== "function") return settle();
@@ -620,6 +621,8 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       focusOnDraw = null;
     },
   });
+  view.hiddenLine.addEventListener("mousedown", (e) => e.preventDefault());
+  pulled.append(view.hiddenLine);
 
   const toBottom = view.toBottom;
 

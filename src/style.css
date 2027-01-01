@@ -158,6 +158,7 @@ svg { flex: none; }
 .col > .fold:focus-visible .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 @media (hover: hover) { .col > .fold:hover .title { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; } }
 .col > .fold.waiting, .col > .fold.marked { font-weight: 600; }
+.hidden-topics[hidden] { display: none; }
 .hidden-topics { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: calc(13px * var(--f)); color: var(--faint); }
 .hidden-topics button { min-height: var(--ctl); padding: 0 var(--s2); border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
