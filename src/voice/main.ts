@@ -61,7 +61,6 @@ const ALL = Number.MAX_SAFE_INTEGER;
 const NEWEST = 50;
 const SIDE_MOST = 24;
 const ROW_JOIN = " | ";
-const SMALL_TEXT = 1.7;
 const DESC_LINES = 5;
 const HEARD_TAIL = 80;
 const FEW_CHOICES = 3;
@@ -87,10 +86,8 @@ function fit(): void {
   if (!words.clientHeight || root.classList.contains("lend")) return;
   words.classList.remove("tight", "cut");
   const most = Math.round(parseFloat(getComputedStyle(words).fontSize));
-  const small = parseFloat(getComputedStyle(document.body).fontSize) * SMALL_TEXT;
   const fits = (px: number) => {
     words.style.setProperty("--fit", String(px / most));
-    words.classList.toggle("small", px < small);
     return words.scrollHeight <= words.clientHeight && words.scrollWidth <= words.clientWidth;
   };
   const largest = () => {
@@ -224,7 +221,7 @@ function room(): void {
   const lay = (form: "" | "lend" | "full", tight: boolean) => {
     root.classList.toggle("full", form === "full");
     root.classList.toggle("lend", form === "lend");
-    if (form === "lend") words.classList.remove("tight", "cut", "small");
+    if (form === "lend") words.classList.remove("tight", "cut");
     if (form === "lend") words.style.setProperty("--fit", "1");
     for (const set of sets) {
       set.classList.toggle("tight", tight);
