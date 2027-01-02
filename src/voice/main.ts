@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
+import { type ActState, runLines, workingWords } from "../acts";
 import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
 import { type RunState, runOf } from "../fold";
 import { type Identity, Link, type Message } from "../link";
 import { render, voiceParts } from "../markdown";
+import { fadeIn } from "../motion";
 import { session } from "../session";
-import { Store } from "../store";
+import { type Item, Store } from "../store";
 import { type Mic, openMic } from "./mic";
 import { Speaker } from "./speaker";
 
@@ -20,9 +22,9 @@ const hint = find(".hint");
 const you = find(".you");
 const now = find(".now");
 const said = find(".said");
+const doing = find(".doing");
 const screen = find(".screen");
 const words = find(".words");
-const label = find(".label");
 const shown = find(".shown");
 const cardBox = find(".cards");
 const menu = find(".menu");
@@ -58,6 +60,8 @@ const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047]
 const ALL = Number.MAX_SAFE_INTEGER;
 const NEWEST = 50;
 const SIDE_MOST = 24;
+const EARLIER_LINES = 3;
+const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
 
 let state: State = "connecting";
@@ -76,13 +80,48 @@ function meter(): void {
   root.style.setProperty("--level", level.toFixed(3));
   requestAnimationFrame(meter);
 }
+function fit(): void {
+  if (!words.clientHeight) return;
+  words.classList.remove("tight", "cut");
+  const most = Math.round(parseFloat(getComputedStyle(words).fontSize));
+  const fits = (px: number) => {
+    words.style.setProperty("--fit", String(px / most));
+    return words.scrollHeight <= words.clientHeight && words.scrollWidth <= words.clientWidth;
+  };
+  const largest = () => {
+    if (fits(most)) return most;
+    let [under, over] = [1, most];
+    while (over - under > 1) {
+      const middle = (under + over) >> 1;
+      if (fits(middle)) under = middle;
+      else over = middle;
+    }
+    return under;
+  };
+  let size = largest();
+  if (size < most && you.textContent) {
+    words.classList.add("tight");
+    size = largest();
+  }
+  words.classList.toggle("cut", !fits(size));
+}
+new ResizeObserver(fit).observe(words);
+new MutationObserver(fit).observe(words, { childList: true, characterData: true, subtree: true });
+
 function show(next: State, [text, more = ""]: Words = WORDS[next]): void {
   state = next;
   root.dataset.state = next;
   word.textContent = text;
   hint.textContent = more;
   stop.hidden = next !== "waiting" && next !== "card";
+  room();
   if (!metering) meter();
+}
+
+function doingLine(line: ActState | null, words: string): HTMLElement {
+  const row = el("li", line ? (line.running ? "running" : line.failed ? "failed" : "") : "doing-now");
+  row.append(el("span", "", words));
+  return row;
 }
 
 const PACE = { least: 1, most: 5, step: 0.5, usual: 2 };
@@ -160,31 +199,63 @@ function pills(block: HTMLElement): HTMLElement {
   return block;
 }
 
+function pillGroups(blocks: HTMLElement[]): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const block of blocks) {
+    const found = [...block.querySelectorAll(".pill")];
+    const alone = block.matches("p") && found.length && [...block.childNodes].every((node) => (node instanceof Element ? node.matches(".pill, br") : !(node.textContent ?? "").replace(SEPARATORS, "")));
+    const group = alone ? (out.at(-1)?.matches(".choices") ? out.pop()! : el("div", "choices")) : block;
+    if (alone) group.append(...found);
+    if (alone) group.classList.toggle("many", group.childElementCount > FEW_CHOICES);
+    out.push(group);
+  }
+  return out;
+}
+
+function sizeChoices(): void {
+  const found = [...shown.querySelectorAll<HTMLElement>(".pill")];
+  shown.style.removeProperty("--pill");
+  if (found.length) shown.style.setProperty("--pill", `${Math.ceil(Math.max(...found.map((pill) => pill.getBoundingClientRect().width)))}px`);
+}
+new ResizeObserver(sizeChoices).observe(screen);
+
+function room(): void {
+  root.classList.remove("full");
+  const hears = state === "listening" || state === "transcribing";
+  const touched = [cardBox, shown].find((box) => box.clientHeight);
+  root.classList.toggle("full", !hears && !!touched && touched.scrollHeight > touched.clientHeight);
+  fit();
+}
+new ResizeObserver(room).observe(root);
+
 function textPart(shown: string): HTMLElement[] {
   let n = 0;
   const blocks = [...Object.assign(document.createElement("template"), { innerHTML: render(shown) }).content.children] as HTMLElement[];
-  return blocks.map((block) => {
-    const items = [...(block instanceof HTMLTableElement ? block.tBodies[0]?.rows ?? [] : block.matches("ul, ol") ? block.children : [])] as HTMLElement[];
-    if (!items.some((item) => item.querySelector(".reply-link"))) return pills(block);
-    const rows = el("ol", "rows");
-    for (const item of items) {
-      const choice = item.querySelector(".reply-link");
-      const others = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)).map((cell) => cell.textContent ?? "") : [];
-      const side = (others.at(-1)?.trim().length ?? SIDE_MOST + 1) > SIDE_MOST ? "" : (others.pop() ?? "");
-      if (!(item instanceof HTMLTableRowElement)) {
-        choice?.remove();
-        others.push((item.textContent ?? "").replace(SEPARATORS, ""));
-      }
-      const row = el(choice ? "button" : "div", "row") as HTMLButtonElement;
-      if (choice) row.type = "button";
-      if (choice) row.dataset.say = choice.textContent ?? "";
-      const text = el("span", "text", choice?.textContent ?? others.shift() ?? "");
-      text.append(el("small", "", others.filter(Boolean).join(" · ")));
-      row.append(el("span", "n", choice ? String(++n) : ""), text, el("span", "side", side));
-      rows.appendChild(el("li", "")).append(row);
+  return pillGroups(blocks.map((block) => rowsOf(block, () => ++n)));
+}
+
+function rowsOf(block: HTMLElement, next: () => number): HTMLElement {
+  const items = [...(block instanceof HTMLTableElement ? block.tBodies[0]?.rows ?? [] : block.matches("ul, ol") ? block.children : [])] as HTMLElement[];
+  const links = items.map((item) => item.querySelectorAll(".reply-link").length);
+  if (!links.some(Boolean) || links.some((count) => count > 1)) return pills(block);
+  const rows = el("ol", "rows");
+  for (const item of items) {
+    const choice = item.querySelector(".reply-link");
+    const others = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)).map((cell) => cell.textContent ?? "") : [];
+    const side = (others.at(-1)?.trim().length ?? SIDE_MOST + 1) > SIDE_MOST ? "" : (others.pop() ?? "");
+    if (!(item instanceof HTMLTableRowElement)) {
+      choice?.remove();
+      others.push((item.textContent ?? "").replace(SEPARATORS, ""));
     }
-    return rows;
-  });
+    const row = el(choice ? "button" : "div", "row") as HTMLButtonElement;
+    if (choice) row.type = "button";
+    if (choice) row.dataset.say = choice.textContent ?? "";
+    const text = el("span", "text", choice?.textContent ?? others.shift() ?? "");
+    text.append(el("small", "", others.filter(Boolean).join(" · ")));
+    row.append(el("span", "n", choice ? String(next()) : ""), text, el("span", "side", side));
+    rows.appendChild(el("li", "")).append(row);
+  }
+  return rows;
 }
 
 function stayAwake(): void {
@@ -220,15 +291,21 @@ async function main(): Promise<void> {
   let utterance = "";
   let mic: Promise<Mic> | null = null;
   let spoken = 0;
+  const unread: number[] = [];
   let run: RunState | undefined;
   let runAt = 0;
+  const lines = new Map<number, Item>();
+  const changes = new Map<number, Item>();
   const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
   const cards = new Map<string, HTMLElement>();
   const answered = new Set<string>();
 
   const rest = () => {
     if (!link.computer) return show("connecting", link.connected ? ERRORS.offline : WORDS.connecting);
-    show(cards.size ? "card" : !ready ? "off" : run && run.waits !== "card" ? "waiting" : "idle");
+    show(cards.size ? "card" : !ready ? "off" : spoken || (run && run.waits !== "card") ? "waiting" : "idle");
+  };
+  const hush = () => {
+    spoken = unread.length = 0;
   };
   const fail = (words: Words) => {
     speaker.chime(CHIMES.error);
@@ -239,24 +316,33 @@ async function main(): Promise<void> {
     const shows = cards.size ? "card" : shown.childElementCount ? "rows" : "";
     screen.dataset.shows = shows;
     root.classList.toggle("alone", !shows);
-    label.textContent = shows === "rows" && shown.querySelector("button") ? "Tap one" : "";
+    sizeChoices();
+    room();
   }
 
   function present(): void {
-    const last = Math.max(0, ...messages.keys());
+    const last = Math.max(0, ...[...messages.keys()].filter((seq) => !unread.length || seq < unread[0]));
     const answer = messages.get(last);
     const question = Math.max(0, ...[...messages.keys()].filter((seq) => seq < last && messages.get(seq)!.mine));
     for (const seq of messages.keys()) if (seq < question) messages.delete(seq);
     you.textContent = answer?.mine ? "" : (messages.get(question)?.say ?? "");
     now.classList.toggle("mine", answer?.mine === true);
-    const length = answer?.say.length ?? 0;
-    now.classList.toggle("long", length > 140);
-    now.classList.toggle("longer", length > 320);
     if (answer?.mine) now.textContent = answer.say;
     else now.innerHTML = render(answer?.say ?? "");
     shown.replaceChildren(...textPart(answer?.mine ? "" : (answer?.shown ?? "")));
-    words.scrollTop = shown.scrollTop = 0;
+    shown.scrollTop = 0;
     lay();
+  }
+
+  function does(): void {
+    const { all, doing: newest } = runLines([...lines.values()], [...changes.values()]);
+    const words = workingWords(run?.waits ?? "", newest?.text ?? "");
+    const same = doing.lastElementChild?.textContent === words;
+    const earlier = all.filter((line) => line !== newest).slice(-EARLIER_LINES);
+    doing.replaceChildren(...earlier.map((line) => doingLine(line, line.text)), doingLine(null, words));
+    doing.hidden = !run || run.waits === "card";
+    room();
+    if (!same && doing.lastElementChild) fadeIn(doing.lastElementChild);
   }
 
   function card(it: Message): HTMLElement {
@@ -278,13 +364,38 @@ async function main(): Promise<void> {
     return box;
   }
 
+  function read(seq: number): void {
+    const say = messages.get(seq)?.say;
+    spoken = say ? seq : 0;
+    if (say) void link.send({ t: "speak", seq, language: language.locked() });
+    else speaker.chime(CHIMES.shown);
+    if (say) rest();
+    else readNext();
+  }
+
+  function readNext(): void {
+    const next = unread.shift();
+    spoken = 0;
+    if (next === undefined) return rest();
+    read(next);
+    present();
+  }
+
   function add(it: Message, live: boolean): void {
     if (it.topic !== topic || typeof it.seq !== "number") return;
     if (it.t === "topic") {
       if (it.seq < runAt) return;
       runAt = it.seq;
       run = runOf(it.run);
+      if (!run) for (const kept of [lines, changes]) kept.clear();
+      if (live) does();
       if (live && (state === "idle" || state === "waiting")) rest();
+      return;
+    }
+    if (it.t === "act" || it.t === "act_state") {
+      if (runAt && !run) return;
+      (it.t === "act" ? lines : changes).set(it.seq, it as Item);
+      if (live) does();
       return;
     }
     if (it.t === "approval_state") {
@@ -301,6 +412,7 @@ async function main(): Promise<void> {
       node.dataset.seq = String(it.seq);
       cardBox.insertBefore(node, ([...cardBox.children] as HTMLElement[]).find((other) => Number(other.dataset.seq) > it.seq) ?? null);
       if (live && state !== "listening" && state !== "transcribing") {
+        hush();
         speaker.stop();
         speaker.chime(CHIMES.card);
         show("card");
@@ -309,11 +421,10 @@ async function main(): Promise<void> {
       const parts = voiceParts(it);
       messages.set(it.seq, { mine: it.role === "me", ...parts });
       if (it.role === "me" && it.voice === true) said.textContent = "";
-      if (live && it.role === "sha" && state !== "listening" && state !== "transcribing" && !cards.size) {
-        spoken = parts.say ? it.seq : 0;
-        if (parts.say) void link.send({ t: "speak", seq: it.seq, language: language.locked() });
-        else speaker.chime(CHIMES.shown);
-        rest();
+      if (it.role === "me") hush();
+      else if (live && state !== "listening" && state !== "transcribing" && !cards.size) {
+        if (spoken) unread.push(it.seq);
+        else read(it.seq);
       }
     } else return;
     if (live) present();
@@ -325,6 +436,7 @@ async function main(): Promise<void> {
     const oldest = Math.min(...msg.items.map((it) => it.seq));
     if (!runAt && msg.more === true && oldest > 1) return void link.send({ t: "history_request", topic, before: oldest, limit: NEWEST });
     present();
+    does();
     if (state === "idle" || state === "waiting") rest();
   }
 
@@ -341,6 +453,7 @@ async function main(): Promise<void> {
   }
 
   function quiet(): void {
+    hush();
     speaker.wake();
     speaker.stop();
     if (state === "speaking") void link.send({ t: "speak_stop" });
@@ -414,9 +527,12 @@ async function main(): Promise<void> {
     }
     if (msg.last !== true) return;
     if (msg.why === "no_voice") speaker.chime(CHIMES.error);
-    if (msg.why === "no_voice") return show("idle", [`No voice for ${named(String(msg.lang))}.`, "Tap to talk"]);
-    speaker.ended(() => state === "speaking" && rest());
-    if (state !== "speaking") rest();
+    if (msg.why === "no_voice" && !unread.length) {
+      hush();
+      return show("idle", [`No voice for ${named(String(msg.lang))}.`, "Tap to talk"]);
+    }
+    speaker.ended(() => state === "speaking" && readNext());
+    if (state !== "speaking") readNext();
   }
 
   const link = new Link(store, identity, Ratchet.fromJSON(ratchet), {
@@ -439,6 +555,7 @@ async function main(): Promise<void> {
       else if (msg.t === "error" && typeof msg.code === "string" && msg.code in ERRORS) {
         utterance = said.textContent = "";
         void closeMic();
+        hush();
         if (msg.code === "audio_off") ready = false;
         if (msg.code === "audio_off") show("off");
         else fail(ERRORS[msg.code]);
@@ -447,6 +564,7 @@ async function main(): Promise<void> {
     closed: () => {
       utterance = "";
       void closeMic();
+      hush();
       speaker.stop();
     },
     removed: () => show("error", ["This device was removed."]),

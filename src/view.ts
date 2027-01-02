@@ -12,6 +12,7 @@ import { everyWords, nextWords } from "./topics";
 import { SLOW_MS, glide, settle } from "./motion";
 import { answerTip, barTip, FULL, tokenTotal } from "./tips";
 import type { Item } from "./store";
+import { type ActState, actState, actTexts, settled } from "./acts";
 import { type AnswerUsage, type LiveContext, type TokenRow, answerUsage } from "./client";
 
 export interface ViewDeps {
@@ -100,23 +101,6 @@ export function itemText(it: Item): string {
   return "";
 }
 
-/** What a line says and whether its call worked: `failed` from the computer. Its words end in " (didn't work)"
- * for apps from before the flag; with the flag, the glyph says it and the words don't. `why`: why it didn't work,
- * in a few words; "" from a computer before it. `running`: its call hasn't ended. */
-export type ActState = { text: string; failed: boolean; why: string; running: boolean };
-const DIDNT_WORK = " (didn't work)";
-const UNFINISHED = "Didn't finish";
-
-function actState(it: Item): ActState {
-  const failed = it.failed === true;
-  const text = String(it.text);
-  const why = failed && typeof it.why === "string" ? it.why.trim() : "";
-  return { text: failed && text.endsWith(DIDNT_WORK) ? text.slice(0, -DIDNT_WORK.length) : text, failed, why, running: it.running === true };
-}
-
-/** A line still running in a topic with no run: its run ended without ending it (a restart). */
-const settled = (s: ActState, live: boolean): ActState => (s.running && !live ? { ...s, running: false, failed: true, why: UNFINISHED } : s);
-
 /** A line's glyph and words: moving dots while its call runs, ✓ when it worked, ✗ when it didn't, and then its
  * words' tip says why. The glyph is made again only when it changes, so the dots never restart on a redraw. */
 function showAct(el: HTMLElement, s: ActState): void {
@@ -152,13 +136,6 @@ export function actNode(it: Item): HTMLElement | null {
   el.append(tick, text);
   showAct(el, actState(it));
   return el;
-}
-
-/** A line's latest words and outcome, by its id: each `act_state` replaces the one before it (by seq). */
-export function actTexts(all: Item[]): Map<string, ActState> {
-  const out = new Map<string, ActState>();
-  for (const it of all.filter((x) => x.t === "act_state" && typeof x.id === "string" && typeof x.text === "string").sort((a, b) => a.seq - b.seq)) out.set(String(it.id), actState(it));
-  return out;
 }
 
 const MAX_ARRIVALS = 6;
