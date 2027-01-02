@@ -39,7 +39,7 @@ const WORDS: Record<State, Words> = {
   idle: ["Tap to talk"],
   listening: ["Listening", "Tap to send"],
   transcribing: ["Sending"],
-  waiting: ["Working", "Tap to talk"],
+  waiting: ["Working"],
   speaking: ["Speaking", "Tap to interrupt"],
   card: ["Touch the card"],
   error: [""],
@@ -633,7 +633,7 @@ async function main(): Promise<void> {
     menu.hidden = true;
     field.blur();
     if (state === "listening") void send();
-    else if (state === "idle" || state === "waiting" || state === "speaking" || state === "card" || (state === "error" && link.computer && ready)) void listen();
+    else if (state === "idle" || state === "speaking" || state === "card" || (state === "error" && link.computer && ready)) void listen();
   };
   link.start();
 }
