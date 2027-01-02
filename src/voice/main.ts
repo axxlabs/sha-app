@@ -6,6 +6,7 @@ import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
 import { type RunState, runOf } from "../fold";
 import { type Identity, Link, type Message } from "../link";
 import { render, voiceParts } from "../markdown";
+import { type Closer, holdHistory } from "../dom";
 import { fadeIn } from "../motion";
 import { session } from "../session";
 import { type Item, Store } from "../store";
@@ -29,6 +30,7 @@ const words = find(".words");
 const shown = find(".shown");
 const cardBox = find(".cards");
 const menu = find(".menu");
+const more = find<HTMLButtonElement>("header .more");
 const browsing = find(".browsing");
 const stop = find<HTMLButtonElement>(".stop");
 const typing = find<HTMLFormElement>(".typing");
@@ -146,17 +148,21 @@ function kept(): Kept {
 }
 const keep = (change: Kept) => localStorage.setItem(KEPT, JSON.stringify({ ...kept(), ...change }));
 
+function showMenu(shows: boolean): void {
+  menu.hidden = !shows;
+  more.setAttribute("aria-expanded", String(shows));
+}
+
 function paceMenu(): () => number {
-  const open = find<HTMLButtonElement>("header .more");
   const value = menu.querySelector("output") as HTMLOutputElement;
   const less = find<HTMLButtonElement>(".less");
-  const more = find<HTMLButtonElement>(".pace .more");
+  const longer = find<HTMLButtonElement>(".pace .more");
   const saved = kept().silence;
   let silence = typeof saved === "number" && saved >= PACE.least && saved <= PACE.most ? saved : PACE.usual;
   const draw = () => {
     value.textContent = `${silence} s`;
     less.disabled = silence <= PACE.least;
-    more.disabled = silence >= PACE.most;
+    longer.disabled = silence >= PACE.most;
   };
   const move = (by: number) => {
     silence = Math.min(PACE.most, Math.max(PACE.least, silence + by));
@@ -164,11 +170,8 @@ function paceMenu(): () => number {
     draw();
   };
   less.onclick = () => move(-PACE.step);
-  more.onclick = () => move(PACE.step);
-  open.onclick = () => {
-    menu.hidden = !menu.hidden;
-    open.setAttribute("aria-expanded", String(!menu.hidden));
-  };
+  longer.onclick = () => move(PACE.step);
+  more.onclick = () => showMenu(!!menu.hidden);
   draw();
   return () => silence;
 }
@@ -324,6 +327,7 @@ async function main(): Promise<void> {
   const cards = new Map<string, HTMLElement>();
   const answered = new Set<string>();
   let browserUi: BrowserUi | null = null;
+  let inBrowser: Closer = [() => false, () => {}];
   let held = "";
   let resumes = false;
   const touched = (): State | "" => (browserUi && held ? "browser" : cards.size ? "card" : "");
@@ -345,7 +349,8 @@ async function main(): Promise<void> {
     if (next === "waiting" || next === "card" || next === "browser") hint.textContent = words[0];
   };
 
-  const place: BrowserPlace = (_label, content, onClose) => {
+  const place: BrowserPlace = (_label, content, onClose, inner) => {
+    inBrowser = inner;
     browsing.replaceChildren(content);
     browsing.hidden = false;
     root.classList.add("browses");
@@ -360,8 +365,8 @@ async function main(): Promise<void> {
     };
   };
   function browse(handover = ""): void {
-    menu.hidden = typing.hidden = true;
-    find("header .more").setAttribute("aria-expanded", "false");
+    showMenu(false);
+    typing.hidden = true;
     resumes = false;
     if (browserUi) return;
     held = handover;
@@ -690,7 +695,7 @@ async function main(): Promise<void> {
     if (row) void post(row.dataset.say ?? "", { reply: true });
   };
   find<HTMLButtonElement>(".type").onclick = () => {
-    find<HTMLButtonElement>("header .more").click();
+    showMenu(false);
     typing.hidden = false;
     field.focus();
   };
@@ -710,12 +715,29 @@ async function main(): Promise<void> {
     if (text && topic && (await post(text, { typed: true }))) field.value = "";
   };
   find(".voice").onclick = (e) => {
-    if ((e.target as Element).closest("header, .menu, .foot > *")) return;
-    menu.hidden = true;
+    if ((e.target as Element).closest("header, .foot > *, a")) return;
     field.blur();
     if (state === "listening") void send();
     else if (state === "idle" || state === "speaking" || (state === "card" && !working()) || (state === "error" && link.computer && ready)) void listen();
   };
+  const closers: Closer[] = [[() => !menu.hidden, () => showMenu(false)], [() => inBrowser[0](), () => inBrowser[1]()], [() => !!browserUi, () => browserUi?.shut()]];
+  root.addEventListener(
+    "click",
+    (e) => {
+      if (menu.hidden || (e.target as Element).closest(".menu, header .more")) return;
+      e.stopPropagation();
+      e.preventDefault();
+      showMenu(false);
+    },
+    true,
+  );
+  document.addEventListener("keydown", (e) => {
+    const open = e.key === "Escape" && !e.defaultPrevented && !e.isComposing && closers.find(([isOpen]) => isOpen());
+    if (!open) return;
+    e.preventDefault();
+    open[1]();
+  });
+  holdHistory(closers);
   link.start();
 }
 

@@ -60,7 +60,7 @@ header { display: flex; align-items: center; height: var(--head);
   box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 100vmax rgba(0, 0, 0, .4); font-size: var(--chrome); cursor: auto; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 64px; padding: 8px 0; white-space: nowrap; }
 .setting + .setting { border-top: 1px solid var(--line); }
-.type { width: 100%; font-weight: 600; }
+button.setting { width: 100%; font-weight: 600; }
 .pick { appearance: none; -webkit-appearance: none; height: 44px; max-width: 100%; padding: 0 40px 0 18px; border: 0; border-radius: 22px; font: inherit; font-weight: 600;
   letter-spacing: inherit; color: inherit; cursor: pointer; background: var(--fill); }
 .choice { position: relative; display: inline-flex; max-width: 100%; }
