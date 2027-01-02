@@ -304,6 +304,7 @@ async function main(): Promise<void> {
   });
   const identity = await store.get<Identity>("identity");
   if (!identity || !(await store.get<RatchetState>("ratchet"))) return show("error", ["This browser isn't paired."]);
+  const me = identity.keys.sigPub;
   window.addEventListener("pageshow", (e) => e.persisted && location.reload());
   await tabs.lock(store);
   show("connecting");
@@ -521,7 +522,7 @@ async function main(): Promise<void> {
       if (it.role === "me" && it.voice === true) said.textContent = "";
       if (it.role === "sha") asked = false;
       if (it.role === "me") hush();
-      else if (live && state !== "listening" && state !== "transcribing" && !cards.size) {
+      else if (live && state !== "listening" && state !== "transcribing" && !cards.size && (typeof it.for !== "string" || it.for === me)) {
         if (spoken) unread.push(it.seq);
         else read(it.seq);
       }
