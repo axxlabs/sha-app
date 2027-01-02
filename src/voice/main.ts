@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
+import { type RunState, runOf } from "../fold";
 import { type Identity, Link, type Message } from "../link";
 import { render, voiceParts } from "../markdown";
 import { session } from "../session";
@@ -218,13 +219,15 @@ async function main(): Promise<void> {
   let utterance = "";
   let mic: Promise<Mic> | null = null;
   let spoken = 0;
+  let run: RunState | undefined;
+  let runAt = 0;
   const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
   const cards = new Map<string, HTMLElement>();
   const answered = new Set<string>();
 
   const rest = () => {
     if (!link.computer) return show("connecting", link.connected ? ERRORS.offline : WORDS.connecting);
-    show(cards.size ? "card" : ready ? "idle" : "off");
+    show(cards.size ? "card" : !ready ? "off" : run && run.waits !== "card" ? "waiting" : "idle");
   };
   const fail = (words: Words) => {
     speaker.chime(CHIMES.error);
@@ -276,6 +279,13 @@ async function main(): Promise<void> {
 
   function add(it: Message, live: boolean): void {
     if (it.topic !== topic || typeof it.seq !== "number") return;
+    if (it.t === "topic") {
+      if (it.seq < runAt) return;
+      runAt = it.seq;
+      run = runOf(it.run);
+      if (live && (state === "idle" || state === "waiting")) rest();
+      return;
+    }
     if (it.t === "approval_state") {
       answered.add(String(it.id));
       cards.get(String(it.id))?.remove();
@@ -311,8 +321,10 @@ async function main(): Promise<void> {
   function history(msg: Message): void {
     if (msg.topic !== topic || !Array.isArray(msg.items)) return;
     for (const it of msg.items) add(it, false);
+    const oldest = Math.min(...msg.items.map((it) => it.seq));
+    if (!runAt && msg.more === true && oldest > 1) return void link.send({ t: "history_request", topic, before: oldest, limit: NEWEST });
     present();
-    if (state === "idle" && cards.size) rest();
+    if (state === "idle" || state === "waiting") rest();
   }
 
   function open(n: number): void {
@@ -418,7 +430,7 @@ async function main(): Promise<void> {
       if (msg.t === "voice") {
         ready = msg.ready === true;
         if ("hears" in msg) language.offer(msg.hears);
-        if (!topic && typeof msg.topic === "number") open(msg.topic);
+        if (typeof msg.topic === "number") open(msg.topic);
         if (state === "connecting" || state === "off" || (state === "idle" && !ready)) rest();
       } else if (msg.t === "history") history(msg);
       else if (msg.t === "heard") heard(msg);
