@@ -9,6 +9,15 @@ import type { BrowserSite, Client } from "./client";
 import { ICONS, OFF_ON, type Words, action, arrange, ask, h, icon, line, openSheet, row, say, tell, tip, words } from "./dom";
 import { OFFLINE, OFFLINE_LATER } from "./models";
 
+/** The switches of Security, as the pane and a card word them. */
+export const SECURITY_NAMES: Record<string, string> = {
+  open_any: "Open websites to read without asking",
+  message_on_approval: "Message people without asking after the first approval",
+  schedule_without_card: "Create schedules without asking",
+  blacklist: "Blacklist",
+  lan: "Home network",
+};
+
 export interface Place {
   dest: string;
   name: string; // "waitrose.com", "Natalia", "Google search"

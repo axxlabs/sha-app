@@ -4,8 +4,8 @@
 // to the width, its id before it; a tap on a line shows all of it. Its Security items (the row "Trust"): the places
 // its action goes to, each with its level as Security's own choice and, while it asks, the level that clears the card;
 // and the switches, a checkbox each. A change there is the Security pane's own message.
-import { h, infoPopup } from "./dom";
-import { LEVEL_NAMES, type Place, type Switches } from "./security";
+import { h, infoPopup, isImage, picture } from "./dom";
+import { LEVEL_NAMES, type Place, SECURITY_NAMES, type Switches } from "./security";
 import type { Item } from "./store";
 
 export interface CardField {
@@ -80,7 +80,7 @@ function answers(buttons: unknown, choices: unknown, items: Governing[], securit
 }
 
 /** The row "Trust": [] until Security is known, or when it has none of the card's places. */
-function cardTrust(items: Governing[], security: Security | null, names: Record<string, string>, send: (msg: Record<string, unknown>) => Promise<boolean>): HTMLElement[] {
+function cardTrust(items: Governing[], security: Security | null, send: (msg: Record<string, unknown>) => Promise<boolean>): HTMLElement[] {
   if (!security) return [];
   const rows: HTMLElement[] = [];
   for (const item of items) {
@@ -94,7 +94,7 @@ function cardTrust(items: Governing[], security: Security | null, names: Record<
         box.checked = on;
         box.disabled = false;
       };
-      rows.push(h("label", { class: "switch" }, box, h("span", {}, names[item.switch] ?? item.switch)));
+      rows.push(h("label", { class: "switch" }, box, h("span", {}, SECURITY_NAMES[item.switch] ?? item.switch)));
       continue;
     }
     const place = security.places.find((p) => p.dest === item.dest || p.members.some((m) => m.dest === item.dest));
@@ -124,11 +124,9 @@ function words(text: string): HTMLElement[] {
 /** What a card needs of the app. `reply`: "" when the answer closed the card, else why not. */
 export interface CardHost {
   security(): Security | null;
-  names: Record<string, string>; // the switches, as Security words them
   send(msg: Record<string, unknown>): Promise<boolean>;
   reply(id: string, decision: string): Promise<string>;
-  browserLink(text: string): HTMLElement;
-  picture(image: unknown): HTMLElement | null;
+  browse(): void; // the way to the browser: its panel on the chat page, its view on the voice page
 }
 
 /** A card, and `draw`: its row "Trust" and its answers again, as Security is now. `governed`: it has Security items. */
@@ -145,7 +143,9 @@ export function approvalCardOf(it: Item, host: CardHost): { card: HTMLElement; d
   const card = h("article", { class: `card card-${String(it.kind ?? "action")}`, "data-card": id }, head);
   const why = typeof it.why === "string" ? it.why.trim() : "";
   if (why) head.append(infoPopup(why, "Why sha asks"));
-  const photo = it.kind === "action" || it.kind === "browser" || it.kind === "handover" ? null : host.picture(it.image);
+  const image = it.image as { mime?: string; b64?: string } | undefined;
+  const photo = it.kind === "action" || it.kind === "browser" || it.kind === "handover" || !isImage(image) ? null : picture(image, "Photo");
+  const browserLink = (text: string) => Object.assign(h("button", { class: "link", type: "button" }, text), { onclick: () => host.browse() });
   card.append(...(photo ? [photo] : []), dl, actions, stateEl);
   let sending = false;
   const waits = (on: boolean, text: string) => {
@@ -171,18 +171,18 @@ export function approvalCardOf(it: Item, host: CardHost): { card: HTMLElement; d
   }).observe(pair);
   const draw = () => {
     for (const el of dl.querySelectorAll(".trust")) el.remove();
-    dl.append(...cardTrust(items, host.security(), host.names, host.send));
+    dl.append(...cardTrust(items, host.security(), host.send));
     const { buttons, choices } = answers(it.buttons, it.choices, items, host.security());
     const text = (choice: string) => buttons[choices.indexOf(choice)] ?? choice;
     // A hand-over: the page is in the Browser panel. Its first button opens the panel and sends nothing, Done there
     // approves it, its last declines.
-    if (it.kind === "handover") actions.replaceChildren(host.browserLink(text("approve")), button("", text("decline"), "decline"));
+    if (it.kind === "handover") actions.replaceChildren(browserLink(text("approve")), button("", text("decline"), "decline"));
     else if (!choices.includes("approve")) actions.replaceChildren(...choices.map((choice) => button("", text(choice), choice)));
     else {
       const always = choices.includes("always") && typeof it.always === "string";
       const once = button("primary", text("approve"), "approve", always);
       if (always) pair.replaceChildren(once, button("outline", text("always"), "always", true));
-      actions.replaceChildren(...(always ? [pair, h("p", { class: "covers" }, String(it.always))] : [once]), button("", text("decline"), "decline"), ...(it.kind === "browser" ? [host.browserLink("Open browser")] : []));
+      actions.replaceChildren(...(always ? [pair, h("p", { class: "covers" }, String(it.always))] : [once]), button("", text("decline"), "decline"), ...(it.kind === "browser" ? [browserLink("Open browser")] : []));
     }
     if (sending) for (const b of actions.querySelectorAll("button")) b.disabled = true;
   };

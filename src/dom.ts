@@ -500,6 +500,14 @@ export function topMenu() {
   return { ...m, filter, browser, security, prompt, memory, feedback, settings, reports };
 }
 
+/** An image the app shows: only these types, as the computer sends them (sha_local/items.py IMAGE_TYPES). */
+export const isImage = (img: { mime?: string; b64?: string } | undefined): img is { mime: string; b64: string } =>
+  !!img && /^image\/(png|jpeg|webp)$/.test(img.mime ?? "");
+
+export function picture(image: { mime: string; b64: string }, alt: string): HTMLElement {
+  return h("img", { class: "picture", alt, src: `data:${image.mime};base64,${image.b64}` });
+}
+
 /** A text button whose tip says why: a tap pins it (a card's "Why sha asks"). */
 export function infoPopup(content: string | Node, label: string): HTMLButtonElement {
   const info = h("button", { class: "why", type: "button" }, label) as HTMLButtonElement;

@@ -6,8 +6,11 @@ import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
 import { type RunState, runOf } from "../fold";
 import { type Identity, Link, type Message } from "../link";
 import { render, voiceParts } from "../markdown";
-import { type Closer, holdHistory } from "../dom";
+import { type CardHost, type Security, approvalCardOf } from "../card";
+import { LOST, NOT_SENT, REFUSED } from "../client";
+import { type Closer, holdHistory, tipCloser } from "../dom";
 import { fadeIn } from "../motion";
+import { places } from "../security";
 import { session } from "../session";
 import { type Item, Store } from "../store";
 import { type Mic, openMic } from "./mic";
@@ -327,6 +330,10 @@ async function main(): Promise<void> {
   const changes = new Map<number, Item>();
   const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
   const cards = new Map<string, HTMLElement>();
+  const draws = new Map<string, () => void>();
+  const acked: ((why: string) => void)[] = [];
+  let security: Security | null = null;
+  let last = 0;
   const answered = new Set<string>();
   let browserUi: BrowserUi | null = null;
   let inBrowser: Closer = [() => false, () => {}];
@@ -426,28 +433,20 @@ async function main(): Promise<void> {
     fadeIn(doing);
   }
 
-  function card(it: Message): HTMLElement {
-    const box = el("section", "card");
-    const fields = el("dl", "");
-    for (const f of Array.isArray(it.fields) ? it.fields : []) fields.append(el("dt", "", String(f?.label ?? "")), el("dd", "", String(f?.value ?? "")));
-    const answers = el("div", "answers");
-    const choices: string[] = Array.isArray(it.choices) ? it.choices : ["approve", "decline"];
-    const opens = it.kind === "handover" ? choices.indexOf("approve") : -1;
-    (Array.isArray(it.buttons) ? it.buttons : ["Approve", "Decline"]).forEach((text: unknown, i: number) => {
-      const answer = el("button", i ? "" : "first", String(text)) as HTMLButtonElement;
-      answer.type = "button";
-      answer.onclick = () => {
-        if (i === opens) return browse(String(it.id));
-        for (const b of answers.querySelectorAll("button")) b.disabled = true;
-        void link.send({ t: "approval_reply", id: it.id, decision: choices[i] });
-      };
-      answers.append(answer);
-    });
-    if (choices.includes("always") && it.always) answers.append(el("p", "covers", String(it.always)));
-    if (it.kind === "browser") answers.append(Object.assign(el("button", "look", "Open browser"), { type: "button", onclick: () => browse() }));
-    box.append(el("h2", "", String(it.title ?? "")), ...(it.why ? [el("p", "why", String(it.why))] : []), fields, answers);
-    return box;
-  }
+  const hostOf = (it: Message): CardHost => ({
+    security: () => security,
+    send: (msg) => link.send(msg),
+    async reply(id, decision) {
+      if (!(await link.send({ t: "approval_reply", id, decision }))) return NOT_SENT;
+      const synced = new Promise<string>((done) => acked.push(done));
+      if (!(await link.send({ t: "sync_request", after: last }))) return LOST;
+      return (await synced) || (cards.has(id) ? REFUSED : "");
+    },
+    browse: () => browse(it.kind === "handover" ? String(it.id) : ""),
+  });
+  const ack = (why: string) => {
+    for (const done of acked.splice(0)) done(why);
+  };
 
   function read(seq: number): void {
     const say = messages.get(seq)?.say;
@@ -492,6 +491,7 @@ async function main(): Promise<void> {
       answered.add(String(it.id));
       cards.get(String(it.id))?.remove();
       const closed = cards.delete(String(it.id));
+      draws.delete(String(it.id));
       if (closed && held === String(it.id)) browserUi?.shut();
       if (closed && live) settle();
       if (live && !cards.size && resumes) browse();
@@ -500,7 +500,9 @@ async function main(): Promise<void> {
     }
     if (messages.has(it.seq) || cards.has(String(it.id)) || (it.t === "approval" && answered.has(String(it.id)))) return;
     if (it.t === "approval") {
-      const node = card(it);
+      const { card: node, draw, governed } = approvalCardOf(it as Item, hostOf(it));
+      if (governed && !draws.size && !security) void link.send({ t: "security_request" });
+      if (governed) draws.set(String(it.id), draw);
       cards.set(String(it.id), node);
       node.dataset.seq = String(it.seq);
       cardBox.insertBefore(node, ([...cardBox.children] as HTMLElement[]).find((other) => Number(other.dataset.seq) > it.seq) ?? null);
@@ -530,6 +532,7 @@ async function main(): Promise<void> {
   function history(msg: Message): void {
     if (msg.topic !== topic || !Array.isArray(msg.items)) return;
     for (const it of msg.items) add(it, false);
+    last = Math.max(last, ...msg.items.map((it) => Number(it.seq) || 0));
     const oldest = Math.min(...msg.items.map((it) => it.seq));
     if (!runAt && msg.more === true && oldest > 1) return void link.send({ t: "history_request", topic, before: oldest, limit: NEWEST });
     present();
@@ -649,7 +652,19 @@ async function main(): Promise<void> {
       await link.send({ t: "voice_request" });
     },
     message: async (msg) => {
-      if (msg.item === true && typeof msg.seq === "number") return add(msg, true);
+      if (msg.item === true && typeof msg.seq === "number") {
+        last = Math.max(last, msg.seq);
+        return add(msg, true);
+      }
+      if (msg.t === "sync") {
+        for (const it of Array.isArray(msg.items) ? msg.items : []) add(it, true);
+        return ack("");
+      }
+      if (msg.t === "security") {
+        security = { places: places(msg.items), switches: Object.fromEntries(Object.entries(msg).filter((e): e is [string, boolean] => typeof e[1] === "boolean")) };
+        for (const draw of draws.values()) draw();
+        return lay();
+      }
       if (msg.t === "voice") {
         ready = msg.ready === true;
         if ("hears" in msg) language.offer(msg.hears);
@@ -678,6 +693,7 @@ async function main(): Promise<void> {
       }
     },
     closed: () => {
+      ack(LOST);
       utterance = "";
       void closeMic();
       hush();
@@ -733,7 +749,7 @@ async function main(): Promise<void> {
     else if (state === "off") void link.send({ t: "voice_request" });
     else if (state === "idle" || state === "speaking" || (state === "card" && !working()) || (state === "error" && link.computer && ready)) void listen();
   };
-  const closers: Closer[] = [[() => !menu.hidden, () => showMenu(false)], [() => inBrowser[0](), () => inBrowser[1]()], [() => !!browserUi, () => browserUi?.shut()]];
+  const closers: Closer[] = [tipCloser, [() => !menu.hidden, () => showMenu(false)], [() => inBrowser[0](), () => inBrowser[1]()], [() => !!browserUi, () => browserUi?.shut()]];
   root.addEventListener(
     "click",
     (e) => {

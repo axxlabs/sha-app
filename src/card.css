@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright (C) 2026 Axxlabs Limited */
+/* A card, on each page that shows it, with its picture and the tip of "Why sha asks". The page gives the sizes: --f,
+   --lh, --ctl, --block, --s1 to --s6; and may give the card's three text sizes, --c-l, --c-m and --c-s. */
+/* ---- A card: no frame, a hairline above and below. Approve is the only fill on the screen. */
+.card { --c-l: calc(17px * var(--f)); --c-m: calc(15px * var(--f)); --c-s: calc(13px * var(--f)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: var(--block) 0;
+  display: flex; flex-direction: column; gap: var(--s4); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.card h3 { margin: 0; font-size: var(--c-m); font-weight: 600; color: var(--muted); }
+.card .why { flex: none; min-height: var(--ctl); border: 0; background: none; padding: 0; font-size: var(--c-m); color: var(--muted); cursor: help; }
+.card .why:hover, .card .why:focus-visible, .card .why.tip-on { color: var(--ink); outline: none; }
+.card dl { margin: 0; display: grid; grid-template-columns: 80px minmax(0, 1fr); grid-auto-flow: row dense; column-gap: var(--s4); row-gap: var(--s2); }
+.card dt { font-size: var(--c-m); line-height: 28px; color: var(--muted); }
+.card dd { margin: 0; }
+/* A tick's row: the mark first, its words beside it (dense flow puts the dd back on the dt's row). */
+.card dt.tick { grid-column: 2; color: var(--ink); line-height: inherit; } .card dd.tick { grid-column: 1; justify-self: end; color: var(--ok); font-weight: 600; }
+.card dd.long { white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
+/* A list (card.ts): its label and number above it, a line per item between hairlines, the id before it; past 8 lines
+   it scrolls in the card, half a line showing that more follow. A tapped line shows all of its text. */
+.card dt.list, .card dd.list { grid-column: 1 / -1; }
+.card dd.list { max-height: calc(8.7 * (var(--c-m) * var(--lh) + 2 * var(--s2) + 1px)); overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.card dd.list ul { margin: 0; padding: 0; list-style: none; }
+.card dd.list li { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) 0; font-size: var(--c-m); cursor: pointer; }
+.card dd.list li + li { border-top: 1px solid var(--line); }
+.card dd.list small { flex: none; min-width: 3ch; text-align: right; font-size: var(--c-s); color: var(--muted); font-variant-numeric: tabular-nums; }
+.card dd.list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card dd.list li.whole span { white-space: normal; overflow-wrap: anywhere; }
+.card .actions { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
+.card .actions button { min-height: var(--ctl); padding: 0 var(--s3); border: 0; background: none; text-align: center; font-size: var(--c-l); color: var(--muted); }
+.card .actions button:hover:not(:disabled) { color: var(--ink); }
+.card .actions button.primary { padding: 0 var(--s6); margin-right: var(--s2); border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.card .actions button { transition: opacity var(--m-calm) var(--m-ease); }
+.card .actions button:disabled { opacity: .5; cursor: default; }
+.card .actions button.link { padding: 0; margin-right: var(--s4); color: var(--accent); text-decoration: underline; text-underline-offset: 3px; } /* the way to the Browser panel */
+/* Two approves side by side: once with the fill, always with a line of the accent and no fill; what always covers below
+   them. A text that doesn't fit breaks before its last word, in both (.two, main.ts). */
+.card .actions .pair { display: flex; align-items: stretch; gap: var(--s2); margin-right: var(--s2); }
+.card .actions .pair button { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: .3em; margin: 0; padding: var(--s1) var(--s6); border-radius: 22px; line-height: 1.2; font-weight: 600; }
+.card .actions .pair.two .last { flex-basis: 100%; }
+.card .actions button.outline { color: var(--ink); box-shadow: inset 0 0 0 2px var(--accent); }
+.card .actions .covers { order: 1; flex-basis: 100%; margin: 0; font-size: var(--c-s); color: var(--muted); overflow-wrap: anywhere; }
+/* The row "Trust" (card.ts): a place and its level, as a row of Security; under it the level that clears the card. */
+.card dd.trust { display: flex; flex-direction: column; }
+.card dd.trust.many { max-height: calc(4.5 * 48px); overflow-y: auto; }
+.card dd.trust > * { flex: none; }
+.card .place-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 28px; font-size: var(--c-m); }
+.card .place-row span { min-width: 0; overflow-wrap: anywhere; }
+.card .place-row select { flex: none; min-height: 28px; font-weight: 600; }
+.card .need { margin: -2px 0 var(--s1); font-size: var(--c-s); color: var(--muted); }
+.card .switch { display: flex; align-items: center; gap: var(--s2); min-height: 28px; font-size: var(--c-m); line-height: 1.3; cursor: pointer; }
+.card .state { font-size: var(--c-s); font-weight: 600; color: var(--muted); }
+.card .state:empty { display: none; }
+@media (max-width: 640px) {
+  .card { gap: var(--s3); padding-bottom: var(--s2); }
+  .card dl { grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--s3); }
+  .card dt { line-height: 26px; }
+  /* The approves across, what always covers under them at the right, then Decline, then the way to the browser. */
+  .card .actions { gap: var(--s1) 0; }
+  .card .actions button { flex: 1; }
+  .card .actions button.primary { flex-basis: 100%; min-height: calc(var(--ctl) + 4px); border-radius: 24px; margin: 0 0 var(--s1); font-size: var(--base); }
+  .card .actions .pair { flex-basis: 100%; margin: 0; }
+  .card .actions .pair button { flex: 1 1 0; min-width: 0; min-height: calc(var(--ctl) + 4px); padding: var(--s1) var(--s3); border-radius: 24px; font-size: var(--base); }
+  .card .actions .covers { order: 0; text-align: right; }
+  .card .actions button.link { flex-basis: 100%; margin: 0; }
+}
+.picture { display: block; margin-inline: auto; max-width: min(100%, 360px); max-height: min(50vh, 420px); border: 1px solid var(--line); border-radius: 12px; }
+/* The tip (dom.ts tip): one popup for the whole app, under what it's about, or above it (.up); too tall for both sides,
+   on the side with more room, scrolled inside. */
+.tip { position: fixed; z-index: 30; width: max-content; max-width: min(320px, calc(100vw - 16px)); margin: 0; overflow-y: auto; overscroll-behavior: contain;
+  font-size: calc(13px * var(--f)); line-height: 1.4; color: var(--ink); background: var(--float); border: 1px solid var(--line);
+  border-radius: 14px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08); white-space: pre-line; overflow-wrap: anywhere; }
+.tip[hidden] { display: none; }

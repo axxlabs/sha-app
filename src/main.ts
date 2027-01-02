@@ -9,7 +9,7 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
-import { type Closer, ICONS, ask, h, icon, holdHistory, modalCloser, openSheet, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
+import { type Closer, ICONS, ask, h, icon, holdHistory, isImage, modalCloser, openSheet, paneCloser, picture, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
 import { type CardHost, type Security, approvalCardOf, closeCard } from "./card";
 import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
@@ -21,7 +21,7 @@ import { MODEL_ERRORS, modelError, wholeMoney } from "./models";
 import { type MemoryUi, openMemory } from "./memory";
 import { type PromptUi, openPrompt } from "./prompt";
 import { type ReportUi, openReport } from "./report";
-import { LAN_ERRORS, type SecurityUi, openSecurity } from "./security";
+import { LAN_ERRORS, SECURITY_NAMES, type SecurityUi, openSecurity } from "./security";
 import { type Snapshot, stamp } from "./fold";
 import { type ScheduleStrip, scheduleStrip } from "./topics";
 import { render, tagAccounts } from "./markdown";
@@ -35,13 +35,6 @@ import { workingLine } from "./working";
 import { blankSlate } from "./slate";
 import { fullScreenSideways } from "./sideways";
 
-const SECURITY_NAMES: Record<string, string> = {
-  open_any: "Open websites to read without asking",
-  message_on_approval: "Message people without asking after the first approval",
-  schedule_without_card: "Create schedules without asking",
-  blacklist: "Blacklist",
-  lan: "Home network",
-};
 const NEW_TOPIC = "Ask sha something new";
 const NEW_TOPIC_LABEL = "Message to sha: starts a new topic";
 const app = document.getElementById("app") as HTMLElement;
@@ -53,10 +46,6 @@ applyTheme(look.theme, look.appearance, look.size);
 // What opens or closes settles in softly (motion.ts).
 watchMotion(document.body);
 fullScreenSideways();
-
-/** An image the chat shows: only these types, as the computer sends them (sha_local/items.py IMAGE_TYPES). */
-const isImage = (img: { mime?: string; b64?: string } | undefined): img is { mime: string; b64: string } =>
-  !!img && /^image\/(png|jpeg|webp)$/.test(img.mime ?? "");
 
 // A photo for sha: at most 1600 px on its longest side, re-encoded as JPEG, which also drops its
 // location and other metadata; smaller again if it's still over ~900 kB.
@@ -78,10 +67,6 @@ async function shrinkPhoto(file: File): Promise<Photo> {
 /** The wordmark: "sha", the logo's ball over the a. */
 function mark(): HTMLElement {
   return h("div", { class: "mark", "aria-label": "sha" }, h("span", { class: "word" }, "sh", h("span", { class: "a" }, "a")));
-}
-
-function picture(image: { mime: string; b64: string }, alt: string): HTMLElement {
-  return h("img", { class: "picture", alt, src: `data:${image.mime};base64,${image.b64}` });
 }
 
 function screen(...children: (Node | string)[]): HTMLElement {
@@ -669,17 +654,12 @@ async function chat(store: Store, paired: Identity): Promise<void> {
 
   const cardHost: CardHost = {
     security: () => security,
-    names: SECURITY_NAMES,
     send: (msg) => client.send(msg),
     async reply(id, decision) {
       const why = await client.request({ t: "approval_reply", id, decision });
       return [...view.items.values()].some((x) => x.t === "approval_state" && String(x.id) === id) ? "" : why || REFUSED;
     },
-    browserLink,
-    picture(image) {
-      const img = image as { mime?: string; b64?: string } | undefined;
-      return isImage(img) ? picture(img, "Photo") : null;
-    },
+    browse: showBrowser,
   };
 
   function approvalCard(it: Item): HTMLElement {
@@ -689,12 +669,6 @@ async function chat(store: Store, paired: Identity): Promise<void> {
       askSecurity();
     }
     return card;
-  }
-
-  function browserLink(text: string): HTMLElement {
-    const go = h("button", { class: "link", type: "button" }, text);
-    go.onclick = showBrowser;
-    return go;
   }
 
   /** A card's answer, on the card (the view calls it once per card). */
