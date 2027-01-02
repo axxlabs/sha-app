@@ -60,6 +60,8 @@ const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047]
 const ALL = Number.MAX_SAFE_INTEGER;
 const NEWEST = 50;
 const SIDE_MOST = 24;
+const SMALL_TEXT = 1.7;
+const DESC_LINES = 5;
 const EARLIER_LINES = 3;
 const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
@@ -84,8 +86,10 @@ function fit(): void {
   if (!words.clientHeight) return;
   words.classList.remove("tight", "cut");
   const most = Math.round(parseFloat(getComputedStyle(words).fontSize));
+  const small = parseFloat(getComputedStyle(document.body).fontSize) * SMALL_TEXT;
   const fits = (px: number) => {
     words.style.setProperty("--fit", String(px / most));
+    words.classList.toggle("small", px < small);
     return words.scrollHeight <= words.clientHeight && words.scrollWidth <= words.clientWidth;
   };
   const largest = () => {
@@ -220,10 +224,20 @@ function sizeChoices(): void {
 new ResizeObserver(sizeChoices).observe(screen);
 
 function room(): void {
-  root.classList.remove("full");
+  const sets = [...shown.querySelectorAll<HTMLElement>(".rows")];
+  const lay = (full: boolean, tight: boolean) => {
+    root.classList.toggle("full", full);
+    for (const set of sets) {
+      set.classList.toggle("tight", tight);
+      set.classList.remove("under");
+      const long = (desc: HTMLElement) => desc.offsetHeight > DESC_LINES * parseFloat(getComputedStyle(desc).lineHeight) + 1;
+      set.classList.toggle("under", [...set.querySelectorAll<HTMLElement>(".desc")].some(long));
+    }
+    const touched = [cardBox, shown].find((box) => box.clientHeight);
+    return !touched || touched.scrollHeight <= touched.clientHeight;
+  };
   const hears = state === "listening" || state === "transcribing";
-  const touched = [cardBox, shown].find((box) => box.clientHeight);
-  root.classList.toggle("full", !hears && !!touched && touched.scrollHeight > touched.clientHeight);
+  void (lay(false, false) || lay(false, true) || hears || lay(true, false) || lay(true, true));
   fit();
 }
 new ResizeObserver(room).observe(root);
@@ -242,7 +256,7 @@ function rowsOf(block: HTMLElement, next: () => number): HTMLElement {
   for (const item of items) {
     const choice = item.querySelector(".reply-link");
     const others = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)).map((cell) => cell.textContent ?? "") : [];
-    const side = (others.at(-1)?.trim().length ?? SIDE_MOST + 1) > SIDE_MOST ? "" : (others.pop() ?? "");
+    const side = others.length > 1 && others.at(-1)!.trim().length <= SIDE_MOST ? others.pop()! : "";
     if (!(item instanceof HTMLTableRowElement)) {
       choice?.remove();
       others.push((item.textContent ?? "").replace(SEPARATORS, ""));
@@ -250,9 +264,8 @@ function rowsOf(block: HTMLElement, next: () => number): HTMLElement {
     const row = el(choice ? "button" : "div", "row") as HTMLButtonElement;
     if (choice) row.type = "button";
     if (choice) row.dataset.say = choice.textContent ?? "";
-    const text = el("span", "text", choice?.textContent ?? others.shift() ?? "");
-    text.append(el("small", "", others.filter(Boolean).join(" · ")));
-    row.append(el("span", "n", choice ? String(next()) : ""), text, el("span", "side", side));
+    const text = choice?.textContent ?? others.shift() ?? "";
+    row.append(el("span", "n", choice ? String(next()) : ""), el("span", "text", text), el("span", "desc", others.filter(Boolean).join(" · ")), el("span", "side", side));
     rows.appendChild(el("li", "")).append(row);
   }
   return rows;
