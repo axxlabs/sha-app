@@ -61,6 +61,8 @@ const ALL = Number.MAX_SAFE_INTEGER;
 const NEWEST = 50;
 const SIDE_MOST = 24;
 const ROW_JOIN = " | ";
+const ORDINAL = /^#?\d+[.)]?$/;
+const BLANK = /^[\s—–-]*$/;
 const DESC_LINES = 5;
 const HEARD_TAIL = 80;
 const FEW_CHOICES = 3;
@@ -248,21 +250,24 @@ function rowsOf(block: HTMLElement, next: () => number): HTMLElement {
   const items = [...(table ? block.tBodies[0]?.rows ?? [] : block.matches("ul, ol") ? block.children : [])] as HTMLElement[];
   const links = items.map((item) => item.querySelectorAll(".reply-link").length);
   if (links.some((count) => count > 1) || !(table || links.some(Boolean))) return pills(block);
+  const cellsOf = (item: HTMLElement) => (item instanceof HTMLTableRowElement ? [...item.cells] : []);
+  const numbered = items.length > 0 && items.every((item) => ORDINAL.test((cellsOf(item)[0]?.textContent ?? "").trim()));
   const rows = el("ol", "rows");
   for (const item of items) {
     const choice = item.querySelector(".reply-link");
     const link = choice?.textContent ?? "";
-    const cells = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)) : [];
+    const written = cellsOf(item).map((cell) => (cell.contains(choice) ? link : (cell.textContent ?? "")).trim());
     if (!table) choice?.remove();
-    const rest = (table ? cells.map((cell) => (cell.textContent ?? "").trim()) : [(item.textContent ?? "").replace(SEPARATORS, "")]).filter(Boolean);
+    const rest = table ? cellsOf(item).flatMap((cell, at) => (cell.contains(choice) || BLANK.test(written[at]) ? [] : [written[at]])) : [(item.textContent ?? "").replace(SEPARATORS, "")].filter(Boolean);
+    const number = numbered ? (rest.shift() ?? "").replace(/\D/g, "") : "";
     const text = link || (table ? (rest.shift() ?? "") : "");
-    const say = link || (table ? [text, ...rest].filter(Boolean).join(ROW_JOIN) : "");
+    const say = link || written.filter(Boolean).join(ROW_JOIN);
     if (!text && !rest.length) continue;
     const side = rest.length > 1 && rest.at(-1)!.length <= SIDE_MOST ? rest.pop()! : "";
     const row = el(say ? "button" : "div", "row") as HTMLButtonElement;
     if (say) row.type = "button";
     if (say) row.dataset.say = say;
-    row.append(el("span", "n", say ? String(next()) : ""), el("span", "text", text || (rest.shift() ?? "")), el("span", "desc", rest.join(" · ")), el("span", "side", side));
+    row.append(el("span", "n", number || (say ? String(next()) : "")), el("span", "text", text || (rest.shift() ?? "")), el("span", "desc", rest.join(" · ")), el("span", "side", side));
     rows.appendChild(el("li", "")).append(row);
   }
   return rows;
