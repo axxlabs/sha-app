@@ -57,6 +57,7 @@ const ERRORS: Record<string, Words> = {
 const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196], shown: [1175] };
 const ALL = Number.MAX_SAFE_INTEGER;
 const NEWEST = 50;
+const SIDE_MOST = 24;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
 
 let state: State = "connecting";
@@ -169,7 +170,7 @@ function textPart(shown: string): HTMLElement[] {
     for (const item of items) {
       const choice = item.querySelector(".reply-link");
       const others = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)).map((cell) => cell.textContent ?? "") : [];
-      const side = others.pop() ?? "";
+      const side = (others.at(-1)?.trim().length ?? SIDE_MOST + 1) > SIDE_MOST ? "" : (others.pop() ?? "");
       if (!(item instanceof HTMLTableRowElement)) {
         choice?.remove();
         others.push((item.textContent ?? "").replace(SEPARATORS, ""));
