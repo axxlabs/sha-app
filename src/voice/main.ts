@@ -332,15 +332,12 @@ async function main(): Promise<void> {
   let held = "";
   let resumes = false;
   const touched = (): State | "" => (browserUi && held ? "browser" : cards.size ? "card" : "");
-  const touch = () => show(touched() || "card", browserUi && !held ? COVERED : undefined);
 
   working = () => asked || !!run;
   const resting = (): State => (!link.computer ? "connecting" : touched() || (!ready ? "off" : spoken || working() ? "waiting" : "idle"));
   const rest = () => {
     const next = resting();
-    if (next === "connecting") show(next, link.connected ? ERRORS.offline : WORDS.connecting);
-    else if (next === "card" || next === "browser") touch();
-    else show(next);
+    show(next, next === "connecting" && link.connected ? ERRORS.offline : next === "card" && browserUi ? COVERED : undefined);
   };
   const settle = () => (SETTLED.includes(state) || (state === "error" && resting() !== "idle")) && rest();
   const tell = (words: Words, calm: State = "error") => {
@@ -508,7 +505,7 @@ async function main(): Promise<void> {
         const covers = !!browserUi && it.kind !== "handover";
         if (covers) browserUi?.shut();
         resumes = covers;
-        touch();
+        rest();
       }
     } else if (it.t === "msg" && typeof it.text === "string" && it.text.trim()) {
       const parts = voiceParts(it);
