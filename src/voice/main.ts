@@ -444,6 +444,7 @@ async function main(): Promise<void> {
       };
       answers.append(answer);
     });
+    if (it.kind === "browser") answers.append(Object.assign(el("button", "look", "Open browser"), { type: "button", onclick: () => browse() }));
     box.append(el("h2", "", String(it.title ?? "")), ...(it.why ? [el("p", "why", String(it.why))] : []), fields, answers);
     return box;
   }
