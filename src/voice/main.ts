@@ -553,19 +553,16 @@ async function main(): Promise<void> {
     let n = 0;
     said.textContent = "";
     show("listening");
-    if (!(await link.send({ t: "listen", id, silence: silence(), language: language.locked() }))) return fail(ERRORS.offline);
-    speaker.chime(CHIMES.listening);
     const opening = (mic = openMic((pcm) => void (utterance === id && link.send({ t: "audio", id, n: n++, pcm: b64e(pcm) }))));
-    try {
-      const opened = await opening;
-      if (mic === opening) loud.listening = opened.level;
-      if (!metering) meter();
-    } catch {
-      mic = null;
-      utterance = "";
-      void link.send({ t: "listen_cancel", id });
-      fail(ERRORS.microphone);
+    const opened = await opening.catch(() => null);
+    if (utterance !== id) return;
+    if (!opened || !(await link.send({ t: "listen", id, silence: silence(), language: language.locked() }))) {
+      drop();
+      return fail(opened ? ERRORS.offline : ERRORS.microphone);
     }
+    speaker.chime(CHIMES.listening);
+    if (mic === opening) loud.listening = opened.level;
+    if (!metering) meter();
   }
 
   async function send(): Promise<void> {
