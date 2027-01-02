@@ -62,6 +62,7 @@ const NEWEST = 50;
 const SIDE_MOST = 24;
 const SMALL_TEXT = 1.7;
 const DESC_LINES = 5;
+const HEARD_TAIL = 80;
 const EARLIER_LINES = 3;
 const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
@@ -83,7 +84,7 @@ function meter(): void {
   requestAnimationFrame(meter);
 }
 function fit(): void {
-  if (!words.clientHeight) return;
+  if (!words.clientHeight || root.classList.contains("lend")) return;
   words.classList.remove("tight", "cut");
   const most = Math.round(parseFloat(getComputedStyle(words).fontSize));
   const small = parseFloat(getComputedStyle(document.body).fontSize) * SMALL_TEXT;
@@ -224,9 +225,13 @@ function sizeChoices(): void {
 new ResizeObserver(sizeChoices).observe(screen);
 
 function room(): void {
+  if (state === "listening" || state === "transcribing") return fit();
   const sets = [...shown.querySelectorAll<HTMLElement>(".rows")];
-  const lay = (full: boolean, tight: boolean) => {
-    root.classList.toggle("full", full);
+  const lay = (form: "" | "lend" | "full", tight: boolean) => {
+    root.classList.toggle("full", form === "full");
+    root.classList.toggle("lend", form === "lend");
+    if (form === "lend") words.classList.remove("tight", "cut", "small");
+    if (form === "lend") words.style.setProperty("--fit", "1");
     for (const set of sets) {
       set.classList.toggle("tight", tight);
       set.classList.remove("under");
@@ -234,10 +239,9 @@ function room(): void {
       set.classList.toggle("under", [...set.querySelectorAll<HTMLElement>(".desc")].some(long));
     }
     const touched = [cardBox, shown].find((box) => box.clientHeight);
-    return !touched || touched.scrollHeight <= touched.clientHeight;
+    return (!touched || touched.scrollHeight <= touched.clientHeight) && (form !== "lend" || words.scrollHeight <= words.clientHeight);
   };
-  const hears = state === "listening" || state === "transcribing";
-  void (lay(false, false) || lay(false, true) || hears || lay(true, false) || lay(true, true));
+  void (lay("", false) || lay("lend", false) || lay("", true) || lay("lend", true) || lay("full", false) || lay("full", true));
   fit();
 }
 new ResizeObserver(room).observe(root);
@@ -520,6 +524,7 @@ async function main(): Promise<void> {
   function heard(msg: Message): void {
     if (msg.id !== utterance) return;
     if (typeof msg.text === "string" && msg.text) said.textContent = msg.text;
+    if (state === "listening" && root.classList.contains("full") && said.textContent) hint.textContent = said.textContent.slice(-HEARD_TAIL);
     if (msg.final !== true) return;
     utterance = "";
     void closeMic();

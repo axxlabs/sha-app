@@ -38,6 +38,11 @@ svg { flex: none; display: block; }
 #voice.alone .voice { grid-row: 1 / -1; }
 #voice.full { grid-template-rows: [top] auto [words] auto [gap] 0 [label] auto [shown] minmax(0, 1fr) [end] var(--end); }
 #voice.full .words { display: none; }
+#voice.full[data-state="listening"] .hint { flex: 1; display: flex; justify-content: flex-end; color: var(--ink); text-overflow: clip; }
+#voice.full[data-state="listening"] .hint::before { content: none; }
+#voice.full[data-state="listening"] .state b { flex: none; }
+@media (orientation: portrait) { #voice.lend { grid-template-rows: [top] auto [words] auto [gap] var(--pad) [label] auto [shown] minmax(0, 1fr) [end] var(--end); } }
+#voice.lend .words { padding-bottom: .2em; }
 #voice.full .foot:has(> :not([hidden])) { padding-bottom: calc(var(--u) * 2); }
 .top { grid-area: top / 1 / auto / -1; min-width: 0; padding: env(safe-area-inset-top) var(--pad) calc(var(--u) * 4); }
 header { display: flex; align-items: center; height: var(--head);
