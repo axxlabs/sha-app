@@ -302,6 +302,7 @@ async function main(): Promise<void> {
   if (!identity || !(await store.get<RatchetState>("ratchet"))) return show("error", ["This browser isn't paired."]);
   window.addEventListener("pageshow", (e) => e.persisted && location.reload());
   await tabs.lock(store);
+  show("connecting");
   const ratchet = await store.get<RatchetState>("ratchet");
   if (!ratchet) return location.reload();
   keep({ mode: true });
@@ -719,6 +720,7 @@ async function main(): Promise<void> {
     if ((e.target as Element).closest("header, .foot > *, a")) return;
     field.blur();
     if (state === "listening") void send();
+    else if (state === "off") void link.send({ t: "voice_request" });
     else if (state === "idle" || state === "speaking" || (state === "card" && !working()) || (state === "error" && link.computer && ready)) void listen();
   };
   const closers: Closer[] = [[() => !menu.hidden, () => showMenu(false)], [() => inBrowser[0](), () => inBrowser[1]()], [() => !!browserUi, () => browserUi?.shut()]];
