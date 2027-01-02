@@ -270,16 +270,20 @@ function rowsOf(block: HTMLElement, next: () => number): HTMLElement {
     if (!table) choice?.remove();
     const rest = table ? cellsOf(item).flatMap((cell, at) => (cell.contains(choice) || BLANK.test(written[at]) ? [] : [written[at]])) : [(item.textContent ?? "").replace(SEPARATORS, "")].filter(Boolean);
     const number = numbered ? (rest.shift() ?? "").replace(/\D/g, "") : "";
-    const text = link || (table ? (rest.shift() ?? "") : "");
-    const say = link || written.filter(Boolean).join(ROW_JOIN);
-    if (!text && !rest.length) continue;
+    const option = link || (rest.shift() ?? "");
+    if (!option) continue;
     const side = rest.length > 1 && rest.at(-1)!.length <= SIDE_MOST ? rest.pop()! : "";
-    const row = el(say ? "button" : "div", "row") as HTMLButtonElement;
-    if (say) row.type = "button";
-    if (say) row.dataset.say = say;
-    row.append(el("span", "n", number || (say ? String(next()) : "")), el("span", "text", text || (rest.shift() ?? "")), el("span", "desc", rest.join(" · ")), el("span", "side", side));
+    const taps = !!link || table;
+    const row = el(taps ? "button" : "div", "row") as HTMLButtonElement;
+    if (taps) row.type = "button";
+    if (taps) row.dataset.say = option;
+    if (taps) row.dataset.whole = link || written.filter(Boolean).join(ROW_JOIN);
+    row.append(el("span", "n", number || (taps ? String(next()) : "")), el("span", "text", option), el("span", "desc", rest.join(" · ")), el("span", "side", side));
     rows.appendChild(el("li", "")).append(row);
   }
+  const options = [...rows.querySelectorAll<HTMLElement>("button.row")];
+  const said = options.map((row) => row.dataset.say);
+  for (const row of options) if (said.indexOf(row.dataset.say) !== said.lastIndexOf(row.dataset.say)) row.dataset.say = row.dataset.whole;
   return rows;
 }
 
