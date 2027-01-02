@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
 import { runLines, workingWords } from "../acts";
+import { type BrowserPlace, type BrowserUi, browserFrame, browserState, openBrowser } from "../browser";
 import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
 import { type RunState, runOf } from "../fold";
 import { type Identity, Link, type Message } from "../link";
@@ -11,7 +12,7 @@ import { type Item, Store } from "../store";
 import { type Mic, openMic } from "./mic";
 import { Speaker } from "./speaker";
 
-type State = "connecting" | "off" | "idle" | "listening" | "transcribing" | "waiting" | "speaking" | "card" | "error";
+type State = "connecting" | "off" | "idle" | "listening" | "transcribing" | "waiting" | "speaking" | "card" | "browser" | "error";
 type Words = [word: string, hint?: string];
 
 const root = document.getElementById("voice") as HTMLElement;
@@ -28,6 +29,7 @@ const words = find(".words");
 const shown = find(".shown");
 const cardBox = find(".cards");
 const menu = find(".menu");
+const browsing = find(".browsing");
 const stop = find<HTMLButtonElement>(".stop");
 const typing = find<HTMLFormElement>(".typing");
 const field = find<HTMLInputElement>(".typing input");
@@ -42,6 +44,7 @@ const WORDS: Record<State, Words> = {
   waiting: ["Working"],
   speaking: ["Speaking", "Tap to interrupt"],
   card: ["Touch the card"],
+  browser: ["You have the browser", "Tap Done"],
   error: [""],
 };
 const ERRORS: Record<string, Words> = {
@@ -65,6 +68,8 @@ const ORDINAL = /^#?\d+[.)]?$/;
 const BLANK = /^[\s—–-]*$/;
 const LINE_AND_HALF = 1.5;
 const HEARD_TAIL = 80;
+const COVERED: Words = ["Touch the card", "Close the browser"];
+const SETTLED: State[] = ["idle", "waiting", "card", "browser"];
 const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
 
@@ -316,11 +321,55 @@ async function main(): Promise<void> {
   const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
   const cards = new Map<string, HTMLElement>();
   const answered = new Set<string>();
+  let browserUi: BrowserUi | null = null;
+  let held = "";
+  let resumes = false;
+  const touched = (): State | "" => (browserUi && held ? "browser" : cards.size ? "card" : "");
+  const touch = () => show(touched() || "card", browserUi && !held ? COVERED : undefined);
 
   const rest = () => {
     if (!link.computer) return show("connecting", link.connected ? ERRORS.offline : WORDS.connecting);
-    show(cards.size ? "card" : !ready ? "off" : spoken || asked || (run && run.waits !== "card") ? "waiting" : "idle");
+    if (touched()) return touch();
+    show(!ready ? "off" : spoken || asked || (run && run.waits !== "card") ? "waiting" : "idle");
   };
+  const settle = () => SETTLED.includes(state) && rest();
+
+  const place: BrowserPlace = (_label, content, onClose) => {
+    browsing.replaceChildren(content);
+    browsing.hidden = false;
+    root.classList.add("browses");
+    return {
+      shut: () => {
+        if (browsing.hidden) return;
+        browsing.hidden = true;
+        browsing.replaceChildren();
+        root.classList.remove("browses");
+        onClose();
+      },
+    };
+  };
+  function browse(handover = ""): void {
+    menu.hidden = typing.hidden = true;
+    find("header .more").setAttribute("aria-expanded", "false");
+    resumes = false;
+    if (browserUi) return;
+    held = handover;
+    browserUi = openBrowser(link, place, () => {
+      browserUi = null;
+      held = "";
+      settle();
+    }, () => "");
+    settle();
+  }
+  function browsed(msg: Message): void {
+    const page = browserState(msg);
+    if (!page || !browserUi) return;
+    const ended = held && !page.handover && !cards.has(held);
+    held = page.handover;
+    browserUi.state(page);
+    if (ended) browserUi.shut();
+    else settle();
+  }
   const hush = () => {
     spoken = unread.length = 0;
   };
@@ -368,10 +417,12 @@ async function main(): Promise<void> {
     for (const f of Array.isArray(it.fields) ? it.fields : []) fields.append(el("dt", "", String(f?.label ?? "")), el("dd", "", String(f?.value ?? "")));
     const answers = el("div", "answers");
     const choices: string[] = Array.isArray(it.choices) ? it.choices : ["approve", "decline"];
+    const opens = it.kind === "handover" ? choices.indexOf("approve") : -1;
     (Array.isArray(it.buttons) ? it.buttons : ["Approve", "Decline"]).forEach((text: unknown, i: number) => {
       const answer = el("button", i ? "" : "first", String(text)) as HTMLButtonElement;
       answer.type = "button";
       answer.onclick = () => {
+        if (i === opens) return browse(String(it.id));
         for (const b of answers.querySelectorAll("button")) b.disabled = true;
         void link.send({ t: "approval_reply", id: it.id, decision: choices[i] });
       };
@@ -419,7 +470,10 @@ async function main(): Promise<void> {
     if (it.t === "approval_state") {
       answered.add(String(it.id));
       cards.get(String(it.id))?.remove();
-      if (cards.delete(String(it.id)) && live && state === "card") show("waiting");
+      const closed = cards.delete(String(it.id));
+      if (closed && held === String(it.id)) browserUi?.shut();
+      if (closed && live && (state === "card" || state === "browser")) touched() ? touch() : show("waiting");
+      if (live && !cards.size && resumes) browse();
       if (live) lay();
       return;
     }
@@ -433,7 +487,10 @@ async function main(): Promise<void> {
         hush();
         speaker.stop();
         speaker.chime(CHIMES.card);
-        show("card");
+        const covers = !!browserUi && it.kind !== "handover";
+        if (covers) browserUi?.shut();
+        resumes = covers;
+        touch();
       }
     } else if (it.t === "msg" && typeof it.text === "string" && it.text.trim()) {
       const parts = voiceParts(it);
@@ -528,7 +585,7 @@ async function main(): Promise<void> {
   function heard(msg: Message): void {
     if (msg.id !== utterance) return;
     if (typeof msg.text === "string" && msg.text) said.textContent = msg.text;
-    if (state === "listening" && root.classList.contains("full") && said.textContent) hint.textContent = said.textContent.slice(-HEARD_TAIL);
+    if (state === "listening" && (browserUi || root.classList.contains("full")) && said.textContent) hint.textContent = said.textContent.slice(-HEARD_TAIL);
     if (msg.final !== true) return;
     utterance = "";
     void closeMic();
@@ -540,11 +597,12 @@ async function main(): Promise<void> {
     speaker.chime(CHIMES.sent);
     asked = true;
     askedOver = run?.task ?? "";
-    show(cards.size ? "card" : "waiting");
+    if (touched()) touch();
+    else show("waiting");
   }
 
   function speech(msg: Message): void {
-    if (msg.seq !== spoken || state === "listening" || state === "transcribing" || state === "card") return;
+    if (msg.seq !== spoken || state === "listening" || state === "transcribing" || state === "card" || state === "browser") return;
     if (typeof msg.pcm === "string" && typeof msg.rate === "number") {
       if (state !== "speaking") show("speaking");
       speaker.play(msg.rate, b64d(msg.pcm));
@@ -560,7 +618,10 @@ async function main(): Promise<void> {
   }
 
   const link = new Link(store, identity, Ratchet.fromJSON(ratchet), {
-    status: () => (state === "connecting" || !link.computer) && rest(),
+    status: () => {
+      browserUi?.online(link.computer);
+      if (state === "connecting" || !link.computer) rest();
+    },
     computer: async (online) => {
       if (!online) return;
       await link.send({ t: "stats_watch", on: true });
@@ -574,6 +635,11 @@ async function main(): Promise<void> {
         if (typeof msg.topic === "number") open(msg.topic);
         if (state === "connecting" || state === "off" || (state === "idle" && !ready)) rest();
       } else if (msg.t === "history") history(msg);
+      else if (msg.t === "browser_state") browsed(msg);
+      else if (msg.t === "browser_frame") {
+        const image = browserFrame(msg);
+        if (image) void browserUi?.frame(image);
+      }
       else if (msg.t === "heard") heard(msg);
       else if (msg.t === "speech") speech(msg);
       else if (msg.t === "error" && typeof msg.code === "string" && msg.code in ERRORS) {
@@ -614,6 +680,7 @@ async function main(): Promise<void> {
     typing.hidden = false;
     field.focus();
   };
+  find<HTMLButtonElement>(".browse").onclick = () => browse();
   find<HTMLButtonElement>(".shut").onclick = () => (typing.hidden = true);
   field.onkeydown = (e) => {
     if (e.key === "Escape") typing.hidden = true;

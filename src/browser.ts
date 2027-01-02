@@ -8,8 +8,76 @@
 // The address field follows the same rule: editable with control, read-only otherwise.
 // A box of the browser itself over the page (a sign-in, a permission, "Open …?") is in no image of the page: while
 // the computer says `box`, the images are of the browser's window, the same events work it, and Close it closes it.
-import type { BrowserFrame, BrowserState, Client } from "./client";
-import { ICONS, h, icon, openSheet } from "./dom";
+import { type Closer, ICONS, h, icon } from "./dom";
+
+/** What the panel needs of the page that shows it: whether the computer is online, and the way to it. */
+export interface BrowserHost {
+  readonly computer: boolean;
+  send(message: object): Promise<boolean>;
+}
+
+/** Where the panel goes on the page: `shut` takes it away and calls `onClose`. */
+export type BrowserPlace = (label: string, content: HTMLElement, onClose: () => void, inner: Closer) => { shut: () => void };
+
+/** The Browser panel's page: never a chat item, never kept. */
+export interface BrowserState {
+  status: "starting" | "live" | "off" | "blocked";
+  site: string; // the page's host, read by the computer's fixed code; "" with no page
+  url: string; // the page's full address; "" with no page
+  secure: boolean;
+  back: boolean;
+  forward: boolean;
+  control: boolean; // the person's input goes to the page
+  handover: string; // the open hand-over card's id, or ""
+  tabs: number; // the browser's open pages
+  incognito: boolean; // the page in view is of a context with nothing of the profile, and nothing of it is kept
+  list?: BrowserTab[];
+  tab?: number;
+  dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
+  box?: boolean; // a box of the browser itself is open over the page: the images are of the browser's window
+}
+
+export interface BrowserTab {
+  tab: number;
+  site: string;
+  topic?: number;
+  whatsapp?: boolean;
+}
+
+export interface BrowserFrame {
+  n: number;
+  w: number; // the page's size in CSS px
+  h: number;
+  jpeg: string; // base64
+  tab: number;
+}
+
+const STATUSES: readonly string[] = ["starting", "live", "off", "blocked"];
+const DIALOGS: readonly string[] = ["alert", "confirm", "prompt", "beforeunload"];
+
+export function browserState(msg: Record<string, unknown>): BrowserState | null {
+  if (typeof msg.status !== "string" || !STATUSES.includes(msg.status)) return null;
+  const site = typeof msg.site === "string" ? msg.site.slice(0, 255) : "";
+  const handover = typeof msg.handover === "string" ? msg.handover.slice(0, 64) : "";
+  const url = typeof msg.url === "string" ? msg.url.slice(0, 4096) : "";
+  const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+  const list = Array.isArray(msg.list)
+    ? msg.list
+        .filter((x): x is { tab: number; site?: unknown; topic?: unknown } => !!x && whole(x.tab))
+        .map((x) => ({ tab: x.tab, site: typeof x.site === "string" ? x.site.slice(0, 255) : "", ...(whole(x.topic) ? { topic: x.topic } : {}), ...((x as { whatsapp?: unknown }).whatsapp === true ? { whatsapp: true } : {}) }))
+    : undefined;
+  const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
+  const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
+  const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
+  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, incognito: msg.incognito === true, ...inView, ...(dialog ? { dialog } : {}), ...(msg.box === true ? { box: true } : {}) };
+}
+
+export function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
+  const { n, w, h, jpeg, tab } = msg;
+  const sized = [n, w, h].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0);
+  const whole = typeof tab === "number" && Number.isInteger(tab) && tab >= 0;
+  return sized && whole && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, tab } : null;
+}
 
 export interface BrowserUi {
   frame(f: BrowserFrame): void;
@@ -43,7 +111,7 @@ const MAX_ZOOM = 4;
 type Ev = (string | number | boolean)[];
 type Touch = { mode: "wait" | "scroll" | "press" | "zoom"; x0: number; y0: number; rx: number; ry: number; timer: number };
 
-export function openBrowser(client: Client, onClose: () => void, titleOf: (topic: number) => string): BrowserUi {
+export function openBrowser(client: BrowserHost, place: BrowserPlace, onClose: () => void, titleOf: (topic: number) => string): BrowserUi {
   const button = (label: string, path: string) => h("button", { class: "icon-btn", type: "button", "aria-label": label }, icon(path));
   const back = button("Back", ICONS.back);
   const forward = button("Forward", ICONS.forward);
@@ -370,7 +438,7 @@ export function openBrowser(client: Client, onClose: () => void, titleOf: (topic
   const seen = () => view(document.visibilityState === "visible"); // a hidden app asks for no images
   document.addEventListener("visibilitychange", seen);
   let open = true;
-  const { shut } = openSheet("Browser", content, () => {
+  const { shut } = place("Browser", content, () => {
     open = false;
     clearTimeout(timer);
     view(false);

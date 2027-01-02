@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
 /* Copyright (C) 2026 Axxlabs Limited */
 @import "../look.css";
+@import "../browser.css";
 /* Two rooms. The voice side holds the state and the words of the present turn, and is the place to tap. The screen
    side holds what is touched: the text part of the newest answer, or the card. With neither, the voice side is alone.
    Side by side on a page wider than tall; on a page taller than wide the voice side is above, where the state is
@@ -218,6 +219,30 @@ button.row:disabled { opacity: .5; cursor: default; }
 .answers button:disabled { opacity: .5; cursor: default; }
 
 .shown a { color: inherit; text-underline-offset: 3px; }
+
+/* ---- The browser: over the words and what is touched, below the state line, which stays */
+.browsing { grid-area: 2 / 1 / -1 / -1; z-index: 1; min-width: 0; min-height: 0; background: var(--bg); box-shadow: 0 -1px 0 var(--line); font-size: var(--chrome);
+  --ctl: var(--head); --f: 1; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; animation: rise var(--m-calm) var(--m-ease); }
+#voice.browses .top header { display: none; }
+#voice.browses .top { padding-top: calc(env(safe-area-inset-top) + var(--u) * 5); }
+#voice[data-state="browser"] .glyph { display: none; }
+#voice.browses .foot { grid-row: 1; align-self: center; justify-content: flex-end; z-index: 2; }
+#voice.browses:not([data-state="waiting"]) .foot, #voice.browses .typing { display: none; }
+#voice.browses .stop { flex: none; }
+#voice.browses[data-state="waiting"] .top { padding-right: calc(var(--pad) + var(--chrome) * 8); }
+.browsing .browser { height: 100%; display: flex; flex-direction: column; gap: var(--u); padding: var(--u) var(--pad) var(--end); }
+.browsing header { flex: none; gap: calc(var(--u) * 2); margin: 0 calc((var(--head) - var(--icon)) / -2) 0 0; }
+.browsing h2 { font-size: var(--chrome); font-weight: 600; color: var(--muted); }
+.browsing h2:has(+ .browser-watch[hidden]) { margin-right: auto; }
+.browsing .browser-watch { font-size: var(--chrome); }
+.browsing .icon-btn { flex: none; width: var(--head); height: var(--head); display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.browsing .icon-btn svg { width: var(--icon); height: var(--icon); }
+.browsing .browser-done { min-height: var(--head); padding: 0 calc(var(--chrome) * 1.8); border-radius: 999px; font-size: var(--chrome); }
+.browsing .browser-bar { margin-left: calc((var(--head) - var(--icon)) / -2); }
+.browsing .browser-address { height: calc(var(--head) - 8px); border-radius: 999px; padding: 0 calc(var(--chrome) * .9); font-size: max(16px, var(--chrome)); letter-spacing: inherit; }
+.browsing .browser-says, .browsing .browser-ask { font-size: var(--chrome); }
+.browsing button { font-size: inherit; }
+@media (hover: hover) { .browsing .icon-btn:not(:disabled):hover { color: var(--ink); } }
 
 @media (orientation: landscape) {
   #voice { grid-template: [top] auto [label] auto [words shown] minmax(0, 1fr) [gap end] var(--end) / minmax(0, 1fr) minmax(0, 1fr); }

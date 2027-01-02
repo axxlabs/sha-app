@@ -9,7 +9,7 @@ import { Ratchet, type RatchetState, b64e } from "./crypto";
 import { actNode, chatView } from "./view";
 import { CALM_MS, EASE, reducedMotion, settle, watchMotion } from "./motion";
 import { finder } from "./find";
-import { type Closer, ICONS, ask, h, icon, holdHistory, modalCloser, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
+import { type Closer, ICONS, ask, h, icon, holdHistory, modalCloser, openSheet, paneCloser, pinTip, tell, tip, tipCloser, topMenu as makeTopMenu, topSheet } from "./dom";
 import { type CardHost, type Security, approvalCardOf, closeCard } from "./card";
 import { PLACES, pointAt } from "./places";
 import { runRecords } from "./details";
@@ -1182,7 +1182,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   function showBrowser(): void {
     if (browserUi) return;
     closePanes();
-    browserUi = openBrowser(client, () => (browserUi = null), view.titleOf);
+    browserUi = openBrowser(client, openSheet, () => (browserUi = null), view.titleOf);
   }
   const showSecurity = () => {
     if (securityUi) return;

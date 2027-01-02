@@ -4,6 +4,7 @@
 // The device side of the protocol: QR pairing, the authenticated connection to the gateway,
 // the end-to-end ratchet with the computer, the outbox and sync. The gateway only ever sees ciphertext.
 
+import { type BrowserFrame, type BrowserState, browserFrame, browserState } from "./browser";
 import * as c from "./crypto";
 import { type Cert, type GatewayHello, type Identity, Link, type Message, certValid, gatewayProved, helloOf } from "./link";
 export { type Cert, type GatewayHello, type Identity, certValid, gatewayProved, helloOf } from "./link";
@@ -537,66 +538,6 @@ export function browserSites(raw: unknown): BrowserSite[] {
   return raw
     .filter((s): s is BrowserSite => !!s && typeof s.site === "string" && s.site.length <= 255)
     .map((s) => ({ site: s.site }));
-}
-
-/** The Browser panel's page: never a chat item, never kept. */
-export interface BrowserState {
-  status: "starting" | "live" | "off" | "blocked";
-  site: string; // the page's host, read by the computer's fixed code; "" with no page
-  url: string; // the page's full address; "" with no page
-  secure: boolean;
-  back: boolean;
-  forward: boolean;
-  control: boolean; // the person's input goes to the page
-  handover: string; // the open hand-over card's id, or ""
-  tabs: number; // the browser's open pages
-  incognito: boolean; // the page in view is of a context with nothing of the profile, and nothing of it is kept
-  list?: BrowserTab[];
-  tab?: number;
-  dialog?: { kind: "alert" | "confirm" | "prompt" | "beforeunload"; text: string }; // the page's own dialog, open
-  box?: boolean; // a box of the browser itself is open over the page: the images are of the browser's window
-}
-
-export interface BrowserTab {
-  tab: number;
-  site: string;
-  topic?: number;
-  whatsapp?: boolean;
-}
-
-export interface BrowserFrame {
-  n: number;
-  w: number; // the page's size in CSS px
-  h: number;
-  jpeg: string; // base64
-  tab: number;
-}
-
-const STATUSES: readonly string[] = ["starting", "live", "off", "blocked"];
-const DIALOGS: readonly string[] = ["alert", "confirm", "prompt", "beforeunload"];
-
-function browserState(msg: Record<string, unknown>): BrowserState | null {
-  if (typeof msg.status !== "string" || !STATUSES.includes(msg.status)) return null;
-  const site = typeof msg.site === "string" ? msg.site.slice(0, 255) : "";
-  const handover = typeof msg.handover === "string" ? msg.handover.slice(0, 64) : "";
-  const url = typeof msg.url === "string" ? msg.url.slice(0, 4096) : "";
-  const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
-  const list = Array.isArray(msg.list)
-    ? msg.list
-        .filter((x): x is { tab: number; site?: unknown; topic?: unknown } => !!x && whole(x.tab))
-        .map((x) => ({ tab: x.tab, site: typeof x.site === "string" ? x.site.slice(0, 255) : "", ...(whole(x.topic) ? { topic: x.topic } : {}), ...((x as { whatsapp?: unknown }).whatsapp === true ? { whatsapp: true } : {}) }))
-    : undefined;
-  const inView = list && whole(msg.tab) ? { list, tab: msg.tab } : {};
-  const d = msg.dialog as { kind?: unknown; text?: unknown } | undefined;
-  const dialog = d && typeof d.kind === "string" && DIALOGS.includes(d.kind) ? { kind: d.kind as NonNullable<BrowserState["dialog"]>["kind"], text: typeof d.text === "string" ? d.text.slice(0, 500) : "" } : undefined;
-  return { status: msg.status as BrowserState["status"], site, url, secure: msg.secure === true, back: msg.back === true, forward: msg.forward === true, control: msg.control === true, handover, tabs: whole(msg.tabs) ? msg.tabs : 0, incognito: msg.incognito === true, ...inView, ...(dialog ? { dialog } : {}), ...(msg.box === true ? { box: true } : {}) };
-}
-
-function browserFrame(msg: Record<string, unknown>): BrowserFrame | null {
-  const { n, w, h, jpeg, tab } = msg;
-  const sized = [n, w, h].every((v) => typeof v === "number" && Number.isInteger(v) && v > 0);
-  const whole = typeof tab === "number" && Number.isInteger(tab) && tab >= 0;
-  return sized && whole && typeof jpeg === "string" ? { n: n as number, w: w as number, h: h as number, jpeg, tab } : null;
 }
 
 const itemList = (v: unknown): Item[] => (Array.isArray(v) ? v.filter((it): it is Item => !!it && typeof it === "object" && typeof it.seq === "number" && it.seq > 0) : []);
