@@ -60,7 +60,7 @@ const ERRORS: Record<string, Words> = {
   microphone: ["The microphone is blocked for this page."],
   voice_topic: ["Typing needs a newer sha."],
   offline: ["Computer offline."],
-  unread: ["Reading aloud didn't work.", "Tap to talk"],
+  unread: ["Not read aloud.", "Tap to talk"],
 };
 const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196], shown: [1175] };
 const ALL = Number.MAX_SAFE_INTEGER;
@@ -249,6 +249,12 @@ function room(): void {
 }
 new ResizeObserver(room).observe(root);
 
+function compressChoice(): HTMLElement {
+  const group = el("div", "choices");
+  group.append(Object.assign(el("button", "pill compress", "Compress"), { type: "button" }));
+  return group;
+}
+
 function textPart(shown: string): HTMLElement[] {
   let n = 0;
   const blocks = [...Object.assign(document.createElement("template"), { innerHTML: render(shown) }).content.children] as HTMLElement[];
@@ -322,6 +328,7 @@ async function main(): Promise<void> {
   let askedOver = "";
   let run: RunState | undefined;
   let runAt = 0;
+  let full = false;
   const lines = new Map<number, Item>();
   const changes = new Map<number, Item>();
   const messages = new Map<number, { mine: boolean; say: string; shown: string }>();
@@ -410,7 +417,7 @@ async function main(): Promise<void> {
     now.classList.toggle("mine", answer?.mine === true);
     if (answer?.mine) now.textContent = answer.say;
     else now.innerHTML = render(answer?.say ?? "");
-    shown.replaceChildren(...textPart(answer?.mine ? "" : (answer?.shown ?? "")));
+    shown.replaceChildren(...textPart(answer?.mine ? "" : (answer?.shown ?? "")), ...(full && !run ? [compressChoice()] : []));
     shown.scrollTop = 0;
     lay();
   }
@@ -471,15 +478,18 @@ async function main(): Promise<void> {
     if (it.t === "topic") {
       if (it.seq < runAt) return;
       runAt = it.seq;
+      const offered = full && !run;
       run = runOf(it.run);
+      full = (it.prompt as { full?: unknown } | undefined)?.full === true;
       if (run && run.task !== askedOver) asked = false;
       if (!run) for (const kept of [lines, changes]) kept.clear();
+      if (live && offered !== (full && !run)) present();
       if (live) does();
       if (live) settle();
       return;
     }
     if (it.t === "act" || it.t === "act_state") {
-      if (runAt && !run) return;
+      if (!live && runAt && !run) return;
       (it.t === "act" ? lines : changes).set(it.seq, it as Item);
       if (live) does();
       return;
@@ -584,11 +594,13 @@ async function main(): Promise<void> {
     void closeMic();
   }
 
-  async function post(text: string, how: { reply: true } | { typed: true }): Promise<boolean> {
+  const post = (text: string, how: { reply: true } | { typed: true }) => ask({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, ...how });
+
+  async function ask(request: object): Promise<boolean> {
     for (const row of shown.querySelectorAll("button")) row.disabled = true;
     quiet();
     drop();
-    const sent = await link.send({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, ...how });
+    const sent = await link.send(request);
     if (!sent) fail(ERRORS.offline);
     else speaker.chime(CHIMES.sent);
     asked = sent;
@@ -655,7 +667,11 @@ async function main(): Promise<void> {
         const image = browserFrame(msg);
         if (image) void browserUi?.frame(image);
       }
-      else if (msg.t === "heard") heard(msg);
+      else if (msg.t === "compress_failed" && msg.topic === topic) {
+        if (typeof msg.why === "string" && msg.why) fail([msg.why]);
+        asked = false;
+        settle();
+      } else if (msg.t === "heard") heard(msg);
       else if (msg.t === "speech") speech(msg);
       else if (msg.t === "error" && typeof msg.code === "string" && msg.code in ERRORS) {
         utterance = said.textContent = "";
@@ -692,8 +708,9 @@ async function main(): Promise<void> {
     rest();
   };
   shown.onclick = (e) => {
-    const row = (e.target as Element).closest<HTMLButtonElement>("button[data-say]");
-    if (row) void post(row.dataset.say ?? "", { reply: true });
+    const row = (e.target as Element).closest<HTMLButtonElement>("button[data-say], .compress");
+    if (row?.matches(".compress")) void ask({ t: "topic_compress", topic, text: "" });
+    else if (row) void post(row.dataset.say ?? "", { reply: true });
   };
   find<HTMLButtonElement>(".type").onclick = () => {
     showMenu(false);
