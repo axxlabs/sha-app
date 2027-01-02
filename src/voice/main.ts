@@ -307,6 +307,8 @@ async function main(): Promise<void> {
   let mic: Promise<Mic> | null = null;
   let spoken = 0;
   const unread: number[] = [];
+  let asked = false;
+  let askedOver = "";
   let run: RunState | undefined;
   let runAt = 0;
   const lines = new Map<number, Item>();
@@ -317,12 +319,13 @@ async function main(): Promise<void> {
 
   const rest = () => {
     if (!link.computer) return show("connecting", link.connected ? ERRORS.offline : WORDS.connecting);
-    show(cards.size ? "card" : !ready ? "off" : spoken || (run && run.waits !== "card") ? "waiting" : "idle");
+    show(cards.size ? "card" : !ready ? "off" : spoken || asked || (run && run.waits !== "card") ? "waiting" : "idle");
   };
   const hush = () => {
     spoken = unread.length = 0;
   };
   const fail = (words: Words) => {
+    asked = false;
     speaker.chime(CHIMES.error);
     show("error", words);
   };
@@ -401,6 +404,7 @@ async function main(): Promise<void> {
       if (it.seq < runAt) return;
       runAt = it.seq;
       run = runOf(it.run);
+      if (run && run.task !== askedOver) asked = false;
       if (!run) for (const kept of [lines, changes]) kept.clear();
       if (live) does();
       if (live && (state === "idle" || state === "waiting")) rest();
@@ -435,6 +439,7 @@ async function main(): Promise<void> {
       const parts = voiceParts(it);
       messages.set(it.seq, { mine: it.role === "me", ...parts });
       if (it.role === "me" && it.voice === true) said.textContent = "";
+      if (it.role === "sha") asked = false;
       if (it.role === "me") hush();
       else if (live && state !== "listening" && state !== "transcribing" && !cards.size) {
         if (spoken) unread.push(it.seq);
@@ -514,6 +519,8 @@ async function main(): Promise<void> {
     const sent = await link.send({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, ...how });
     if (!sent) fail(ERRORS.offline);
     else speaker.chime(CHIMES.sent);
+    asked = sent;
+    askedOver = run?.task ?? "";
     if (sent) show("waiting");
     return sent;
   }
@@ -531,6 +538,8 @@ async function main(): Promise<void> {
     }
     if (messages.has(msg.seq)) said.textContent = "";
     speaker.chime(CHIMES.sent);
+    asked = true;
+    askedOver = run?.task ?? "";
     show(cards.size ? "card" : "waiting");
   }
 
@@ -571,6 +580,7 @@ async function main(): Promise<void> {
         utterance = said.textContent = "";
         void closeMic();
         hush();
+        asked = false;
         if (msg.code === "audio_off") ready = false;
         if (msg.code === "audio_off") show("off");
         else fail(ERRORS[msg.code]);
@@ -580,6 +590,7 @@ async function main(): Promise<void> {
       utterance = "";
       void closeMic();
       hush();
+      asked = false;
       speaker.stop();
     },
     removed: () => show("error", ["This device was removed."]),
