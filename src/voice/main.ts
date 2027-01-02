@@ -58,6 +58,7 @@ const ERRORS: Record<string, Words> = {
   microphone: ["The microphone is blocked for this page."],
   voice_topic: ["Typing needs a newer sha."],
   offline: ["Computer offline."],
+  unread: ["Reading aloud didn't work.", "Tap to talk"],
 };
 const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047], error: [220, 196], shown: [1175] };
 const ALL = Number.MAX_SAFE_INTEGER;
@@ -618,10 +619,11 @@ async function main(): Promise<void> {
       speaker.play(msg.rate, b64d(msg.pcm));
     }
     if (msg.last !== true) return;
-    if (msg.why === "no_voice") speaker.chime(CHIMES.error);
-    if (msg.why === "no_voice" && !unread.length) {
+    if (msg.why) speaker.chime(CHIMES.error);
+    else if (msg.n === 0) speaker.chime(CHIMES.shown);
+    if (msg.why && !unread.length) {
       hush();
-      return tell([`No voice for ${named(String(msg.lang))}.`, "Tap to talk"], "idle");
+      return tell(msg.why === "no_voice" ? [`No voice for ${named(String(msg.lang))}.`, "Tap to talk"] : ERRORS.unread, "idle");
     }
     speaker.ended(() => state === "speaking" && readNext());
     if (state !== "speaking") readNext();
