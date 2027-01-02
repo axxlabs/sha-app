@@ -26,7 +26,7 @@ export class Speaker {
   play(rate: number, pcm: Uint8Array): void {
     const { audio, meter } = this;
     const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.byteLength >> 1);
-    if (!audio || !meter || !samples.length) return;
+    if (!audio || !meter || audio.state !== "running" || !samples.length) return;
     const sound = audio.createBuffer(1, samples.length, rate);
     const data = sound.getChannelData(0);
     for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 32768;
@@ -45,7 +45,7 @@ export class Speaker {
 
   chime(notes: number[]): void {
     const audio = this.audio;
-    if (!audio) return;
+    if (audio?.state !== "running") return;
     notes.forEach((pitch, i) => {
       const tone = audio.createOscillator();
       const level = audio.createGain();

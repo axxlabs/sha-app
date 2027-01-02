@@ -451,6 +451,7 @@ async function main(): Promise<void> {
   function read(seq: number): void {
     const say = messages.get(seq)?.say;
     spoken = say ? seq : 0;
+    speaker.wake();
     if (say) void link.send({ t: "speak", seq, language: language.locked() });
     else speaker.chime(CHIMES.shown);
     if (say) rest();
