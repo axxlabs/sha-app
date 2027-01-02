@@ -962,9 +962,9 @@ export class Client {
   }
 
   /** A message, in topic `topic` (the one open), or starting a new topic (0). */
-  async say(text: string, image?: Photo, topic = 0, reply = false): Promise<string> {
+  async say(text: string, image?: Photo, topic = 0, reply = false, typed = false): Promise<string> {
     const cid = c.b64e(c.randomBytes(9)).replace(/[+/=]/g, "x");
-    const said = { cid, text, ...(image ? { image } : {}), ...(topic ? { topic } : {}), ...(reply ? { reply: true as const } : {}) };
+    const said = { cid, text, ...(image ? { image } : {}), ...(topic ? { topic } : {}), ...(reply ? { reply: true as const } : {}), ...(typed ? { typed: true as const } : {}) };
     await this.store.queue({ ...said, ts: Math.floor(Date.now() / 1000) });
     await this.sendOutbox();
     return cid;

@@ -139,15 +139,6 @@ button.setting { width: 100%; font-weight: 600; }
   background: var(--ink); color: var(--bg); font-size: var(--t-m); font-weight: 600; }
 .stop::before { content: ""; width: .7em; height: .7em; border-radius: .14em; background: currentColor; }
 .voice:has(.stop:not([hidden])) { cursor: default; }
-.voice:has(.stop:not([hidden])) .typing { display: none; }
-.typing { flex: 1; min-width: 0; height: var(--head); display: flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 999px; font-size: var(--chrome); background: var(--bg);
-  box-shadow: 0 0 0 1px var(--line); cursor: auto; }
-.typing:focus-within { box-shadow: 0 0 0 2px var(--ink); }
-.typing input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit;
-  user-select: text; -webkit-user-select: text; }
-.typing input::placeholder { color: var(--muted); }
-.typing button { flex: none; width: calc(var(--head) - 8px); height: calc(var(--head) - 8px); display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
-.typing .send { background: var(--accent); color: var(--on-accent); }
 .voice:has(.foot > :not([hidden])) .words { margin-bottom: calc(var(--head) + var(--u) * 2); }
 
 /* ---- The screen side */
@@ -223,7 +214,7 @@ button.row:disabled { opacity: .5; cursor: default; }
 #voice.browses .top { padding-top: calc(env(safe-area-inset-top) + var(--u) * 5); }
 #voice[data-state="browser"] .glyph { display: none; }
 #voice.browses .foot { grid-row: 1; align-self: center; justify-content: flex-end; z-index: 2; }
-#voice.browses:not([data-state="waiting"]) .foot, #voice.browses .typing { display: none; }
+#voice.browses:not([data-state="waiting"]) .foot { display: none; }
 #voice.browses .stop { flex: none; }
 #voice.browses[data-state="waiting"] .top { padding-right: calc(var(--pad) + var(--chrome) * 8); }
 .browsing .browser { height: 100%; display: flex; flex-direction: column; gap: var(--u); padding: var(--u) var(--pad) var(--end); }

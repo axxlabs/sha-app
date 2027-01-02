@@ -35,6 +35,9 @@ import { workingLine } from "./working";
 import { blankSlate } from "./slate";
 import { fullScreenSideways } from "./sideways";
 
+// For testing, and to be removed: the voice topic has the message box in the chat, and what it sends counts as typed
+// in voice mode. Without it the chat shows the voice topic with the way into the voice page alone.
+const TYPES_IN_VOICE_TOPIC = true;
 const NEW_TOPIC = "Ask sha something new";
 const NEW_TOPIC_LABEL = "Message to sha: starts a new topic";
 const app = document.getElementById("app") as HTMLElement;
@@ -514,6 +517,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
     workingWords: (waits, doing) => workingBox.words(waits, doing),
     messageBox: (n) => messageBoxOf(n).el,
     voiceWay,
+    typesInVoice: TYPES_IN_VOICE_TOPIC,
     footer,
     welcome: h("p", { class: "welcome-note" }, "Hi! I'm ", h("b", {}, "sha"), ", a truly private personal assistant, running on your own computer. Ask me anything, or say ", h("b", {}, "help"), "."),
     node,
@@ -703,7 +707,7 @@ async function chat(store: Store, paired: Identity): Promise<void> {
   async function say(text: string, image: Photo | undefined, topic: number, reply = false): Promise<void> {
     lastSend = Date.now();
     setTimeout(showStop, STOP_GRACE + 50);
-    showPending(await client.say(text, image, topic, reply), text, client.computer, image, topic);
+    showPending(await client.say(text, image, topic, reply, TYPES_IN_VOICE_TOPIC && view.isVoice(topic)), text, client.computer, image, topic);
   }
 
   function showPending(cid: string, text: string, sent: boolean, image?: Photo, topic = 0): void {

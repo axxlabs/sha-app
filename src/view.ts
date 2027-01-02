@@ -21,7 +21,8 @@ export interface ViewDeps {
   working: HTMLElement; // the working line ("Thinking…", working.ts), in the topic that has a run working
   workingWords?(waits: string, doing: string): void; // its words: working, what the run waits for, or its running line
   messageBox(n: number): HTMLElement;
-  voiceWay?: HTMLElement; // in the voice topic, in place of the message box: the way into the voice page
+  voiceWay?: HTMLElement; // in the voice topic, above the message box: the way into the voice page
+  typesInVoice?: boolean; // the voice topic has the message box (for testing); without it, only the way
   footer: HTMLElement; // the bar at the bottom: shown only when every topic is collapsed
   node(it: Item): HTMLElement | null; // an item's element (null: not shown)
   runRow?(it: Item, group: number): HTMLElement | null;
@@ -587,7 +588,8 @@ export function chatView(d: ViewDeps) {
     want.push(...sent.map((p) => p.el));
     if (working) want.push(d.working);
     if (strip) want.push(strip);
-    want.push((t.voice && d.voiceWay) || d.messageBox(t.n));
+    if (t.voice && d.voiceWay) want.push(d.voiceWay);
+    if (!t.voice || !d.voiceWay || d.typesInVoice) want.push(d.messageBox(t.n));
     const bar = promptBar(t);
     if (bar) want.push(bar);
     place(el, foldActs(want));
@@ -896,6 +898,7 @@ export function chatView(d: ViewDeps) {
     /** Topic n is full for its model: its latest context bar says so. */
     fullOf: (n: number) => (lives.get(n) ?? listed.find((x) => x.n === n)?.prompt)?.full === true,
     titleOf: (n: number) => listed.find((x) => x.n === n)?.title ?? "",
+    isVoice: (n: number) => listed.find((x) => x.n === n)?.voice === true,
     /** The topic open now (where a message goes), or null: a message starts a new topic. */
     opened: () => open,
     expanded: () => openParts().length > 0,

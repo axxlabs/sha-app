@@ -25,6 +25,7 @@ export interface Queued {
   image?: Photo;
   topic?: number; // the topic it was typed in; none: it starts a new one
   reply?: true;
+  typed?: true;
 }
 
 export interface Item {

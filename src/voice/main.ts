@@ -36,8 +36,6 @@ const menu = find(".menu");
 const more = find<HTMLButtonElement>("header .more");
 const browsing = find(".browsing");
 const stop = find<HTMLButtonElement>(".stop");
-const typing = find<HTMLFormElement>(".typing");
-const field = find<HTMLInputElement>(".typing input");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const WORDS: Record<State, Words> = {
@@ -61,7 +59,6 @@ const ERRORS: Record<string, Words> = {
   empty: ["Nothing heard.", "Tap to talk"],
   failed: ["That didn't work.", "Tap to talk again."],
   microphone: ["The microphone is blocked for this page."],
-  voice_topic: ["Typing needs a newer sha."],
   offline: ["Computer offline."],
   unread: ["Not read aloud.", "Tap to talk"],
 };
@@ -372,7 +369,6 @@ async function main(): Promise<void> {
   };
   function browse(handover = ""): void {
     showMenu(false);
-    typing.hidden = true;
     resumes = false;
     if (browserUi) return;
     held = handover;
@@ -591,7 +587,7 @@ async function main(): Promise<void> {
     void closeMic();
   }
 
-  const post = (text: string, how: { reply: true } | { typed: true }) => ask({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, ...how });
+  const reply = (text: string) => ask({ t: "say", cid: b64e(randomBytes(9)).replace(/[+/=]/g, "x"), text, topic, reply: true });
 
   async function ask(request: object): Promise<boolean> {
     for (const row of shown.querySelectorAll("button")) row.disabled = true;
@@ -720,31 +716,11 @@ async function main(): Promise<void> {
   shown.onclick = (e) => {
     const row = (e.target as Element).closest<HTMLButtonElement>("button[data-say], .compress");
     if (row?.matches(".compress")) void ask({ t: "topic_compress", topic, text: "" });
-    else if (row) void post(row.dataset.say ?? "", { reply: true });
-  };
-  find<HTMLButtonElement>(".type").onclick = () => {
-    showMenu(false);
-    typing.hidden = false;
-    field.focus();
+    else if (row) void reply(row.dataset.say ?? "");
   };
   find<HTMLButtonElement>(".browse").onclick = () => browse();
-  find<HTMLButtonElement>(".shut").onclick = () => (typing.hidden = true);
-  field.onkeydown = (e) => {
-    if (e.key === "Escape") typing.hidden = true;
-  };
-  field.onfocus = () => {
-    if (state !== "listening") return;
-    drop();
-    rest();
-  };
-  typing.onsubmit = async (e) => {
-    e.preventDefault();
-    const text = field.value.trim();
-    if (text && topic && (await post(text, { typed: true }))) field.value = "";
-  };
   find(".voice").onclick = (e) => {
     if ((e.target as Element).closest("header, .foot > *, a")) return;
-    field.blur();
     if (state === "listening") void send();
     else if (state === "off") void link.send({ t: "voice_request" });
     else if (state === "idle" || state === "speaking" || (state === "card" && !working()) || (state === "error" && link.computer && ready)) void listen();
