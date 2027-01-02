@@ -104,17 +104,8 @@ header { display: flex; align-items: center; height: var(--head);
 @keyframes along { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
 @keyframes down { from { transform: translateY(-100%); } to { transform: translateY(334%); } }
 
-.doing { list-style: none; margin-top: calc(var(--u) * 3); font-size: var(--t-s); line-height: 1.3; color: var(--muted); }
+.doing { margin-top: var(--u); padding-left: calc(var(--t-m) * 1.4); font-size: var(--t-s); line-height: 1.3; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #voice:not([data-state="waiting"]) .doing { display: none; }
-.doing li { display: flex; gap: .5em; overflow: hidden; }
-.doing li::before { content: "\2713"; flex: none; width: 1.1em; text-align: center; }
-.doing .failed::before { content: "\2717"; }
-.doing .running::before { content: "\2026"; }
-.doing span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.doing li { padding: .18em 0; }
-.doing .doing-now { padding-left: 1.6em; color: var(--ink); }
-.doing .doing-now::before { content: none; }
-.doing .doing-now span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 .words { grid-area: words / 1; min-width: 0; min-height: 0; margin: 0 var(--pad); overflow: hidden; display: flex; flex-direction: column; font-size: var(--t-xl); }
 .words::before, .words::after { content: ""; flex: 1 0 0; }

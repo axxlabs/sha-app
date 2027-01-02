@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Axxlabs Limited
-import { type ActState, runLines, workingWords } from "../acts";
+import { runLines, workingWords } from "../acts";
 import { Ratchet, type RatchetState, b64d, b64e, randomBytes } from "../crypto";
 import { type RunState, runOf } from "../fold";
 import { type Identity, Link, type Message } from "../link";
@@ -63,7 +63,6 @@ const SIDE_MOST = 24;
 const SMALL_TEXT = 1.7;
 const DESC_LINES = 5;
 const HEARD_TAIL = 80;
-const EARLIER_LINES = 3;
 const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
 
@@ -121,12 +120,6 @@ function show(next: State, [text, more = ""]: Words = WORDS[next]): void {
   stop.hidden = next !== "waiting" && next !== "card";
   room();
   if (!metering) meter();
-}
-
-function doingLine(line: ActState | null, words: string): HTMLElement {
-  const row = el("li", line ? (line.running ? "running" : line.failed ? "failed" : "") : "doing-now");
-  row.append(el("span", "", words));
-  return row;
 }
 
 const PACE = { least: 1, most: 5, step: 0.5, usual: 2 };
@@ -352,14 +345,13 @@ async function main(): Promise<void> {
   }
 
   function does(): void {
-    const { all, doing: newest } = runLines([...lines.values()], [...changes.values()]);
-    const words = workingWords(run?.waits ?? "", newest?.text ?? "");
-    const same = doing.lastElementChild?.textContent === words;
-    const earlier = all.filter((line) => line !== newest).slice(-EARLIER_LINES);
-    doing.replaceChildren(...earlier.map((line) => doingLine(line, line.text)), doingLine(null, words));
+    const words = workingWords(run?.waits ?? "", runLines([...lines.values()], [...changes.values()]).doing?.text ?? "");
+    const hid = doing.hidden;
     doing.hidden = !run || run.waits === "card";
-    room();
-    if (!same && doing.lastElementChild) fadeIn(doing.lastElementChild);
+    if (hid !== doing.hidden) room();
+    if (doing.textContent === words) return;
+    doing.textContent = words;
+    fadeIn(doing);
   }
 
   function card(it: Message): HTMLElement {
