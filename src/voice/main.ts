@@ -60,6 +60,7 @@ const CHIMES = { listening: [660, 880], sent: [880, 660], card: [784, 784, 1047]
 const ALL = Number.MAX_SAFE_INTEGER;
 const NEWEST = 50;
 const SIDE_MOST = 24;
+const ROW_JOIN = " | ";
 const SMALL_TEXT = 1.7;
 const DESC_LINES = 5;
 const HEARD_TAIL = 80;
@@ -246,23 +247,25 @@ function textPart(shown: string): HTMLElement[] {
 }
 
 function rowsOf(block: HTMLElement, next: () => number): HTMLElement {
-  const items = [...(block instanceof HTMLTableElement ? block.tBodies[0]?.rows ?? [] : block.matches("ul, ol") ? block.children : [])] as HTMLElement[];
+  const table = block instanceof HTMLTableElement;
+  const items = [...(table ? block.tBodies[0]?.rows ?? [] : block.matches("ul, ol") ? block.children : [])] as HTMLElement[];
   const links = items.map((item) => item.querySelectorAll(".reply-link").length);
-  if (!links.some(Boolean) || links.some((count) => count > 1)) return pills(block);
+  if (links.some((count) => count > 1) || !(table || links.some(Boolean))) return pills(block);
   const rows = el("ol", "rows");
   for (const item of items) {
     const choice = item.querySelector(".reply-link");
-    const others = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)).map((cell) => cell.textContent ?? "") : [];
-    const side = others.length > 1 && others.at(-1)!.trim().length <= SIDE_MOST ? others.pop()! : "";
-    if (!(item instanceof HTMLTableRowElement)) {
-      choice?.remove();
-      others.push((item.textContent ?? "").replace(SEPARATORS, ""));
-    }
-    const row = el(choice ? "button" : "div", "row") as HTMLButtonElement;
-    if (choice) row.type = "button";
-    if (choice) row.dataset.say = choice.textContent ?? "";
-    const text = choice?.textContent ?? others.shift() ?? "";
-    row.append(el("span", "n", choice ? String(next()) : ""), el("span", "text", text), el("span", "desc", others.filter(Boolean).join(" · ")), el("span", "side", side));
+    const link = choice?.textContent ?? "";
+    const cells = item instanceof HTMLTableRowElement ? [...item.cells].filter((cell) => !cell.contains(choice)) : [];
+    if (!table) choice?.remove();
+    const rest = (table ? cells.map((cell) => (cell.textContent ?? "").trim()) : [(item.textContent ?? "").replace(SEPARATORS, "")]).filter(Boolean);
+    const text = link || (table ? (rest.shift() ?? "") : "");
+    const say = link || (table ? [text, ...rest].filter(Boolean).join(ROW_JOIN) : "");
+    if (!text && !rest.length) continue;
+    const side = rest.length > 1 && rest.at(-1)!.length <= SIDE_MOST ? rest.pop()! : "";
+    const row = el(say ? "button" : "div", "row") as HTMLButtonElement;
+    if (say) row.type = "button";
+    if (say) row.dataset.say = say;
+    row.append(el("span", "n", say ? String(next()) : ""), el("span", "text", text || (rest.shift() ?? "")), el("span", "desc", rest.join(" · ")), el("span", "side", side));
     rows.appendChild(el("li", "")).append(row);
   }
   return rows;
