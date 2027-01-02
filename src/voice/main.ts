@@ -74,6 +74,7 @@ const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
 
 let state: State = "connecting";
+let working = () => false;
 const loud: Partial<Record<State, () => number>> = {};
 let level = 0;
 let metering = false;
@@ -122,7 +123,7 @@ function show(next: State, [text, more = ""]: Words = WORDS[next]): void {
   root.dataset.state = next;
   word.textContent = text;
   hint.textContent = more;
-  stop.hidden = next !== "waiting" && next !== "card";
+  stop.hidden = next !== "waiting" && !(next === "card" && working());
   room();
   if (!metering) meter();
 }
@@ -327,12 +328,21 @@ async function main(): Promise<void> {
   const touched = (): State | "" => (browserUi && held ? "browser" : cards.size ? "card" : "");
   const touch = () => show(touched() || "card", browserUi && !held ? COVERED : undefined);
 
+  working = () => asked || !!run;
+  const resting = (): State => (!link.computer ? "connecting" : touched() || (!ready ? "off" : spoken || working() ? "waiting" : "idle"));
   const rest = () => {
-    if (!link.computer) return show("connecting", link.connected ? ERRORS.offline : WORDS.connecting);
-    if (touched()) return touch();
-    show(!ready ? "off" : spoken || asked || (run && run.waits !== "card") ? "waiting" : "idle");
+    const next = resting();
+    if (next === "connecting") show(next, link.connected ? ERRORS.offline : WORDS.connecting);
+    else if (next === "card" || next === "browser") touch();
+    else show(next);
   };
-  const settle = () => SETTLED.includes(state) && rest();
+  const settle = () => (SETTLED.includes(state) || (state === "error" && resting() !== "idle")) && rest();
+  const tell = (words: Words, calm: State = "error") => {
+    const next = resting();
+    if (next === "idle") return show(calm, words);
+    rest();
+    if (next === "waiting" || next === "card" || next === "browser") hint.textContent = words[0];
+  };
 
   const place: BrowserPlace = (_label, content, onClose) => {
     browsing.replaceChildren(content);
@@ -376,7 +386,7 @@ async function main(): Promise<void> {
   const fail = (words: Words) => {
     asked = false;
     speaker.chime(CHIMES.error);
-    show("error", words);
+    tell(words);
   };
 
   function lay(): void {
@@ -458,7 +468,7 @@ async function main(): Promise<void> {
       if (run && run.task !== askedOver) asked = false;
       if (!run) for (const kept of [lines, changes]) kept.clear();
       if (live) does();
-      if (live && (state === "idle" || state === "waiting")) rest();
+      if (live) settle();
       return;
     }
     if (it.t === "act" || it.t === "act_state") {
@@ -472,7 +482,7 @@ async function main(): Promise<void> {
       cards.get(String(it.id))?.remove();
       const closed = cards.delete(String(it.id));
       if (closed && held === String(it.id)) browserUi?.shut();
-      if (closed && live && (state === "card" || state === "browser")) touched() ? touch() : show("waiting");
+      if (closed && live) settle();
       if (live && !cards.size && resumes) browse();
       if (live) lay();
       return;
@@ -513,7 +523,7 @@ async function main(): Promise<void> {
     if (!runAt && msg.more === true && oldest > 1) return void link.send({ t: "history_request", topic, before: oldest, limit: NEWEST });
     present();
     does();
-    if (state === "idle" || state === "waiting") rest();
+    settle();
   }
 
   function open(n: number): void {
@@ -529,10 +539,11 @@ async function main(): Promise<void> {
   }
 
   function quiet(): void {
+    const reading = spoken;
     hush();
     speaker.wake();
     speaker.stop();
-    if (state === "speaking") void link.send({ t: "speak_stop" });
+    if (reading) void link.send({ t: "speak_stop" });
   }
 
   async function listen(): Promise<void> {
@@ -597,8 +608,7 @@ async function main(): Promise<void> {
     speaker.chime(CHIMES.sent);
     asked = true;
     askedOver = run?.task ?? "";
-    if (touched()) touch();
-    else show("waiting");
+    rest();
   }
 
   function speech(msg: Message): void {
@@ -611,7 +621,7 @@ async function main(): Promise<void> {
     if (msg.why === "no_voice") speaker.chime(CHIMES.error);
     if (msg.why === "no_voice" && !unread.length) {
       hush();
-      return show("idle", [`No voice for ${named(String(msg.lang))}.`, "Tap to talk"]);
+      return tell([`No voice for ${named(String(msg.lang))}.`, "Tap to talk"], "idle");
     }
     speaker.ended(() => state === "speaking" && readNext());
     if (state !== "speaking") readNext();
@@ -670,7 +680,12 @@ async function main(): Promise<void> {
       .then(() => link.halt())
       .then(() => location.assign("/"));
   };
-  stop.onclick = () => void link.send({ t: "stop", topic });
+  stop.onclick = () => {
+    if (working()) void link.send({ t: "stop", topic });
+    if (!spoken) return;
+    quiet();
+    rest();
+  };
   shown.onclick = (e) => {
     const row = (e.target as Element).closest<HTMLButtonElement>("button[data-say]");
     if (row) void post(row.dataset.say ?? "", { reply: true });
@@ -700,7 +715,7 @@ async function main(): Promise<void> {
     menu.hidden = true;
     field.blur();
     if (state === "listening") void send();
-    else if (state === "idle" || state === "speaking" || state === "card" || (state === "error" && link.computer && ready)) void listen();
+    else if (state === "idle" || state === "speaking" || (state === "card" && !working()) || (state === "error" && link.computer && ready)) void listen();
   };
   link.start();
 }

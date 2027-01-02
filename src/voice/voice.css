@@ -137,9 +137,8 @@ header { display: flex; align-items: center; height: var(--head);
 .stop { flex: 0 1 calc(var(--t-m) * 14); height: var(--head); display: flex; align-items: center; justify-content: center; gap: .6em; padding: 0 calc(var(--chrome) * 1.4); border-radius: 999px;
   background: var(--ink); color: var(--bg); font-size: var(--t-m); font-weight: 600; }
 .stop::before { content: ""; width: .7em; height: .7em; border-radius: .14em; background: currentColor; }
-#voice[data-state="waiting"] .voice { cursor: default; }
-#voice[data-state="waiting"] .typing { display: none; }
-#voice[data-state="card"] .typing:not([hidden]) + .stop { flex: none; }
+.voice:has(.stop:not([hidden])) { cursor: default; }
+.voice:has(.stop:not([hidden])) .typing { display: none; }
 .typing { flex: 1; min-width: 0; height: var(--head); display: flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 999px; font-size: var(--chrome); background: var(--bg);
   box-shadow: 0 0 0 1px var(--line); cursor: auto; }
 .typing:focus-within { box-shadow: 0 0 0 2px var(--ink); }
