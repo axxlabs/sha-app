@@ -69,7 +69,6 @@ const SIDE_MOST = 24;
 const ROW_JOIN = " | ";
 const ORDINAL = /^#?\d+[.)]?$/;
 const BLANK = /^[\s—–-]*$/;
-const LINE_AND_HALF = 1.5;
 const HEARD_TAIL = 80;
 const COVERED: Words = ["Touch the card", "Close the browser"];
 const SETTLED: State[] = ["idle", "waiting", "card", "browser"];
@@ -235,12 +234,7 @@ function room(): void {
     root.classList.toggle("lend", form === "lend");
     if (form === "lend") words.classList.remove("tight", "cut");
     if (form === "lend") words.style.setProperty("--fit", "1");
-    for (const set of sets) {
-      set.classList.toggle("tight", tight);
-      set.classList.remove("under");
-      const wraps = (part: HTMLElement) => part.offsetHeight > LINE_AND_HALF * parseFloat(getComputedStyle(part).lineHeight);
-      set.classList.toggle("under", [...set.querySelectorAll<HTMLElement>(".text, .desc")].some(wraps));
-    }
+    for (const set of sets) set.classList.toggle("tight", tight);
     const touched = [cardBox, shown].find((box) => box.clientHeight);
     return (!touched || touched.scrollHeight <= touched.clientHeight) && (form !== "lend" || words.scrollHeight <= words.clientHeight);
   };
