@@ -63,7 +63,7 @@ const SIDE_MOST = 24;
 const ROW_JOIN = " | ";
 const ORDINAL = /^#?\d+[.)]?$/;
 const BLANK = /^[\s—–-]*$/;
-const DESC_LINES = 5;
+const LINE_AND_HALF = 1.5;
 const HEARD_TAIL = 80;
 const FEW_CHOICES = 3;
 const SEPARATORS = /^[\s—–:,;·|-]+|[\s—–:,;·|-]+$/g;
@@ -228,8 +228,8 @@ function room(): void {
     for (const set of sets) {
       set.classList.toggle("tight", tight);
       set.classList.remove("under");
-      const long = (desc: HTMLElement) => desc.offsetHeight > DESC_LINES * parseFloat(getComputedStyle(desc).lineHeight) + 1;
-      set.classList.toggle("under", [...set.querySelectorAll<HTMLElement>(".desc")].some(long));
+      const wraps = (part: HTMLElement) => part.offsetHeight > LINE_AND_HALF * parseFloat(getComputedStyle(part).lineHeight);
+      set.classList.toggle("under", [...set.querySelectorAll<HTMLElement>(".text, .desc")].some(wraps));
     }
     const touched = [cardBox, shown].find((box) => box.clientHeight);
     return (!touched || touched.scrollHeight <= touched.clientHeight) && (form !== "lend" || words.scrollHeight <= words.clientHeight);
